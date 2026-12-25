@@ -2226,6 +2226,9 @@ describe('PlayScreen', () => {
       const field = screen.getByRole('textbox', { name: 'Move (UCI or SAN)' });
       key('/');
       expect(field).toHaveFocus();
+      key('ArrowLeft', field);
+      expect(current()).toBe('2. Nf3');
+      key('End', field);
       fireEvent.change(field, { target: { value: 'Bb5' } });
       key('ArrowLeft', field);
       expect(current()).toBe('2... Nc6');

@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { analysisLineEnd, enterVariation, leaveVariation, type NavigableLine } from './analysisTree';
 
 /** Fields and popups keep their own keyboard and wheel behaviour. */
-const OWN_KEYS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog, [role="alertdialog"], [role="dialog"], [role="menu"], [role="menuitem"], [aria-label="Choose promotion piece"], .app-shell[data-drawer-open="true"]';
+const OWN_KEYS = 'input:not([type="checkbox"]), textarea, select, [contenteditable]:not([contenteditable="false"]), dialog, [role="alertdialog"], [role="dialog"], [role="menu"], [role="menuitem"], [aria-label="Choose promotion piece"], .app-shell[data-drawer-open="true"]';
+/** Nothing to edit in an empty move field, so its arrow keys step through the game. */
+const emptyMoveField = (from: EventTarget | null) =>
+  from instanceof HTMLInputElement && !from.value && !!from.closest('form[aria-label="Enter chess move"]');
 const WHEEL_STEP = 48;
 const WHEEL_PAUSE = 120;
 
@@ -45,7 +48,8 @@ export function useLineKeys(line: NavigableLine | number | null, selected: numbe
       return !!retry && !retry.contains(frame?.current ?? null);
     };
     const step = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || blocked(event.target)) return;
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey
+        || (!emptyMoveField(event.target) && blocked(event.target))) return;
       const { line, selected, onSelect } = latest.current;
       const next = target(line, selected, event.key);
       if (next === null || next === selected || !onSelect) return;
