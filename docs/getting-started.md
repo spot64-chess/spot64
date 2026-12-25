@@ -110,8 +110,8 @@ SPOT64_DATABASE_URL="sqlite:////absolute/path/to/spot64.db" uv run spot64-cli se
 ## Your first session
 
 1. Spot64 opens on the **Play** board. Change **Bot level** if you like, then select **Start game**. Your name is optional: add it in **Settings → Display name**.
-2. When the game ends, select **Review game** to open it in **Review**. You can also use **Review → Import games** for a Lichess/Chess.com username or PGN. Let analysis finish, then inspect a key moment and retry it.
-3. Open **Train** for a lesson or **Safe or blunder**, or start **Convert the win** from an eligible review. Profile shows game insights and patterns; sparse before/after samples say **Not enough games**.
+2. When the game ends, select **Review game** to open it in **Review**. You can also use **Review → Import games** for a Lichess/Chess.com username or PGN. Let analysis finish, then choose a mistake and retry it.
+3. Open **Train** for a lesson or **Safe or blunder**, or start **Practise this win** from **Review tools (⋯)** in an eligible review. Profile shows game insights and patterns; sparse before/after samples say **Not enough games**.
 4. Explore **Library** for repertoires and community packs. Use **Settings → Send feedback** to preview a GitHub issue draft; Spot64 sends nothing itself.
 
 Puzzles need a one-time import of the free [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0). Nothing is downloaded automatically:
