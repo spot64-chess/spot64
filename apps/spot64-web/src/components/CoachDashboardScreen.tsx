@@ -7,7 +7,7 @@ import { codeLabel } from '../labels';
 import { PatternCard } from './PatternCard';
 import { RecurrenceReportBody } from './PatternRecurrencePanel';
 import { LoadingLine, Panel } from './Primitives';
-import { mistakeName, ProvisionalNote } from './provisional';
+import { mistakeName, ProvisionalNote, ProvisionalRule } from './provisional';
 import { CountingRules, MistakeCounts, OtherSkills } from './MistakeCounts';
 import { seenIn, tooFewGames } from './recentMistakes';
 import { StrengthSummary } from './StrengthSummary';
@@ -78,6 +78,7 @@ function StudentSkills({ student }: { student: CoachStudentSummary }) {
       <CountingRules />
       <p>Before and after compares games played before and after the student first practised the mistake.</p>
       <p>Bot results compare the last five games with the five before at the same bot level and clock.</p>
+      {student.patterns.provisional.length > 0 ? <ProvisionalRule /> : null}
     </Rules>
   </Panel>;
 }

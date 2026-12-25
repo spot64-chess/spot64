@@ -8,6 +8,7 @@ import { StrengthSummary } from './StrengthSummary';
 import { HabitPanel } from './HabitPanel';
 import { LoadingLine, Panel } from './Primitives';
 import { MeterTable, Rules } from './Study';
+import { ProvisionalRule } from './provisional';
 import { PatternRecurrencePanel, usePatternRecurrence, type RecurrenceSource } from './PatternRecurrencePanel';
 import { MistakeCountLimit, OtherSkills } from './MistakeCounts';
 import { MistakeRates } from './MistakeRates';
@@ -190,6 +191,8 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
     return () => { cancelled = true; };
   }, [playerId, insightsRequest]);
 
+  const provisional = patterns?.provisional.length || recurrence.report?.patterns.some(pattern => pattern.provisional)
+    || recurrence.report?.mistake_rates.rates.some(rate => rate.provisional);
   return (
     <div className="profile-screen working-screen" data-testid="profile-screen">
       <header><h1>Profile</h1></header>
@@ -215,6 +218,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
           <p>Lesson and puzzle figures count first tries without hints.</p>
           <p>Bot results compare your last five games with the five before at the same bot level and clock.</p>
           <p>Accuracy counts analysed moves that kept the position.</p>
+          {provisional ? <ProvisionalRule /> : null}
         </Rules>
       </section>
       <PatternRecurrencePanel source={recurrence} practice={patternsError ? 'unavailable'

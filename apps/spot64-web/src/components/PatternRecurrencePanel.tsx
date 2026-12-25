@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ApiClient } from '../api/client';
 import type { PatternRecurrenceReport, PlayerRecurrenceReport, RecurrencePeriod } from '../api/types';
 import { LoadingLine, Panel } from './Primitives';
-import { mistakeName, ProvisionalNote } from './provisional';
+import { mistakeName } from './provisional';
 import { Rules } from './Study';
 
 function rateText(rate: number): string {
@@ -92,7 +92,6 @@ export function RecurrenceReportBody({ report, forCoach = false, practice = 'non
         </> : <p className="recurrence-status"><strong>{mistakeName(pattern.name, pattern.provisional)}</strong> · Not enough games yet.</p>}
       </section>;
     })}
-    {practised.some(pattern => pattern.provisional) ? <ProvisionalNote /> : null}
     <Rules title="See the games counted">
       {practised.map(pattern => <div key={pattern.code}>
         <p><strong>{pattern.name}</strong></p>

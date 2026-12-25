@@ -1,7 +1,7 @@
 import type { MistakeMove, MistakeRate, MistakeRates as Rates } from '../api/types';
 import { AppLink } from './AppLink';
 import { lossText, moveLabel, movePath } from './moveLabel';
-import { mistakeName, ProvisionalNote } from './provisional';
+import { mistakeName } from './provisional';
 import { LongList, MeterTable, Rules } from './Study';
 
 /** The types that open on their own; the others wait behind one line. */
@@ -58,7 +58,6 @@ export function MistakeRates({ report, onNavigate }: { report: Rates; onNavigate
             sample: foundIn(rate),
           }))} />
       </>}
-      {report.rates.some(rate => rate.provisional) ? <ProvisionalNote /> : null}
       {found.slice(0, OPEN_TYPES).map(rate => <Moves key={rate.code} rate={rate} onNavigate={onNavigate} />)}
       {found.length > OPEN_TYPES ? <Rules title="Where other mistakes showed up">
         {found.slice(OPEN_TYPES).map(rate => <Moves key={rate.code} rate={rate} onNavigate={onNavigate} />)}

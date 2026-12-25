@@ -8,6 +8,7 @@ import { PatternCard } from './PatternCard';
 import { movePath } from './moveLabel';
 import { LoadingLine, Panel, ProgressBar } from './Primitives';
 import { Rules } from './Study';
+import { ProvisionalRule } from './provisional';
 import './HabitPanel.css';
 
 const TARGET_STATUSES: Record<string, string> = {
@@ -34,7 +35,7 @@ function TargetEvidence({ target, pending, onRefresh, onNavigate }: {
       <p><strong>Practice goal reached</strong>{target.invalidity_reason ? ' (past result)' : ''}</p>
       <p>{target.invalidity_reason ? 'At the time, the mistake' : 'The mistake'} was not found in five games that counted.</p>
     </> : null}
-    {target.invalidity_reason ? <p>{target.invalidity_reason}.</p> : null}
+    {target.invalidity_reason ? <p>A game or lesson it rests on was removed or has changed.</p> : null}
     <p>Practice: {target.practice_count} of 3 first-try solves; {target.practice_game_count} of 2 games needed.</p>
     <p>New games checked: {target.eligible_window_count} of 5.</p>
     {target.blocking_game ? <p>
@@ -204,6 +205,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
           <p>Solve each puzzle without hints or each lesson on your first try without hints to meet your goal.</p>
           <p>A position counts once a day.</p>
           <p>Finish a day without meeting your goal and your day streak ends.</p>
+          {patterns.provisional.length > 0 ? <ProvisionalRule /> : null}
         </Rules> : null}
         {today ? <button disabled={pending} onClick={() => setRequest(value => value + 1)}>Refresh daily goal and progress</button> : null}
       </> : null}

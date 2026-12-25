@@ -14,21 +14,17 @@ const patterns: PatternsReport = {
   recurring_diagnoses: [{ diagnosis: code, name: 'Missed capture', template: 'A capture was missed.', occurrence_count: 3, game_ids: ['one', 'two', 'three'],
     evidence_references: [], observed_loss: null, scored_occurrences: 0, total_occurrences: 4, practice_themes: [], supporting_moves: [] }],
 };
-const note = /hasn’t passed Spot64’s accuracy check/;
 
 describe('provisional diagnoses', () => {
-  it('marks only the types without a passing result, and says what the mark means', () => {
+  it('marks only the types without a passing result', () => {
     render(<MistakeCounts report={patterns} />);
     expect(screen.getByRole('rowheader', { name: 'Missed capture (provisional)' })).toBeVisible();
     expect(screen.getByRole('rowheader', { name: 'Missed check' })).toBeVisible();
-    expect(screen.getByText(note).closest('details')).not.toHaveAttribute('open');
-    expect(screen.getByText('What provisional means')).toBeVisible();
   });
 
-  it.each([[[code], 'Missed capture (provisional)', 1], [[], 'Missed capture', 0]])('titles a recurring pattern with %j provisional', (provisional, title, notes) => {
+  it.each([[[code], 'Missed capture (provisional)'], [[], 'Missed capture']])('titles a recurring pattern with %j provisional', (provisional, title) => {
     render(<PatternCard report={{ ...patterns, provisional }} />);
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(title);
-    expect(screen.queryAllByText(note)).toHaveLength(notes);
     // The label changes nothing else: the pattern can still be practised.
     expect(screen.getByRole('button', { name: 'Practise this pattern' })).toBeEnabled();
   });
@@ -36,7 +32,5 @@ describe('provisional diagnoses', () => {
   it('marks a before-and-after comparison', () => {
     render(<RecurrenceReportBody report={{ ...recurrenceFixture, patterns: recurrenceFixture.patterns.map(pattern => ({ ...pattern, provisional: true })) }} />);
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Missed capture (provisional)');
-    expect(screen.getByText(note).closest('details')).not.toHaveAttribute('open');
-    expect(screen.getByText('What provisional means')).toBeVisible();
   });
 });

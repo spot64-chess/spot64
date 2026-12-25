@@ -7,7 +7,7 @@ import { errorNotice } from './ErrorNotice';
 import { moveLabel, movePath } from './moveLabel';
 import type { RecurrenceSource } from './PatternRecurrencePanel';
 import { LoadingLine, Panel } from './Primitives';
-import { mistakeName, ProvisionalNote } from './provisional';
+import { mistakeName } from './provisional';
 import { Rules } from './Study';
 
 const SOURCES = { lessons: 'Your lessons', puzzles: 'New puzzles' } as const;
@@ -89,7 +89,6 @@ function Evidence({ report, recurrence, onNavigate }: {
   const byCode = new Map(rates?.rates.map(rate => [rate.code, rate]));
   const areas = new Map<string, Idea[]>();
   const empty: ConceptResult[] = [];
-  let provisional = false;
   for (const concept of report.concepts) {
     const games = concept.diagnoses.flatMap(link => {
       const rate = link.eligible ? byCode.get(link.code) : undefined;
@@ -100,7 +99,6 @@ function Evidence({ report, recurrence, onNavigate }: {
     if (concept.practice.some(line => line.source === 'lessons')) sources.push('Lessons');
     if (concept.practice.some(line => line.source === 'puzzles')) sources.push('Puzzles');
     if (concept.credits.length > 0) sources.push('Good moves');
-    provisional ||= games.some(({ rate }) => rate.provisional);
     if (sources.length === 0) {
       empty.push(concept);
     } else {
@@ -119,7 +117,6 @@ function Evidence({ report, recurrence, onNavigate }: {
       <h3>{area}</h3>
       {ideas.map(idea => <IdeaDetails key={idea.concept.id} idea={idea} report={report} rates={rates} onNavigate={onNavigate} />)}
     </section>)}
-    {provisional ? <ProvisionalNote /> : null}
     {rates && empty.length > 0 ? <Rules title="Ideas to practise">
       <ul>{empty.map(concept => <li key={concept.id}>{concept.name}</li>)}</ul>
     </Rules> : null}

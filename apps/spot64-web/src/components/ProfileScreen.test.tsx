@@ -174,6 +174,14 @@ describe('ProfileScreen', () => {
     expect(screen.getByText('How this works').closest('details')).not.toHaveAttribute('open');
   });
 
+  it('explains a provisional mark once, in the page’s closed rules', async () => {
+    renderProfile({ ...recurring, provisional: ['tactics.fork.knight'] });
+    expect(await screen.findByRole('heading', { level: 3, name: 'Knight fork (provisional)' })).toBeInTheDocument();
+    const meaning = await screen.findByText(/passed Spot64’s accuracy check/);
+    expect(meaning.closest('details')).toBe(screen.getByText('How this works').closest('details'));
+    expect(meaning.closest('details')).not.toHaveAttribute('open');
+  });
+
   it('says once when no moves are analysed or no clock times exist', async () => {
     mockProfile();
     vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue({
