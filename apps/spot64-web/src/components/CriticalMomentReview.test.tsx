@@ -56,8 +56,11 @@ describe('CriticalMomentReview', () => {
     const { rerender } = render(<CriticalMomentReview lesson={blackToMove} opportunityId="o" sessionId="s" />);
     expect(screen.getByTestId('lesson-trust')).toHaveTextContent('The answers are not checked.');
     expect(screen.getByTestId('submit-lesson-move')).toHaveAttribute('data-orientation', 'black');
+    const sourceLesson: LessonSpec = { ...mockLesson, verification: { ...mockLesson.verification, status: 'source_verified' } };
+    rerender(<CriticalMomentReview lesson={sourceLesson} opportunityId="o" sessionId="s" />);
+    expect(screen.getByTestId('lesson-trust')).toHaveTextContent('You can replay this line, but the answers are not checked.');
     rerender(<CriticalMomentReview lesson={mockLesson} opportunityId="o" sessionId="s" />);
-    expect(screen.queryByTestId('lesson-trust')).not.toBeInTheDocument();
+    expect(screen.getByTestId('lesson-trust')).toHaveTextContent('Checked by an engine.');
     expect(screen.getByTestId('submit-lesson-move')).toHaveAttribute('data-orientation', 'white');
   });
 
@@ -81,11 +84,11 @@ describe('CriticalMomentReview', () => {
     const lesson: LessonSpec = { ...mockLesson, interaction: { ...mockLesson.interaction, maximum_attempts: 3 } };
     render(<CriticalMomentReview lesson={lesson} opportunityId="o" sessionId="s" />);
     fireEvent.click(screen.getByRole('button', { name: /^Hint$/ }));
-    // Before Show Answer: the board takes moves and the explanation is hidden.
+    // Before showing the answer, the board takes moves and the explanation is hidden.
     expect(screen.getByTestId('submit-lesson-move')).toBeEnabled();
     expect(screen.queryByTestId('explanation')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show answer' })); // Show Answer
+    fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
     expect(screen.getByTestId('explanation')).toBeVisible();
     expect(screen.getByTestId('submit-lesson-move')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Hint' })).not.toBeInTheDocument();

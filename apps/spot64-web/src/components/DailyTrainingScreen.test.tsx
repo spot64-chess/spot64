@@ -169,7 +169,7 @@ describe('DailyTrainingScreen', () => {
 
     fireEvent.click(show);
     fireEvent.click(screen.getByTestId('next-lesson-button'));
-    expect(screen.queryByRole('group', { name: 'Example: Lesson evidence' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Example: Lesson line' })).not.toBeInTheDocument();
     expect(screen.getByTestId('submit-daily-move')).toHaveAttribute('data-fen', mockLesson.source.fen);
   });
 

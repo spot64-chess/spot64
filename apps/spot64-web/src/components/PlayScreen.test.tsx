@@ -87,7 +87,7 @@ vi.mock('./CriticalMomentReview', () => ({
       data-study-session-id={sessionId}
     >
       <button type="button" data-testid="complete-critical-review" onClick={onComplete}>
-        Finish Review
+        Finish retry
       </button>
     </div>
   ),
