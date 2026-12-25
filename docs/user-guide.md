@@ -138,7 +138,7 @@ From **Today**, select **See more** on **Your progress**. If you have no figures
 
 - Use **Skip to content** to reach the main study area. Tab/Shift+Tab move between native controls; Enter/Space activate buttons. Navigation and browser Back/Forward move focus to the new study area and update the page title. Focus outlines follow the system light/dark theme.
 - Boards have a readable position alternative listing square coordinates, piece colour/type, side to move, check/result and legal choices. It reflects the same position as the graphic, including selected review and preview positions; it does not disclose unrevealed hints, puzzle solutions or engine recommendations.
-- Use the board's labelled move field for strict UCI (`e2e4`, `e1g1`, `e7e8n`) or canonical English SAN (`e4`, `Nf3`, `O-O`). UCI is trimmed and lowercased; SAN is trimmed but case-sensitive and must match the generated legal notation, including disambiguation, capture, check or mate suffixes. Ambiguous `Nd2` is rejected when `Nbd2` is required. Non-English SAN piece letters are not supported.
+- Type a move in the board's move field: `e4`, `Nf3`, `O-O` or the two squares, `e2e4`. For a promotion, add the piece: `e8=Q` or `e7e8q`. Piece letters are the English capitals K, Q, R, B and N. If two pieces can go to the same square, say which one: `Nbd2`, not `Nd2`.
 - Submit a legal move with Enter or the submit button. Illegal/ambiguous input announces an error without spending a server attempt. Promotion without a UCI piece suffix opens the promotion picker on the board with focus on the queen; the arrow keys move between the pieces, and Escape takes the move back without playing, so you can correct the entry. Input stays unavailable during opponent turns, pending requests, promotion and read-only replay/line previews. Pointer drag and source/destination taps remain available.
 - When a board has a line, press Left or Right to step, or **Home** and **End** to go to the start or end. Scroll over the board to step with a mouse or trackpad. Fields, menus and dialogs keep their own keys and scrolling. During a game, a new move brings you back to the current position.
 - Hints announce their revealed step. Candidate previews are study-only: return to the game position before moving. **Close hints** or Escape inside the hint panel clears the preview and restores the Hint control. Lesson hints and server feedback are announced separately from graphical annotations; arrows/highlights have coordinate-based text equivalents.
@@ -672,7 +672,7 @@ Open **Train → Library → Famous games** and choose a game. Play the move you
 
 ### Free analysis and variations
 
-Open **Review → Analyse a position** to study a position freely. Enter moves on the board or with **Move (UCI or SAN)**. The board takes the height of the window, with the engine lines and the moves beside it. The engine evaluates the current selected position and shows up to three legal continuations. Scores are always from White's perspective: positive favours White, negative favours Black, and **M** indicates mate. Select any move in an engine line to play the entire prefix through that move, not just its final move. With the keyboard, each engine line is one Tab stop; the left and right arrow keys, **Home** and **End** move along its moves.
+Open **Review → Analyse a position** to study a position freely. Enter moves on the board or with **Move to play**. The board takes the height of the window, with the engine lines and the moves beside it. The engine evaluates the current selected position and shows up to three legal continuations. Scores are always from White's perspective: positive favours White, negative favours Black, and **M** indicates mate. Select any move in an engine line to play the entire prefix through that move, not just its final move. With the keyboard, each engine line is one Tab stop; the left and right arrow keys, **Home** and **End** move along its moves.
 
 The line under the board says where you are and what the engine thinks, in plain words: for example "After 3. Bb5. Black to move. White is slightly better (+0.35)." Under 0.5 pawns either way the position is about equal; up to 1.5 one side is slightly better, up to 3 better, and beyond that winning. A forced mate reads "White can force mate in 2", and an ended game reads, for example, "Checkmate. White wins."
 
@@ -727,7 +727,7 @@ The API is `POST /v1/analysis/position/explanation` with `player_id`, `fen` and 
 
 ### Chess variants on the Analysis board
 
-Choose **Analysis tools (⋯) → Choose variant** and open its board. Your moves stay on the Standard board. Other boards start again when you reopen them. In Crazyhouse, select a piece under **Pieces in hand**, then choose a square to drop it. Three-check shows how many checks each side still needs. Enter moves on the board or in **Move (UCI)**. **Read board position** lists occupied squares. **Legal moves** lists your choices, including drops.
+Choose **Analysis tools (⋯) → Choose variant** and open its board. Your moves stay on the Standard board. Other boards start again when you reopen them. In Crazyhouse, select a piece under **Pieces in hand**, then choose a square to drop it. Three-check shows how many checks each side still needs. Enter moves on the board or in **Move to play**. **Read board position** lists occupied squares. **Legal moves** lists your choices, including drops.
 
 Engine lines need an engine that plays the variant, such as Fairy-Stockfish. You can still play through the game without engine lines. Imported variant games appear in Your Games.
 
@@ -789,9 +789,9 @@ You can also delete an unfinished game: its active play session and clock end, a
 
 ### Convert the win
 
-Select a winning position, then choose **Review tools (⋯) → Practise this win** and pick a bot level. Eligibility uses that exact position's stored analysis: at least +300 centipawns from your colour's perspective or a winning mate score, with a legal principal-variation move. A good-moment highlight alone does not qualify. Terminal, unscored and foreign positions cannot start conversion practice. Your original game stays unchanged; the new game preserves the selected FEN, side to move and your owner colour.
+Select a winning position, then choose **Review tools (⋯) → Practise this win** and pick a bot level. Eligibility uses that exact position's stored analysis: at least +300 centipawns from your colour's perspective or a winning mate score, with a legal principal-variation move. A good-moment highlight alone does not qualify. Terminal, unscored and foreign positions cannot start win practice. Your original game stays unchanged; the new game preserves the selected FEN, side to move and your owner colour.
 
-Reopen **Practise this win** at the same position to see your latest result. Choose **Resume conversion practice** to finish a game you started there. Restored practice games do not change your review schedule.
+Reopen **Practise this win** at the same position to see your latest result. Choose **Continue win practice** to finish a game you started there. Restored practice games do not change your review schedule.
 
 ### Game insights
 
