@@ -7,13 +7,15 @@ const routes = vi.hoisted(() => ({
   today: Promise.withResolvers<{ TodayScreen: ComponentType }>(),
   play: Promise.withResolvers<{ PlayScreen: ComponentType }>(),
   settings: Promise.withResolvers<{ SettingsScreen: ComponentType }>(),
-  packs: Promise.withResolvers<{ LessonPacksPanel: ComponentType }>(),
 }));
 
 vi.mock('./components/TodayScreen', () => routes.today.promise);
 vi.mock('./components/PlayScreen', () => routes.play.promise);
 vi.mock('./components/SettingsScreen', () => routes.settings.promise);
-vi.mock('./components/LessonPacksPanel', () => routes.packs.promise);
+vi.mock('./components/FoundationsScreen', () => ({
+  FoundationsScreen: ({ onOpenPuzzleLibrary }: { onOpenPuzzleLibrary: () => void }) =>
+    <button onClick={onOpenPuzzleLibrary}>Open puzzle library</button>,
+}));
 const puzzlesFetched = vi.hoisted(() => vi.fn());
 vi.mock('./components/PuzzlesScreen', () => {
   puzzlesFetched();
@@ -24,13 +26,9 @@ vi.mock('./components/GamesListScreen', () => ({
 }));
 vi.mock('./components/PuzzleImport', () => ({
   PuzzleImportProvider: ({ children }: { children: ReactNode }) => children,
-  PuzzleImportFoot: ({ onOpenSettings }: { onOpenSettings: () => void }) => (
-    <button onClick={onOpenSettings}>Open import activity</button>
-  ),
 }));
 vi.mock('./components/Updates', () => ({
   UpdatesProvider: ({ children }: { children: ReactNode }) => children,
-  UpdatesFoot: () => null,
 }));
 
 const originalWidth = window.innerWidth;
@@ -61,16 +59,15 @@ describe('lazy route loading', () => {
     expect(screen.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument();
 
-    navigate('Library');
-    expect(screen.getByRole('heading', { name: 'Library' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Loading lesson packs');
+    navigate('Review');
+    expect(await screen.findByRole('heading', { name: 'Your games' })).toBeInTheDocument();
     expect(screen.getByRole('main', { name: 'Study content' })).toHaveFocus();
     await act(async () => {
       routes.today.resolve({ TodayScreen: () => <h1>Today</h1> });
       await routes.today.promise;
     });
-    expect(window.location.pathname).toBe('/library');
-    expect(screen.getByRole('heading', { name: 'Library' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/games');
+    expect(screen.getByRole('heading', { name: 'Your games' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument();
 
     navigate('Today');
@@ -83,11 +80,10 @@ describe('lazy route loading', () => {
   });
 
   it('focuses the requested Settings panel on deferred and cached visits', async () => {
-    window.history.replaceState(null, '', '/library');
+    window.history.replaceState(null, '', '/foundations');
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 960 });
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open import activity' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open puzzle library' }));
 
     expect(window.location.pathname).toBe('/settings');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -109,11 +105,8 @@ describe('lazy route loading', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(document.title).toBe('Settings · Spot64');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
-    navigate('Library');
-    expect(screen.getByRole('main')).toHaveFocus();
-    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open import activity' }));
+    window.history.back();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open puzzle library' }));
     expect(screen.getByRole('region', { name: 'Puzzle library' })).toHaveFocus();
   });
 

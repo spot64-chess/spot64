@@ -54,7 +54,7 @@ describe('GamesListScreen', () => {
     render(<GamesListScreen onOpenGame={vi.fn()} onImportGames={onImportGames} />);
 
     expect(await screen.findByText(/Import a game or play one to review your moves/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Import games by username' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Import games' }));
     expect(onImportGames).toHaveBeenCalledOnce();
   });
 

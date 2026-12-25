@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as platform from '../platform';
 import type { UpdateStatus } from '../platform';
-import { UpdatesFoot, UpdatesPanel, UpdatesProvider } from './Updates';
+import { UpdatesPanel, UpdatesProvider } from './Updates';
 
 vi.mock('../platform', async (original) => ({
   ...await original<typeof platform>(),
@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
 function renderUpdates() {
-  return render(<UpdatesProvider><UpdatesPanel /><UpdatesFoot onOpenSettings={vi.fn()} /></UpdatesProvider>);
+  return render(<UpdatesProvider><UpdatesPanel /></UpdatesProvider>);
 }
 
 describe('Updates', () => {
@@ -55,7 +55,6 @@ describe('Updates', () => {
     expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
     expect(screen.getByText(`Version ${base.installedVersion}`, { exact: true })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute('href', base.releaseNotesUrl);
-    if (state === 'idle') expect(screen.queryByLabelText('App update')).not.toBeInTheDocument();
   });
   it('uses the persisted automatic check preference and sends changes to the shell', async () => {
     initialStatus = { ...base, checkAutomatically: false };
@@ -182,7 +181,6 @@ describe('Updates', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(screen.queryByText(/Installed version:|Last checked:|In-app updates are unavailable/)).not.toBeInTheDocument();
     expect(platform.updateStatus).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText('App update')).not.toBeInTheDocument();
   });
   it('surfaces command failures without claiming an update succeeded', async () => {
     vi.mocked(platform.checkUpdates).mockRejectedValueOnce(new Error('Network unavailable'));
@@ -215,14 +213,13 @@ describe('Updates', () => {
     await act(async () => { pushStatus({ ...base, revision: 1, state: 'ready' }); });
     expect(vi.getTimerCount()).toBe(0);
   });
-  it('shares one pushed subscription between the panel and update foot', async () => {
+  it('keeps pushed download and restart state in Settings without polling', async () => {
     renderUpdates();
     expect(platform.subscribeUpdateStatus).toHaveBeenCalledOnce();
     await act(async () => { pushStatus({ ...base, revision: 1, state: 'downloading', percent: 42 }); });
     expect(screen.getByRole('progressbar', { name: 'Update download' })).toHaveAttribute('value', '42');
-    expect(screen.getByLabelText('App update')).toHaveTextContent('42%');
     await act(async () => { pushStatus({ ...base, revision: 2, state: 'ready' }); });
-    expect(screen.getAllByText('Version 0.6.2 is ready. Restart when you are ready to update.')).toHaveLength(2);
+    expect(screen.getByText('Version 0.6.2 is ready. Restart when you are ready to update.')).toBeVisible();
     expect(platform.subscribeUpdateStatus).toHaveBeenCalledOnce();
     expect(platform.updateStatus).not.toHaveBeenCalled();
   });

@@ -357,7 +357,7 @@ test('foundations pictures', async ({ page, data }, info) => {
     await signIn(train, data.player);
     await train.goto('/training');
     await expect(train.getByTestId('lesson-board')).toBeVisible();
-    await expect(train.getByRole('link', { name: 'Foundations', exact: true })).toBeVisible();
+    await expect(train.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
     await photograph(train, info, 'train-foundations');
   } finally { await train.close(); }
 });

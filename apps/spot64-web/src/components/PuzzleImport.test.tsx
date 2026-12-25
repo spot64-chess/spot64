@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { apiFetch, choosePuzzleFile, isDesktop } from '../platform';
-import { PuzzleImportFoot, PuzzleImportProvider, PuzzleLibraryControls } from './PuzzleImport';
+import { PuzzleImportProvider, PuzzleLibraryControls } from './PuzzleImport';
 import type { PuzzleImportState } from '../api/types';
 
 vi.mock('../platform', () => ({ apiBase: () => '/v1', apiFetch: vi.fn(), isDesktop: vi.fn(), choosePuzzleFile: vi.fn() }));
@@ -44,7 +44,6 @@ function Harness() {
   const [page, setPage] = useState('puzzles');
   return <PuzzleImportProvider onStartPuzzles={startPuzzles}>
     <button onClick={() => setPage(page === 'puzzles' ? 'settings' : 'puzzles')}>Navigate</button>
-    <PuzzleImportFoot />
     <section key={page}><h1>{page}</h1><PuzzleLibraryControls /></section>
   </PuzzleImportProvider>;
 }
@@ -87,16 +86,13 @@ describe('Puzzle import', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Navigate' }));
     expect(screen.getByRole('heading', { name: 'settings' })).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Puzzle import:/ })).toBeInTheDocument();
     const before = vi.mocked(apiFetch).mock.calls.length;
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(apiFetch).toHaveBeenCalledTimes(before);
     await pushState({ phase: 'import', unit: 'puzzles', done: 30, total: 50, bytes_per_second: null });
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '30 of 50 puzzles added');
-    expect(screen.getByRole('link', { name: /^Puzzle import:/ })).toHaveTextContent('30 of 50 puzzles added');
     await pushState({ status: 'succeeded', summary: { accepted: 50, inserted: 40, existing: 10, read: 100 } });
     expect(screen.getByRole('button', { name: 'Start puzzles' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Puzzle import:/ })).toBeNull();
     expect(streams.at(-1)!.cancel).toHaveBeenCalledOnce();
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(apiFetch).toHaveBeenCalledTimes(before);
@@ -282,7 +278,6 @@ describe('Puzzle import', () => {
     expect(screen.getByRole('button', { name: 'Start puzzles' })).toBeInTheDocument();
     await act(async () => { actionResponse.resolve(new Response(JSON.stringify(running))); });
     expect(screen.queryByRole('progressbar')).toBeNull();
-    expect(screen.queryByRole('link', { name: /^Puzzle import:/ })).toBeNull();
     expect(live.cancel).toHaveBeenCalledOnce();
     expect(apiFetch).toHaveBeenCalledTimes(2);
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });

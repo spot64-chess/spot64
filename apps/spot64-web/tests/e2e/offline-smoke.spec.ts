@@ -89,13 +89,18 @@ test.describe('Offline and Phase 2 Exit Criterion', () => {
     await expect(errorMsg).toHaveCount(0);
 
     // Navigation to other Phase 2 views
-    const views = ['Analysis board', 'Opening Explorer', 'Famous games', 'Train', 'Profile'];
-    for (const view of views) {
-      const navigation = page.getByRole('navigation', { name: 'Main navigation' });
-      if (view === 'Analysis board') await navigation.getByRole('button', { name: 'Review', exact: true }).click();
-      if (['Opening Explorer', 'Famous games'].includes(view)) await navigation.getByRole('button', { name: 'Library', exact: true }).click();
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    await navigation.getByRole('button', { name: 'Review', exact: true }).click();
+    await page.getByRole('link', { name: 'Analyse a position' }).click();
+    await expect(page.getByRole('heading', { name: 'Analysis Board' })).toBeVisible();
+    for (const view of ['Opening Explorer', 'Famous games']) {
+      await navigation.getByRole('button', { name: 'Train', exact: true }).click();
+      await page.getByRole('link', { name: 'Library' }).click();
       await page.getByRole('button', { name: view, exact: true }).click();
-      await expect(page.locator('main')).toBeVisible();
+      await expect(page.getByRole('heading', { name: view, exact: true })).toBeVisible();
     }
+    await navigation.getByRole('button', { name: 'Today', exact: true }).click();
+    await page.getByRole('link', { name: 'Your progress' }).click();
+    await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
   });
 });

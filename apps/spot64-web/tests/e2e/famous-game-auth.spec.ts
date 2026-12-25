@@ -28,7 +28,8 @@ test('Famous games records predictions with the studying player bearer token', a
     await route.fulfill({ json: { id: 'attempt-1', success: true, hint_assisted: false, scored: true } });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.getByRole('button', { name: 'Train', exact: true }).click();
+  await page.getByRole('link', { name: 'Library', exact: true }).click();
   await page.getByRole('button', { name: 'Famous games', exact: true }).click();
   await page.getByRole('button', { name: 'Opera Game' }).click();
   await page.getByRole('button', { name: 'Type a move' }).click();

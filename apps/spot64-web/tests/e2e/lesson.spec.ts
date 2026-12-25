@@ -57,8 +57,8 @@ test.describe('Lesson Review Flow', () => {
 
     // Go to home and navigate to import screen
     await page.goto('/');
-    await page.getByRole('button', { name: 'Library', exact: true }).click();
-    await page.getByRole('button', { name: 'Import games', exact: true }).click();
+    await page.getByRole('button', { name: 'Review', exact: true }).click();
+    await page.getByRole('link', { name: 'Import games', exact: true }).click();
 
     // Import a game
     await page.getByTestId('pgn-textarea').fill('1. e4');
