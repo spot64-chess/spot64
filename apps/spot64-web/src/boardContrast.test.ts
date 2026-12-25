@@ -47,15 +47,16 @@ function meanPieceLuminance(paths: string[]): number {
   return means.reduce((sum, value) => sum + value, 0) / means.length;
 }
 
-function expectContrast(board: CSSStyleDeclaration, paths: (colour: string) => string[]): void {
+function expectContrast(board: CSSStyleDeclaration, paths: (colour: string) => string[], twoTone = false): void {
   const squares = ['light', 'dark'].map(square => squareLuminance(board.getPropertyValue(`--board-${square}`).trim()));
-  // Satin Wood Staunton with Green and buff measures about 1.63:1 at worst
-  // by this mean-luminance comparison. The established floor is 1.60.
   for (const colour of ['white', 'black']) {
     const mean = meanPieceLuminance(paths(colour));
     for (const [index, square] of squares.entries()) {
+      // For two-tone Staunton, the outline (tested separately at 3:1) separates a piece
+      // from its own square colour. The broad body must stand out on the opposite square.
+      if (twoTone && index === (colour === 'white' ? 0 : 1)) continue;
       const ratio = (Math.max(mean, square) + 0.05) / (Math.min(mean, square) + 0.05);
-      expect(ratio, `${colour} on ${index === 0 ? 'light' : 'dark'}`).toBeGreaterThanOrEqual(1.60);
+      expect(ratio, `${colour} on ${index === 0 ? 'light' : 'dark'}`).toBeGreaterThanOrEqual(twoTone ? 3 : 1.60);
     }
   }
 }
@@ -97,8 +98,12 @@ it('uses the matching SVG for every selectable piece set on a playing board', ()
   }
 });
 
-it.each([true, false])('keeps the default piece/square contrast above the measured floor (initialized: %s)', initialized => {
-  if (initialized) initializeBoardAppearance();
+it.each(['stored', 'initialised', 'CSS fallback'])('keeps piece/square contrast above the measured floor (%s)', source => {
+  if (source === 'stored') {
+    localStorage.setItem('spot64-piece-set', 'satin-wood');
+    localStorage.setItem('spot64-board-theme', 'green');
+  }
+  if (source !== 'CSS fallback') initializeBoardAppearance();
   const board = getComputedStyle(document.documentElement);
   const wrap = document.createElement('div');
   wrap.className = 'cg-wrap';
@@ -112,7 +117,7 @@ it.each([true, false])('keeps the default piece/square contrast above the measur
     const path = /^url\(["']?(\/pieces\/[^"')]+)["']?\)$/.exec(image)?.[1];
     expect(path, `${colour} ${role} image`).toBeDefined();
     return path!;
-  }));
+  }), source !== 'stored');
 });
 
 it.each([null, 'brown', 'walnut-maple'] as const)('shows the high-contrast default pair on Start learning (saved palette: %s)', saved => {
@@ -132,12 +137,12 @@ it.each([null, 'brown', 'walnut-maple'] as const)('shows the high-contrast defau
   const board = container.querySelector<HTMLElement>('.identity-screen .board-picture__squares')!;
   expect(board).toBeInTheDocument();
   const style = getComputedStyle(board);
-  expect(style.getPropertyValue('--board-texture').trim()).toBe('none');
+  expect(style.getPropertyValue('--board-texture').trim()).toContain('/boards/walnut-maple.');
   expect(style.getPropertyValue('--board-checkerboard')).toContain('conic-gradient');
   expect(style.backgroundImage).toContain('var(--board-checkerboard)');
-  expect(style.backgroundImage).not.toContain('url(');
+  expect(style.backgroundImage).toContain('var(--board-texture');
   expect(['light', 'dark'].map(square => style.getPropertyValue(`--board-${square}`).trim())).toEqual(defaultSquares);
   const paths = [...new Set([...board.querySelectorAll('img')].map(image => image.getAttribute('src')!))];
   expect(paths.every(path => path.startsWith(`/pieces/${defaults.pieceSet}/`))).toBe(true);
-  expectContrast(style, colour => paths.filter(path => path.split('/').at(-1)?.startsWith(colour[0])));
+  expectContrast(style, colour => paths.filter(path => path.split('/').at(-1)?.startsWith(colour[0])), true);
 });
