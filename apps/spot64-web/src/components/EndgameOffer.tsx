@@ -34,7 +34,7 @@ function FivePieceOffer({ material }: { material: [string, string] }) {
   const remaining = state && Math.max(1, Math.ceil((state.bytes_total - state.bytes_done) / 1_000_000));
   return <div className="endgame-offer">
     <StatusLine kind={failure === null ? 'status' : 'error'}>
-      {failure !== null ? <ErrorNotice error={failure} compact /> : running
+      {failure !== null ? <ErrorNotice error={failure} action="download the tables" compact /> : running
         ? state?.status === 'cancelling' ? 'Cancelling…' : 'Downloading exact endgame results…'
         : `Exact endgame results need a download of ${remaining} MB.`}
       {running && state ? <progress aria-label="Downloading endgame tables" value={state.bytes_done} max={state.bytes_total} /> : null}
