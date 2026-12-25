@@ -48,7 +48,7 @@ describe('OpeningExplorerScreen', () => {
     const attempt = vi.spyOn(ApiClient, 'recordLessonAttempt');
     render(<OpeningExplorerScreen />);
     expect(screen.getByRole('heading', { name: 'Opening Explorer' })).toBeInTheDocument();
-    expect(await screen.findByText('Choose an opening family to study its moves and try its missions.')).toBeInTheDocument();
+    expect(await screen.findByText('Choose an opening.')).toBeInTheDocument();
     expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Black opening from the server' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Caro-Kann Defense' })).not.toBeInTheDocument();
@@ -130,7 +130,7 @@ describe('OpeningExplorerScreen', () => {
     vi.mocked(ApiClient.getOpeningFamilies).mockRejectedValue(new Error('offline'));
     vi.mocked(ApiClient.checkOpeningMission).mockRejectedValue(new Error('offline'));
     render(<OpeningExplorerScreen />);
-    expect(await screen.findByText(/Not connected: these are the openings from your last visit/)).toBeInTheDocument();
+    expect(await screen.findByText('Connect to check your moves.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Italian Game' }));
     expect(await screen.findByText('Could not check the missions.')).toBeInTheDocument();
     expect(screen.getByText(/The Italian Game line ends here/)).toBeInTheDocument();
@@ -140,13 +140,13 @@ describe('OpeningExplorerScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(ApiClient.getOpeningFamilies).toHaveBeenCalledTimes(3));
     expect(await screen.findByText('Could not check the missions.')).toBeInTheDocument();
-    expect(screen.getByText(/Not connected/)).toBeInTheDocument();
+    expect(screen.getByText('Connect to check your moves.')).toBeInTheDocument();
 
     vi.mocked(ApiClient.getOpeningFamilies).mockResolvedValue(families);
     vi.mocked(ApiClient.checkOpeningMission).mockResolvedValue({ met: false, moves_after_line: 0 });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Not yet: Develop both minor pieces before starting an attack.')).toBeInTheDocument();
-    expect(screen.queryByText(/Not connected/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Connect to check your moves.')).not.toBeInTheDocument();
     expect(screen.queryByText('Checking mission…')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });

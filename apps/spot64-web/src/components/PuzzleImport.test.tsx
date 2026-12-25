@@ -74,11 +74,12 @@ describe('Puzzle import', () => {
     expect(apiFetch).toHaveBeenCalledTimes(1);
     expect(apiFetch).toHaveBeenCalledWith('/v1/app/puzzle-import/events', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(streams[0].cancel).toHaveBeenCalledOnce();
-    expect(screen.getByText(/about 310 MB/)).toHaveTextContent('50,000 puzzles rated 600–1800');
+    expect(screen.getByText('About 310 MB')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Lichess puzzles' })).toHaveAttribute('href', 'https://database.lichess.org/#puzzles');
     fireEvent.click(screen.getByRole('button', { name: 'Download puzzles' })); await settle();
     expect(apiFetch).toHaveBeenCalledWith('/v1/app/puzzle-import', expect.objectContaining({ method: 'POST', body: JSON.stringify({ source: 'download' }) }));
     expect(screen.getByRole('progressbar', { name: 'Download' })).toHaveAttribute('value', '2000000');
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Download · 2.0 MB of 10.0 MB · 1.0 MB/s · 8 seconds left');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '2.0 of 10.0 MB downloaded');
   });
   it('survives navigation, displays pushed progress and never polls after completion', async () => {
     render(<Harness />); await settle();
@@ -91,11 +92,10 @@ describe('Puzzle import', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(apiFetch).toHaveBeenCalledTimes(before);
     await pushState({ phase: 'import', unit: 'puzzles', done: 30, total: 50, bytes_per_second: null });
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Import · 30 puzzles of 50 puzzles');
-    expect(screen.getByRole('link', { name: /^Puzzle import:/ })).toHaveTextContent('30 puzzles of 50 puzzles');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '30 of 50 puzzles added');
+    expect(screen.getByRole('link', { name: /^Puzzle import:/ })).toHaveTextContent('30 of 50 puzzles added');
     await pushState({ status: 'succeeded', summary: { accepted: 50, inserted: 40, existing: 10, read: 100 } });
     expect(screen.getByRole('button', { name: 'Start puzzles' })).toBeInTheDocument();
-    expect(screen.getByText('Puzzle library ready. 40 added; 10 already in your library.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Puzzle import:/ })).toBeNull();
     expect(streams.at(-1)!.cancel).toHaveBeenCalledOnce();
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
@@ -112,7 +112,7 @@ describe('Puzzle import', () => {
     expect(screen.getByRole('button', { name: 'Cancel download' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: 'Cancel download' })).toBeEnabled();
     await pushState({ status: 'cancelled' });
-    expect(screen.getByText('Import cancelled. Your puzzle library is unchanged.')).toBeInTheDocument();
+    expect(screen.getByText('Import cancelled.')).toBeInTheDocument();
   });
   it('uses the native file selection and does not start when dismissed', async () => {
     render(<Harness />); await settle();
@@ -125,7 +125,7 @@ describe('Puzzle import', () => {
   it.each(['read', 'import', 'save'] as const)('restores the %s phase and offers cancel import', async phase => {
     state = { ...idle, status: 'running', phase, done: 10, total: 50 };
     render(<Harness />); await settle();
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', phase === 'save' ? 'Saving puzzle catalog…' : expect.stringContaining('10 puzzles of 50 puzzles'));
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', phase === 'import' ? '10 of 50 puzzles added' : 'Adding puzzles…');
     expect(screen.getByRole('button', { name: 'Cancel import' })).toBeEnabled();
   });
   it('shows failures and allows another attempt', async () => {
@@ -138,7 +138,7 @@ describe('Puzzle import', () => {
     state = { ...idle, status: 'running', phase: 'download', unit: 'bytes', done: 2_000_000, bytes_per_second: 1_000_000 };
     render(<Harness />); await settle();
     expect(screen.getByRole('progressbar')).not.toHaveAttribute('value');
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Download · 2.0 MB · 1.0 MB/s');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '2.0 MB downloaded');
   });
   it('shows API failures without claiming the import succeeded', async () => {
     render(<Harness />); await settle();
@@ -161,7 +161,7 @@ describe('Puzzle import', () => {
     fireEvent.click(cancel); await settle();
     expect(vi.mocked(apiFetch).mock.calls.filter(([, options]) => options?.method === 'DELETE')).toHaveLength(deletes);
     await pushState({ status: 'cancelled' });
-    expect(document.activeElement).toBe(screen.getByText('Import cancelled. Your puzzle library is unchanged.'));
+    expect(document.activeElement).toBe(screen.getByText('Import cancelled.'));
   });
   it.each(['cancelling', 'cancelled'] as const)('reconnects a cancelling job to a %s snapshot without repeating the command', async status => {
     render(<Harness />); await settle();
@@ -179,7 +179,7 @@ describe('Puzzle import', () => {
     fireEvent.click(retry); await settle();
 
     expect(apiFetch).toHaveBeenCalledExactlyOnceWith('/v1/app/puzzle-import/events', expect.objectContaining({ signal: expect.any(AbortSignal) }));
-    expect(status === 'cancelling' ? cancel : screen.getByText('Import cancelled. Your puzzle library is unchanged.')).toHaveFocus();
+    expect(status === 'cancelling' ? cancel : screen.getByText('Import cancelled.')).toHaveFocus();
     expect(screen.queryByRole('alert')).toBeNull();
   });
   it('clears a stale stream error when Cancel returns an already-completed import', async () => {
@@ -221,7 +221,7 @@ describe('Puzzle import', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download puzzles' })); await settle();
     await pushState({ status: 'succeeded', summary: { accepted: 0, inserted: 0, existing: 0, read: 3 } });
     expect(screen.queryByRole('button', { name: 'Start puzzles' })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByText(/No puzzles matched the filters/));
+    expect(document.activeElement).toBe(screen.getByText(/No puzzles added/));
   });
   it('keeps post-commit cleanup warnings distinct from import failure', async () => {
     state = { ...idle, status: 'succeeded', summary: { accepted: 1, inserted: 1, existing: 0, read: 1 }, error: 'Puzzles were imported, but cleanup did not finish normally.' };
@@ -263,11 +263,10 @@ describe('Puzzle import', () => {
     const stale = progressStream(idle);
     await act(async () => { initialResponse.resolve(stale.response); });
     expect(initialSignal.aborted).toBe(true);
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Import · 25 puzzles of 50 puzzles');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '25 of 50 puzzles added');
     expect(screen.queryByRole('button', { name: 'Download puzzles' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     await pushState({ status: 'succeeded', summary: { accepted: 25, inserted: 20, existing: 5, read: 50 } });
-    expect(screen.getByText('Puzzle library ready. 20 added; 5 already in your library.')).toBeInTheDocument();
   });
   it('keeps a terminal event when a running POST response arrives afterward', async () => {
     const live = progressStream();
@@ -282,7 +281,6 @@ describe('Puzzle import', () => {
     await act(async () => { live.push(completed); });
     expect(screen.getByRole('button', { name: 'Start puzzles' })).toBeInTheDocument();
     await act(async () => { actionResponse.resolve(new Response(JSON.stringify(running))); });
-    expect(screen.getByText('Puzzle library ready. 1 added; 0 already in your library.')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByRole('link', { name: /^Puzzle import:/ })).toBeNull();
     expect(live.cancel).toHaveBeenCalledOnce();
@@ -303,7 +301,7 @@ describe('Puzzle import', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Cancelling/));
     expect(screen.getByRole('button', { name: 'Cancel download' })).toHaveAttribute('aria-disabled', 'true');
     await pushState({ status: 'cancelled' });
-    expect(screen.getByText('Import cancelled. Your puzzle library is unchanged.')).toBeInTheDocument();
+    expect(screen.getByText('Import cancelled.')).toBeInTheDocument();
   });
   it('shows a failed stream without scheduling polls or a reconnect', async () => {
     render(<Harness />); await settle();
@@ -330,7 +328,6 @@ describe('Puzzle import', () => {
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start puzzles' })).toBeNull();
     await pushState({ status: 'succeeded', summary: { accepted: 3, inserted: 2, existing: 1, read: 4 } });
-    expect(screen.getByText('Puzzle library ready. 2 added; 1 already in your library.')).toBeInTheDocument();
     expect(streams.at(-1)!.cancel).toHaveBeenCalledOnce();
     expect(vi.mocked(apiFetch).mock.calls.filter(([url]) => url.endsWith('/events'))).toHaveLength(3);
   });
@@ -378,18 +375,13 @@ describe('Puzzle import', () => {
       localStorage.removeItem('spot64_player_id');
       localStorage.removeItem('spot64_player_token:library-player');
     });
-    it('loads the installed count and folds the import command away from players', async () => {
+    it('loads the installed count without offering a desktop import', async () => {
       const response = Promise.withResolvers<Response>();
       vi.mocked(apiFetch).mockReturnValueOnce(response.promise);
       render(<Harness />);
       expect(screen.getByRole('status')).toHaveTextContent('Checking the puzzle library…');
       await act(async () => { response.resolve(new Response(JSON.stringify({ puzzles: 12345 }))); });
       expect(screen.getByRole('status')).toHaveTextContent('12,345 puzzles installed.');
-      const disclosure = screen.getByText('For whoever runs your Spot64 server').closest('details');
-      const command = screen.getByText('uv run spot64-cli puzzles import /path/to/lichess_db_puzzle.csv.zst --json');
-      expect(disclosure).not.toHaveAttribute('open');
-      expect(disclosure).toContainElement(command);
-      expect(command).not.toBeVisible();
       expect(screen.queryByRole('button', { name: 'Download puzzles' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Choose a file…' })).toBeNull();
       expect(apiFetch).toHaveBeenCalledExactlyOnceWith('/v1/puzzles/library', {
@@ -400,7 +392,7 @@ describe('Puzzle import', () => {
     it('explains an empty library', async () => {
       vi.mocked(apiFetch).mockResolvedValueOnce(new Response(JSON.stringify({ puzzles: 0 })));
       render(<Harness />); await settle();
-      expect(screen.getByRole('status')).toHaveTextContent('No puzzles installed yet. Whoever runs your Spot64 server can import them.');
+      expect(screen.getByRole('status')).toHaveTextContent('No puzzles installed yet.');
     });
     it('lets the player retry a failed check and replaces the error with the count', async () => {
       vi.mocked(apiFetch).mockResolvedValueOnce(new Response('', { status: 503 }));

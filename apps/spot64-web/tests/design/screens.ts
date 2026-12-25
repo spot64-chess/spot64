@@ -291,7 +291,7 @@ test.describe('training and puzzles', () => {
 
   test('training and training-hint', async ({ page }, info) => {
     await page.goto('/training');
-    await shows(page, /Lesson 1 of/);
+    await expect(page.getByTestId('lesson-instruction')).toBeVisible();
     await photograph(page, info, 'training');
     await page.getByTestId('request-hint-button').click();
     await expect(page.getByTestId('lesson-hint')).toBeVisible();
@@ -300,7 +300,7 @@ test.describe('training and puzzles', () => {
 
   test('training-safe-or-blunder', async ({ page }, info) => {
     await page.goto('/training');
-    await shows(page, /Lesson 1 of/);
+    await expect(page.getByTestId('lesson-instruction')).toBeVisible();
     await page.getByRole('group', { name: 'Training mode' }).getByRole('button', { name: /safe or blunder/i }).click();
     await shows(page, /Safe or blunder|No safe-or-blunder/);
     await settle(page);

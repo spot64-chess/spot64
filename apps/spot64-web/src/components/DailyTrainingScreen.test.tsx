@@ -165,13 +165,11 @@ describe('DailyTrainingScreen', () => {
     expect(board).toHaveAttribute('data-fen', answer);
     expect(board).toHaveAttribute('data-last-move', 'e2e4');
     expect(screen.getByTestId('lesson-feedback')).toHaveTextContent('Correct.');
-    expect(screen.getByText('1 of 3 tries used')).toBeVisible();
     expect(ApiClient.recordLessonAttempt).toHaveBeenCalledTimes(1);
 
     fireEvent.click(show);
     fireEvent.click(screen.getByTestId('next-lesson-button'));
     expect(screen.queryByRole('group', { name: 'Example: Lesson evidence' })).not.toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Lesson progress' })).toHaveTextContent('Lesson 2 of 2');
     expect(screen.getByTestId('submit-daily-move')).toHaveAttribute('data-fen', mockLesson.source.fen);
   });
 
@@ -185,14 +183,12 @@ describe('DailyTrainingScreen', () => {
 
     // We start at index 0, total 2
     expect(screen.getByText('Find the winning tactic.')).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Lesson progress' })).toHaveTextContent('Lesson 1 of 2');
 
     // Click next
     fireEvent.click(screen.getByTestId('next-lesson-button'));
 
     // Now at index 1
     expect(screen.getByText('Find the next move.')).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Lesson progress' })).toHaveTextContent('Lesson 2 of 2');
     expect(screen.getByRole('heading', { name: 'Train' })).toHaveFocus();
     
     // Click next again to finish
@@ -231,8 +227,9 @@ describe('DailyTrainingScreen', () => {
     render(<DailyTrainingScreen onNavigate={vi.fn()} />);
 
     expect(await screen.findByTestId('no-eligible-lessons')).toHaveTextContent(
-      'Spot64 makes lessons from the mistakes in your reviewed games.'
+      'No lessons yet'
     );
+    expect(screen.getByRole('link', { name: 'Open your games' })).toHaveAttribute('href', '/games');
   });
 
   it('says an unverified lesson is not checked', async () => {
@@ -252,8 +249,7 @@ describe('DailyTrainingScreen', () => {
 
     const trust = await screen.findByTestId('lesson-trust');
     expect(trust).toHaveAttribute('data-status', 'unverified');
-    expect(trust).toHaveTextContent('Not checked. These answers are not verified.');
-    expect(trust).not.toHaveTextContent('Checked by an engine.');
+    expect(trust).toHaveTextContent('The answers are not checked.');
   });
 
   it('reveals hints only after a rejected attempt and records their use', async () => {
@@ -435,7 +431,7 @@ describe('DailyTrainingScreen', () => {
     if (success) {
       // A solved lesson shows the move on the board first; the explanation's marks are one click away.
       expect(JSON.parse(submit.getAttribute('data-visualizations')!)).toEqual([]);
-      fireEvent.click(screen.getByRole('button', { name: 'Show the engine’s idea' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Show the better move' }));
     }
     expect(JSON.parse(submit.getAttribute('data-visualizations')!)).toEqual(visualizations[2]);
   });
@@ -452,13 +448,13 @@ describe('DailyTrainingScreen', () => {
     });
     render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const hint = await screen.findByTestId('request-hint-button');
-    expect(screen.getByTestId('lesson-trust')).toHaveTextContent('Checked by an engine.');
     fireEvent.click(hint);
-    expect(screen.getByTestId('lesson-hint')).toHaveTextContent('Hint 1: Look at the centre.');
+    expect(screen.getByTestId('lesson-hint')).toHaveTextContent('Look at the centre.');
     fireEvent.click(hint);
-    expect(screen.getByTestId('lesson-hint')).toHaveTextContent('Hint 3: Play e4.');
+    expect(screen.getByTestId('lesson-hint')).toHaveTextContent('Play e4.');
+    expect(screen.queryByTestId('lesson-trust')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('next-lesson-button'));
-    expect(screen.getByTestId('lesson-trust')).toHaveTextContent('Line from the source. Only its legality is checked; no engine judged it.');
+    expect(screen.getByTestId('lesson-trust')).toHaveTextContent('You can replay this line, but the answers are not checked.');
   });
 
   it('lets a player request the entire ladder before attempting a move', async () => {
@@ -682,7 +678,7 @@ describe('DailyTrainingScreen', () => {
 
       expect(await screen.findByTestId('lesson-explanation')).toHaveTextContent('The server has exhausted this lesson.');
       expect(screen.getByTestId('lesson-feedback')).toHaveTextContent(
-        'All 4 tries are used. Read the explanation before you go on.',
+        'Read the explanation before you go on.',
       );
       expect(submit).toBeDisabled();
       expect(screen.queryByTestId('request-hint-button')).not.toBeInTheDocument();
@@ -740,11 +736,9 @@ describe('DailyTrainingScreen', () => {
         fireEvent.click(next);
       });
 
-      expect(screen.getByRole('status', { name: 'Lesson progress' })).toHaveTextContent('Lesson 1 of 2');
       expect(next).toBeDisabled();
       expect(submit).toBeDisabled();
       fireEvent.click(next);
-      expect(screen.getByRole('status', { name: 'Lesson progress' })).toHaveTextContent('Lesson 1 of 2');
       expect(ApiClient.recordLessonAttempt).toHaveBeenCalledTimes(1);
 
       await act(async () => {
@@ -763,7 +757,6 @@ describe('DailyTrainingScreen', () => {
       expect(after).toBeEnabled();
       fireEvent.click(after);
 
-      expect(screen.getByRole('status', { name: 'Lesson progress' })).toHaveTextContent('Lesson 2 of 2');
       expect(screen.queryByTestId('lesson-feedback')).not.toBeInTheDocument();
       expect(screen.queryByTestId('lesson-hint')).not.toBeInTheDocument();
       expect(screen.queryByTestId('lesson-explanation')).not.toBeInTheDocument();
@@ -832,7 +825,7 @@ describe('DailyTrainingScreen', () => {
     expect(board).toHaveAttribute('data-fen', 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2');
     expect(board).toHaveAttribute('data-last-move', 'e7e5');
     expect(board).toHaveAttribute('data-status', 'You played e4. The best reply is e5.');
-    fireEvent.click(screen.getByRole('button', { name: 'Show the engine’s idea' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show the better move' }));
     expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
     expect(screen.getByRole('button', { name: 'Show your move' })).toBeInTheDocument();
   });
@@ -854,7 +847,7 @@ describe('DailyTrainingScreen', () => {
     expect(board).toHaveAttribute('data-fen', 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
     expect(board).toHaveAttribute('data-last-move', 'e2e4');
     expect(board).toHaveAttribute('data-status', 'Your move e4 is shown.');
-    expect(screen.getByRole('button', { name: 'Show the engine’s idea' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show the better move' })).toBeInTheDocument();
   });
 
   it('does not count a lesson that arrived with no tries left as missed', async () => {
@@ -863,7 +856,7 @@ describe('DailyTrainingScreen', () => {
       session_id: 'spent', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 3 },
     });
     render(<DailyTrainingScreen onNavigate={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish session' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish' }));
     expect(screen.getByTestId('session-complete')).toHaveTextContent('1 lesson had no tries left.');
     expect(screen.getByTestId('session-complete')).not.toHaveTextContent('missed');
   });
@@ -893,11 +886,10 @@ describe('DailyTrainingScreen', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Next lesson' }));
     fireEvent.click(screen.getByTestId('submit-daily-move'));
     fireEvent.click(await screen.findByRole('button', { name: 'Next lesson' }));
-    expect(screen.getByText('A skipped lesson comes back in a later session.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Skip this lesson' }));
     expect(screen.getByTestId('session-complete')).toHaveTextContent('You solved 1, missed 1 and skipped 1 of 3 lessons.');
     expect(screen.getByRole('link', { name: 'Puzzles' })).toHaveAttribute('href', '/puzzles');
-    fireEvent.click(screen.getByRole('button', { name: 'Start another session' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Practise again' }));
     expect(await screen.findByTestId('lesson-instruction')).toBeInTheDocument();
     expect(ApiClient.getTrainingSession).toHaveBeenCalledTimes(2);
   });

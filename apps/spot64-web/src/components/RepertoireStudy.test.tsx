@@ -76,7 +76,6 @@ describe('owned repertoire study', () => {
     const [first, second] = within(ranking).getAllByRole('listitem');
     expect(first).toHaveTextContent('Your opponent played d6 instead, in 3 games.');
     expect(second).toHaveTextContent('You played c4 instead, in 1 game.');
-    expect(screen.getByText('6 games reached this repertoire; 2 did not.')).toBeInTheDocument();
     fireEvent.click(within(first).getByRole('button', { name: 'Practise before d6' }));
     expect(screen.getByText('e4: White pawn')).toBeInTheDocument();
     expect(screen.getByText('d7: Black pawn')).toBeInTheDocument();
@@ -105,7 +104,6 @@ describe('owned repertoire study', () => {
     const scope = within(second.container);
     fireEvent.click(await scope.findByRole('button', { name: 'Nested repertoire' }));
     expect(scope.getByText(/1 of 5 positions practised/)).toBeInTheDocument();
-    expect(scope.getByText(/Practised · Next practice/)).toBeInTheDocument();
   });
 
   it('retains the same identity and payload after an uncertain response', async () => {

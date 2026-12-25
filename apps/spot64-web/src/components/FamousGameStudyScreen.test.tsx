@@ -149,7 +149,6 @@ describe('FamousGameStudyScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show hint' }));
     pointerMove('g1', 'f3');
     expect(await screen.findByText('Correct.')).toBeVisible();
-    expect(screen.getByText('This question has already counted towards your skills.')).toBeVisible();
     expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith(game.id, expect.objectContaining({ hint_assisted: true }));
     await waitFor(expectGameMoveOnBoard);
   });

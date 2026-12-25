@@ -49,15 +49,15 @@ afterEach(() => {
 });
 
 describe('CriticalMomentReview', () => {
-  it('opens with the trust label and the side to move at the bottom', () => {
+  it('says when answers are not checked, and opens with the side to move at the bottom', () => {
     const blackToMove: LessonSpec = { ...mockLesson, source: { ...mockLesson.source, kind: 'player_game',
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1' },
       verification: { status: 'unverified' } } as LessonSpec;
     const { rerender } = render(<CriticalMomentReview lesson={blackToMove} opportunityId="o" sessionId="s" />);
-    expect(screen.getByTestId('lesson-trust')).toHaveTextContent('Not checked. These answers are not verified.');
+    expect(screen.getByTestId('lesson-trust')).toHaveTextContent('The answers are not checked.');
     expect(screen.getByTestId('submit-lesson-move')).toHaveAttribute('data-orientation', 'black');
     rerender(<CriticalMomentReview lesson={mockLesson} opportunityId="o" sessionId="s" />);
-    expect(screen.getByTestId('lesson-trust')).toHaveTextContent('Checked by an engine.');
+    expect(screen.queryByTestId('lesson-trust')).not.toBeInTheDocument();
     expect(screen.getByTestId('submit-lesson-move')).toHaveAttribute('data-orientation', 'white');
   });
 

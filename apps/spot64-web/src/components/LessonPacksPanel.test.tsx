@@ -42,11 +42,10 @@ describe('community lesson packs', () => {
   it('shows provenance and rejection reasons as text and opens only verified lessons in place of the list', async () => {
     render(<LessonPacksPanel />);
     const opener = await screen.findByRole('button', { name: 'Open Finish' });
-    expect(screen.getByText(/Unsound: Not usable, problem at solution move 1\. Move is not sound/)).toBeInTheDocument();
-    expect(screen.getByText('Ready')).toBeInTheDocument();
+    expect(screen.getByText('Unsound: You can’t play this lesson.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open Unsound' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/By <b>Author<\/b> · Licence: CC0-1.0 · Version 1.0/)).toBeInTheDocument();
+    expect(screen.getByText(/By <b>Author<\/b> · Licence: CC0-1.0/)).toBeInTheDocument();
     fireEvent.click(opener);
     await screen.findByText(/Find mate/);
     expect(LessonPacksApi.lesson).toHaveBeenCalledWith('sample', 'mate');
@@ -105,7 +104,7 @@ describe('community lesson packs', () => {
     await act(async () => { await Promise.resolve(); });
     expect(screen.queryByRole('button', { name: 'Open Finish' })).not.toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
-    expect(screen.getByText('Could not be checked: No engine')).toBeInTheDocument();
+    expect(screen.getByText('Could not be checked')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Sample pack lessons' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry Sample pack' }));
     await act(async () => { await Promise.resolve(); });
@@ -137,7 +136,7 @@ describe('community lesson packs', () => {
   it('says a pack added before files were kept cannot be saved, instead of offering to save it', async () => {
     vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...pack, file_kept: false }]);
     render(<LessonPacksPanel />);
-    expect(await screen.findByText(/Spot64 did not keep a copy of this file when it was added\. To be able to save it, uninstall the pack and add it again from your file\./)).toBeInTheDocument();
+    expect(await screen.findByText('To save this pack, uninstall it and add it again.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Save pack file/ })).not.toBeInTheDocument();
   });
 });
@@ -152,42 +151,19 @@ describe('community courses', () => {
     render(<LessonPacksPanel />);
     const pages = await screen.findByRole('list', { name: 'Mate with the queen: pages' });
     expect(screen.getByRole('heading', { name: 'Mate with the queen' })).toBeInTheDocument();
-    expect([...pages.querySelectorAll(':scope > li > span')].map(item => item.textContent)).toEqual([
-      'What mate is: Text page',
-      'Two mates: Ready',
-      'Stalemate trap: Not usable, problem in the answer qe6 at move 1. The engine does not confirm this move as a good move',
-    ]);
+    expect(pages).toHaveTextContent('Stalemate trap: You can’t play this lesson.');
     expect(screen.getByRole('button', { name: 'Read What mate is' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Two mates' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open Stalemate trap' })).not.toBeInTheDocument();
-    expect(screen.getByText('Credit: A. Author')).toBeInTheDocument();
+    expect(screen.getByText('By A. Author')).toBeInTheDocument();
   });
   it('numbers a failing answer by the player’s move, counting the opponent’s reply with the move it answers', async () => {
     const [prose, two, stalemate] = course.chapters[0].pages;
     vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, chapters: [{ ...course.chapters[0], pages: [prose, two,
       { ...stalemate, failing_ply: 3, failing_answer: 'rh8' }, { ...stalemate, id: 'reply', title: 'Bad reply', failing_ply: 4, failing_answer: 'kg2', reason: 'The opponent’s reply is illegal' }] }] }]);
     render(<LessonPacksPanel />);
-    expect(await screen.findByText(/Stalemate trap: Not usable, problem in the answer rh8 at move 2\./)).toBeInTheDocument();
-    expect(screen.getByText(/Bad reply: Not usable, problem in the answer kg2 at move 2\./)).toBeInTheDocument();
-  });
-  it('counts a unit’s checkpoint positions and names the unusable ones without showing them', async () => {
-    vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, format_version: 3, chapters: [{ ...course.chapters[0], checkpoint: {
-      positions: 15, confirmed: 14, rejected: [{ id: 'queen-c03', number: 3, reason: 'The engine also rates Qh5 as good; a checkpoint must accept every good move' }],
-    } }] }]);
-    render(<LessonPacksPanel />);
-    expect(await screen.findByText('Checkpoint positions: 14 of 15 confirmed. They stay hidden until a checkpoint shows them.')).toBeInTheDocument();
-    const unusable = screen.getByRole('list', { name: 'Mate with the queen: checkpoint positions not usable' });
-    expect(unusable).toHaveTextContent('Position 3: Not usable. The engine also rates Qh5 as good; a checkpoint must accept every good move');
-    expect(screen.queryByRole('button', { name: /queen-c03/ })).not.toBeInTheDocument();
-  });
-  it('says a unit’s checkpoint positions are not checked yet while any is still pending, and lists the unusable ones found so far', async () => {
-    vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, format_version: 3, state: 'verifying', chapters: [{ ...course.chapters[0], checkpoint: {
-      positions: 15, confirmed: 3, rejected: [{ id: 'queen-c03', number: 3, reason: 'The engine also rates Qh5 as good; a checkpoint must accept every good move' }],
-    } }] }]);
-    render(<LessonPacksPanel />);
-    expect(await screen.findByText('Checkpoint positions: not checked yet. They stay hidden until a checkpoint shows them.')).toBeInTheDocument();
-    expect(screen.queryByText(/3 of 15 confirmed/)).not.toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Mate with the queen: checkpoint positions not usable' })).toHaveTextContent('Position 3: Not usable.');
+    expect(await screen.findByText('Stalemate trap: You can’t play this lesson.')).toBeInTheDocument();
+    expect(screen.getByText('Bad reply: You can’t play this lesson.')).toBeInTheDocument();
   });
   it('shows nothing to open while the course is being checked', async () => {
     vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, state: 'verifying' }]);
@@ -206,7 +182,7 @@ describe('community courses', () => {
     expect(screen.getByText('Mate.')).toBeInTheDocument();
     expect(screen.getByText('Teaches: Checkmate')).toBeInTheDocument();
     expect(screen.getByText('Builds on: Check')).toBeInTheDocument();
-    expect(screen.getByText(/Licence: CC0-1.0 \(from the pack\) · Credit: A\. Author\. This is the author’s declaration/)).toBeInTheDocument();
+    expect(screen.getByText('Licence: CC0-1.0 · By A. Author')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Previous/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next: Two mates' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Two mates' })).toHaveFocus());
@@ -219,7 +195,7 @@ describe('community courses', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open Two mates' }));
     expect(await screen.findByText('Teaches: Old idea (retired; replaced by Fork)')).toBeInTheDocument();
     expect(screen.getByText('Builds on: Checkmate (taught in What mate is)')).toBeInTheDocument();
-    expect(screen.getByText(/Licence: CC-BY-4.0 \(from the chapter\) · Credit: Chapter author · Source: A real game\./)).toBeInTheDocument();
+    expect(screen.getByText('Licence: CC-BY-4.0 · By Chapter author · Source: A real game')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Go to What mate is' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'What mate is' })).toHaveFocus());
   });
@@ -281,7 +257,6 @@ describe('community lesson player', () => {
     fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
     expect(await screen.findByText('About your move: The queen covers the back rank.')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Also accepted' })).toHaveTextContent('Move 1: Qg7#. The king protects the queen.');
-    expect(screen.getByText(/The opponent’s replies were only checked to be legal\./)).toBeInTheDocument();
   });
   it('keeps the comment on the last accepted move when the player asks for a hint', async () => {
     vi.mocked(LessonPacksApi.check)

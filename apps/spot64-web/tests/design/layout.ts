@@ -97,8 +97,8 @@ const openFamousGame = async (page: Page) => {
 /** Opens a mistake retry without spending any of its lifetime attempts. */
 const openMistakeRetry = async (page: Page) => {
   await page.getByRole('radio', { name: 'Your mistakes', exact: true }).check({ timeout: 30_000 });
-  await page.getByRole('button', { name: /^Start mistake at ply / }).first().click({ timeout: 30_000 });
-  await expect(page.getByRole('region', { name: /^Retry mistake at ply / })).toBeVisible();
+  await page.getByRole('button', { name: /^Retry move / }).first().click({ timeout: 30_000 });
+  await expect(page.getByRole('region', { name: /^Retry move / })).toBeVisible();
 };
 
 /** Opens a page of the design course. The first window adds the course; later windows of the player reuse it. */
@@ -112,7 +112,7 @@ const openCoursePage = (button: RegExp) => async (page: Page) => {
 const closeMistakeRetry = async (page: Page) => {
   await openMistakeRetry(page);
   await page.getByRole('button', { name: 'Close retry' }).click({ timeout: 30_000 });
-  await expect(page.getByRole('region', { name: /^Retry mistake at ply / })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /^Retry move / })).toHaveCount(0);
 };
 
 const SCREENS: Screen[] = [
