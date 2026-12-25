@@ -1513,7 +1513,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         onNavigate={onNavigate} canStartNewGame={canStartNewGame} newGame={newGame}
         playAgain={() => void startGame(session)} starting={startingGame} />}
       </>} toolsOpen={active && toolsOpen}
-        tools={active && !criticalInterruption ? <PlayTools id={toolsId} open={toolsOpen} onClose={() => { showTools(false); toolsToggle.current?.focus(); }}>
+        tools={active && !criticalInterruption ? <PlayTools id={toolsId} open={toolsOpen} timed={!!session?.clock} onClose={() => { showTools(false); toolsToggle.current?.focus(); }}>
             <PlayMoveChecks guardToggle={guardToggle} guardEnabled={guardEnabled} setGuardEnabled={chooseGuard}
               movePending={movePending} resigning={resigning} takingBack={takingBack} clearAssistance={clearAssistance}
               browsing={browsing} assistanceBlocked={assistanceBlocked} assistance={assistance}

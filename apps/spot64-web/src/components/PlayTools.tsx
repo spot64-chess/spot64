@@ -98,14 +98,14 @@ function watchViewport(change: () => void) {
   return () => window.removeEventListener('resize', change);
 }
 
-export function PlayTools({ id, open, onClose, children }: {
-  id: string; open: boolean; onClose: () => void; children: ReactNode;
+export function PlayTools({ id, open, timed, onClose, children }: {
+  id: string; open: boolean; timed: boolean; onClose: () => void; children: ReactNode;
 }) {
   const sheet = useSyncExternalStore(watchViewport, phone);
   const contents = <div className="play-tools__body">
     {children}
     <Rules>
-      <p>Asking for help does not stop your clock.</p>
+      {timed && <p>Asking for help does not stop your clock.</p>}
       <p>Moves you check or play with a hint don’t count as good moves, even after a take back.</p>
       <p>Blunder guard asks before you play a blunder.</p>
       <p>Choose up to three moves to check before you play.</p>
