@@ -1,0 +1,203 @@
+use std::sync::atomic::{AtomicU8, Ordering};
+use tauri::{
+    menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu},
+    AppHandle, Emitter, Manager, Result,
+};
+use tauri_plugin_dialog::DialogExt;
+
+const USER_GUIDE: &str = "https://github.com/spot64-chess/spot64/blob/main/docs/user-guide.md";
+const NAVIGATION_EVENT: &str = "spot64-menu-route";
+const ZOOM: [f64; 9] = [0.5, 0.67, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0];
+const ACTUAL_SIZE: u8 = 4;
+
+pub(crate) fn install(app: &AppHandle) -> Result<()> {
+    let item = |id, text, shortcut: Option<&str>| MenuItem::with_id(app, id, text, true, shortcut);
+    let settings = item("settings", "Settings…", Some("CmdOrCtrl+,"))?;
+    let check = item("check-for-updates", "Check for updates…", None)?;
+    let feedback = item("feedback", "Send feedback", None)?;
+    let guide = item("guide", "User guide", None)?;
+    let about = PredefinedMenuItem::about(
+        app,
+        Some("About Spot64"),
+        Some(AboutMetadata {
+            name: Some(app.package_info().name.clone()),
+            version: Some(app.package_info().version.to_string()),
+            ..Default::default()
+        }),
+    )?;
+    let separator = || PredefinedMenuItem::separator(app);
+    #[cfg(target_os = "macos")]
+    let menu = {
+        let application = Submenu::with_items(
+            app,
+            "Spot64",
+            true,
+            &[
+                &about,
+                &separator()?,
+                &settings,
+                &check,
+                &separator()?,
+                &PredefinedMenuItem::services(app, Some("Services"))?,
+                &separator()?,
+                &PredefinedMenuItem::hide(app, Some("Hide Spot64"))?,
+                &PredefinedMenuItem::hide_others(app, Some("Hide others"))?,
+                &PredefinedMenuItem::show_all(app, Some("Show all"))?,
+                &separator()?,
+                &PredefinedMenuItem::quit(app, Some("Quit Spot64"))?,
+            ],
+        )?;
+        let file = Submenu::with_items(
+            app,
+            "File",
+            true,
+            &[&PredefinedMenuItem::close_window(
+                app,
+                Some("Close window"),
+            )?],
+        )?;
+        Menu::with_items(app, &[&application, &file])?
+    };
+    #[cfg(not(target_os = "macos"))]
+    let menu = Menu::with_items(
+        app,
+        &[&Submenu::with_items(
+            app,
+            "File",
+            true,
+            &[
+                &settings,
+                &check,
+                &separator()?,
+                &item("quit", "Quit", Some("Ctrl+Q"))?,
+            ],
+        )?],
+    )?;
+    #[cfg(target_os = "macos")]
+    let (undo, redo) = (
+        PredefinedMenuItem::undo(app, Some("Undo"))?,
+        PredefinedMenuItem::redo(app, Some("Redo"))?,
+    );
+    #[cfg(not(target_os = "macos"))]
+    let (undo, redo) = (
+        item("undo", "Undo", Some("Ctrl+Z"))?,
+        item("redo", "Redo", Some("Ctrl+Y"))?,
+    );
+    menu.append(&Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &undo,
+            &redo,
+            &separator()?,
+            &PredefinedMenuItem::cut(app, Some("Cut"))?,
+            &PredefinedMenuItem::copy(app, Some("Copy"))?,
+            &PredefinedMenuItem::paste(app, Some("Paste"))?,
+            &PredefinedMenuItem::select_all(app, Some("Select all"))?,
+        ],
+    )?)?;
+    #[cfg(target_os = "macos")]
+    let fullscreen = PredefinedMenuItem::fullscreen(app, Some("Enter full screen"))?;
+    #[cfg(not(target_os = "macos"))]
+    let fullscreen = item("fullscreen", "Full screen", Some("F11"))?;
+    menu.append(&Submenu::with_items(
+        app,
+        "View",
+        true,
+        &[
+            &fullscreen,
+            &separator()?,
+            &item("zoom-in", "Zoom in", Some("CmdOrCtrl+="))?,
+            &item("zoom-out", "Zoom out", Some("CmdOrCtrl+-"))?,
+            &item("actual-size", "Actual size", Some("CmdOrCtrl+0"))?,
+        ],
+    )?)?;
+    #[cfg(target_os = "macos")]
+    let window = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, Some("Minimise"))?,
+            &PredefinedMenuItem::maximize(app, Some("Zoom"))?,
+        ],
+    )?;
+    #[cfg(target_os = "macos")]
+    {
+        window.set_as_windows_menu_for_nsapp()?;
+        menu.append(&window)?;
+    }
+    let help = Submenu::with_items(app, "Help", true, &[&guide, &feedback])?;
+    #[cfg(not(target_os = "macos"))]
+    help.append(&about)?;
+    #[cfg(target_os = "macos")]
+    help.set_as_help_menu_for_nsapp()?;
+    menu.append(&help)?;
+    #[cfg(debug_assertions)]
+    menu.append(&Submenu::with_items(
+        app,
+        "Developer",
+        true,
+        &[&item("control", "Turn control on or off", None)?],
+    )?)?;
+    app.manage(AtomicU8::new(ACTUAL_SIZE));
+    app.set_menu(menu)?;
+    Ok(())
+}
+
+pub(crate) fn handle(app: &AppHandle, id: &str) -> Result<()> {
+    match id {
+        #[cfg(debug_assertions)]
+        "control" => crate::toggle_control(app),
+        #[cfg(not(target_os = "macos"))]
+        "quit" => app.exit(0),
+        "settings" => app.emit(NAVIGATION_EVENT, "/settings")?,
+        "feedback" => app.emit(NAVIGATION_EVENT, "/settings#settings-send-feedback")?,
+        "check-for-updates" => {
+            app.emit(NAVIGATION_EVENT, "/settings#app-updates")?;
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = crate::updater::check_updates(app).await {
+                    eprintln!("Cannot check for updates from the menu: {error}");
+                }
+            });
+        }
+        "guide" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(error) = crate::release_links::system_browser(USER_GUIDE) {
+                    eprintln!("Cannot open the user guide: {error}");
+                    app.dialog()
+                        .message("Could not open the user guide. Try again.")
+                        .show(|_| {});
+                }
+            });
+        }
+        _ => {
+            if let Some(window) = app.get_webview_window("main") {
+                match id {
+                    "zoom-in" | "zoom-out" | "actual-size" => {
+                        let scale = app.state::<AtomicU8>();
+                        let step = scale.load(Ordering::Relaxed);
+                        let next = match id {
+                            "zoom-in" => (step + 1).min(ZOOM.len() as u8 - 1),
+                            "zoom-out" => step.saturating_sub(1),
+                            _ => ACTUAL_SIZE,
+                        };
+                        window.set_zoom(ZOOM[usize::from(next)])?;
+                        scale.store(next, Ordering::Relaxed);
+                    }
+                    #[cfg(not(target_os = "macos"))]
+                    "fullscreen" => window.set_fullscreen(!window.is_fullscreen()?)?,
+                    #[cfg(not(target_os = "macos"))]
+                    "undo" => window.eval("document.execCommand('undo')")?,
+                    #[cfg(not(target_os = "macos"))]
+                    "redo" => window.eval("document.execCommand('redo')")?,
+                    _ => {}
+                }
+            }
+        }
+    }
+    Ok(())
+}

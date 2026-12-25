@@ -83,7 +83,7 @@ pub(crate) fn system_browser(url: &str) -> Result<(), String> {
     if status.success() {
         Ok(())
     } else {
-        Err("Cannot open link in the system browser".to_owned())
+        Err("Cannot open the link".to_owned())
     }
 }
 

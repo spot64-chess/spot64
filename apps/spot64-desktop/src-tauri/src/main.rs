@@ -2,12 +2,14 @@
 
 #[cfg(debug_assertions)]
 mod control;
+mod desktop_menu;
 mod feedback;
 #[cfg(target_os = "linux")]
 mod relaunch;
 mod release_links;
 mod server;
 mod updater;
+mod window_placement;
 
 use server::{Connection, FailureKind, Server, ServerFailure, ServerState};
 use std::{
@@ -22,8 +24,7 @@ use std::{
 };
 use tauri::{
     ipc::{InvokeBody, Request},
-    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
-    Manager,
+    LogicalSize, Manager,
 };
 use tauri_plugin_dialog::DialogExt;
 
@@ -389,7 +390,9 @@ fn build_main_window(
         .iter()
         .find(|config| config.label == "main")
         .ok_or("Main window configuration is unavailable")?;
-    let builder = tauri::WebviewWindowBuilder::from_config(app, config)?;
+    let builder = tauri::WebviewWindowBuilder::from_config(app, config)?
+        .center()
+        .visible(false);
     #[cfg(all(debug_assertions, target_os = "macos"))]
     let builder = {
         let store = if objc2::available!(macos = 14.0) {
@@ -405,7 +408,11 @@ fn build_main_window(
             None => builder.incognito(true),
         }
     };
-    builder.build()?;
+    let window = builder.build()?;
+    let (Some(min_width), Some(min_height)) = (config.min_width, config.min_height) else {
+        return Err("Main window minimum size is required".into());
+    };
+    window_placement::restore(&window, LogicalSize::new(min_width, min_height))?;
     Ok(())
 }
 
@@ -435,7 +442,11 @@ fn main() {
                 let _ = window.set_focus();
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .skip_initial_state("main")
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init());
@@ -443,15 +454,8 @@ fn main() {
     let builder = builder.on_page_load(updater::observe_page_load);
     let app = builder
         .on_menu_event(|app, event| {
-            #[cfg(debug_assertions)]
-            if event.id().as_ref() == "control" {
-                toggle_control(app);
-            }
-            if event.id().as_ref() == "check-for-updates" {
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = updater::check_updates(app).await;
-                });
+            if let Err(error) = desktop_menu::handle(app, event.id().as_ref()) {
+                eprintln!("Cannot complete menu action: {error}");
             }
         })
         .manage(AtomicBool::new(false))
@@ -470,6 +474,8 @@ fn main() {
             updater::update_status,
             updater::check_updates,
             updater::download_update,
+            updater::cancel_update_download,
+            updater::retry_update,
             updater::restart_to_update,
             updater::set_check_automatically,
             updater::set_preview_updates
@@ -495,66 +501,8 @@ fn main() {
             server.start_in_background()?;
             let updates = updater::Controller::new(app.handle(), &data_dir);
             app.manage(Arc::new(Mutex::new(updates)));
+            desktop_menu::install(app.handle())?;
             build_main_window(app, &data_dir)?;
-            let quit = PredefinedMenuItem::quit(app, Some("Quit Spot64"))?;
-            let check = MenuItem::with_id(
-                app,
-                "check-for-updates",
-                "Check for Updates…",
-                true,
-                None::<&str>,
-            )?;
-            #[cfg(target_os = "macos")]
-            let menu = {
-                let separator = PredefinedMenuItem::separator(app)?;
-                let application =
-                    Submenu::with_items(app, "Spot64", true, &[&check, &separator, &quit])?;
-                Menu::with_items(app, &[&application])?
-            };
-            #[cfg(not(target_os = "macos"))]
-            let menu = {
-                let application = Submenu::with_items(app, "Spot64", true, &[&quit])?;
-                let help = Submenu::with_items(app, "Help", true, &[&check])?;
-                Menu::with_items(app, &[&application, &help])?
-            };
-            #[cfg(debug_assertions)]
-            menu.append(&Submenu::with_items(
-                app,
-                "Developer",
-                true,
-                &[&MenuItem::with_id(
-                    app,
-                    "control",
-                    "Turn control on or off",
-                    true,
-                    None::<&str>,
-                )?],
-            )?)?;
-            app.set_menu(menu)?;
-            // The window-state plugin restores physical sizes before setup.
-            // Clamp old saved sizes against the current logical-pixel minimum.
-            let window = app
-                .get_webview_window("main")
-                .ok_or("Main window is unavailable")?;
-            let config = app
-                .config()
-                .app
-                .windows
-                .iter()
-                .find(|config| config.label == "main")
-                .ok_or("Main window configuration is unavailable")?;
-            let (Some(min_width), Some(min_height)) = (config.min_width, config.min_height) else {
-                return Err("Main window minimum size is required".into());
-            };
-            let size = window
-                .inner_size()?
-                .to_logical::<f64>(window.scale_factor()?);
-            if size.width < min_width || size.height < min_height {
-                window.set_size(tauri::LogicalSize::new(
-                    size.width.max(min_width),
-                    size.height.max(min_height),
-                ))?;
-            }
             #[cfg(debug_assertions)]
             {
                 app.manage(ControlDir(data_dir));

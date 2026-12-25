@@ -192,19 +192,21 @@ pub(crate) fn observe_page_load(
     const bounds = panel.getBoundingClientRect();
     if (panel.closest('[inert]') || bounds.width === 0 || bounds.height === 0 ||
         bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
-    const text = panel.querySelector('[role="status"]')?.textContent;
-    if ((stage === 'ready' && text === 'Ready to check for updates.') ||
-        (stage === 'terminal' && (text === 'Spot64 is up to date.' || text === 'Update failed.'))) {
+    const notice = panel.querySelector('[data-state]');
+    const text = notice?.textContent.replace(/^Error: /, '');
+    const state = notice?.dataset.state;
+    if (text && ((stage === 'ready' && state === 'idle') ||
+        (stage === 'terminal' && (state === 'upToDate' || state === 'failed')))) {
       reporting = true;
       if (stage === 'terminal') observer.disconnect();
       window.__TAURI_INTERNALS__.invoke('updater_smoke_observed', { stage, text }).then(() => {
         stage = 'terminal';
         reporting = false;
-        if (text === 'Ready to check for updates.') inspect();
+        if (state === 'idle') inspect();
       }).catch((error) => console.error('Updater observation acknowledgement failed', error));
     }
   }
-  observer.observe(document, { childList: true, subtree: true, characterData: true });
+  observer.observe(document, { childList: true, subtree: true, characterData: true, attributeFilter: ['data-state'] });
   inspect();
 })();
 "#,
@@ -224,7 +226,11 @@ pub(crate) fn observe_ui(app: &AppHandle, stage: String, text: String) -> Result
     let expected = match (stage.as_str(), state.status.state) {
         ("ready", Phase::Idle) => "Ready to check for updates.",
         ("terminal", Phase::UpToDate) => "Spot64 is up to date.",
-        ("terminal", Phase::Failed) => "Update failed.",
+        ("terminal", Phase::Failed) => state
+            .status
+            .reason
+            .as_deref()
+            .ok_or("Failure has no reason")?,
         _ => return Err("The WebView did not observe the authoritative updater state".to_owned()),
     };
     if text != expected {
@@ -358,10 +364,21 @@ async fn run(app: AppHandle, observation: Option<Receiver<String>>) -> Result<()
         return complete(&app);
     }
     set_check_automatically(app.clone(), false).await?;
-    let checked = check_updates(app.clone()).await?;
-    if checked.state != Phase::Available {
-        return Err("The smoke manifest did not produce an available update".to_owned());
+    if check(app.clone(), CheckSource::Scheduled).await?.state != Phase::Idle {
+        return Err("A scheduled check ignored the saved preference".to_owned());
     }
+    set_check_automatically(app.clone(), true).await?;
+    let checked = check(app.clone(), CheckSource::Scheduled).await?;
+    if checked.state != Phase::Available
+        || !checked.check_automatically
+        || checked.percent.is_some()
+    {
+        return Err("A scheduled check did not stop at the update offer".to_owned());
+    }
+    if set_check_automatically(app.clone(), true).await?.state != Phase::Available {
+        return Err("Saving the automatic preference started a download".to_owned());
+    }
+    append(&json!({"event": "download-click", "version": version}))?;
     let downloaded = download_update(app.clone()).await?;
     if mode == "reject" {
         if downloaded.state != Phase::Failed
