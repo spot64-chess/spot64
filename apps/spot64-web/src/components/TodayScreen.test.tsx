@@ -46,9 +46,11 @@ describe('Today', () => {
     expect(ApiClient.getActivePuzzleRun).not.toHaveBeenCalled();
   });
 
-  it('opens an imported variant game without drawing its position', async () => {
-    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [{ ...game, variant: 'crazyhouse' }], next_cursor: null });
-    vi.mocked(ApiClient.getGame).mockResolvedValue({ ...game, variant: 'crazyhouse', pgn: '[Variant "Crazyhouse"]\n\n1. e4 d5 2. exd5 Qxd5 3. P@e4 0-1' });
+  it.each([
+    ['a variant', '[Variant "Crazyhouse"]\n\n1. e4 d5 2. exd5 Qxd5 3. P@e4 0-1'],
+    ['two games in one text', '1. e4 e5 1-0 [Event "b"] 1. d4 d5 0-1'],
+  ])('opens an imported game without drawing its position: %s', async (_, imported) => {
+    vi.mocked(ApiClient.getGame).mockResolvedValue({ ...game, pgn: imported });
     render(<TodayScreen onNavigate={vi.fn()} />);
     const review = await screen.findByRole('link', { name: 'Review' });
     expect(review).toHaveAttribute('href', '/games/game-1/analysis');

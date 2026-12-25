@@ -76,8 +76,10 @@ async function loadToday(): Promise<TodayData> {
   const players = latest ? gamePlayers(latest, playerId) : null;
   const [board, lesson, puzzles, insights] = await Promise.allSettled([
     active ? Promise.resolve().then(() => ranks(active.pgn))
-      // The small board draws standard chess only; an imported variant opens from its row.
-      : latest!.variant === 'chess' ? ApiClient.getGame(latest!.id).then(game => ranks(game.pgn)) : null,
+      : ApiClient.getGame(latest!.id).then(game => {
+        // An import may hold a variant, or notation that only the server reads. Its review opens without the small board.
+        try { return ranks(game.pgn); } catch { return null; }
+      }),
     nextLesson(), ApiClient.getActivePuzzleRun(), ApiClient.getPlayerInsights(playerId),
   ]);
   const first: TodayLine = active ? { title: 'Your game', text: 'Your game against the bot is unfinished.', action: 'Continue', path: '/play' }
