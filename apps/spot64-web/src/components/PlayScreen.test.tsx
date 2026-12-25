@@ -2137,14 +2137,20 @@ describe('PlayScreen', () => {
     expect(ApiClient.getGameAnalysisStatus).toHaveBeenCalledTimes(1);
   });
 
-  it('allows a fresh status check if automatic updates pause while analysis is still queued', async () => {
+  it('gives a delayed first review status the full polling window and then offers a fresh check', async () => {
     vi.useFakeTimers();
-    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'pending' });
+    const firstStatus = Promise.withResolvers<{ status: string }>();
+    vi.mocked(ApiClient.getGameAnalysisStatus).mockReturnValueOnce(firstStatus.promise).mockResolvedValue({ status: 'pending' });
     vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...assistanceSession, status: 'completed' });
     render(<PlayScreen initialSession={assistanceSession} />);
     fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resign game' })); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(screen.getByText('Checking review status…')).toBeInTheDocument();
+    await act(async () => { firstStatus.resolve({ status: 'pending' }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000 - 1); });
+    expect(screen.queryByText(/Automatic updates paused/)).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
     expect(screen.getByText('Review started — waiting for analysis. Automatic updates paused.')).toBeInTheDocument();
     vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'completed' });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh review status' })); });
