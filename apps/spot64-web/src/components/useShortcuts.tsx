@@ -43,12 +43,3 @@ export function useShortcuts(shortcuts: Shortcut[]) {
 export function Key({ children, on = true }: { children: string; on?: boolean }) {
   return on ? <kbd className="key-cap" aria-hidden="true">{children}</kbd> : null;
 }
-
-/** The list of keys, with the switch that turns single keys off (WCAG 2.1.4). */
-export function ShortcutHelp({ keys, enabled, onChange }: { keys: [key: string, action: string][]; enabled: boolean; onChange: (on: boolean) => void }) {
-  return <details className="shortcut-help">
-    <summary>Keyboard</summary>
-    <dl>{keys.map(([key, action]) => <div key={key}><dt><kbd className="key-cap">{key}</kbd></dt><dd>{action}</dd></div>)}</dl>
-    <label><input type="checkbox" checked={enabled} onChange={event => onChange(event.target.checked)} /> Single-key shortcuts</label>
-  </details>;
-}
