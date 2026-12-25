@@ -54,7 +54,6 @@ test.describe('without data', () => {
       await signIn(page, data.fresh);
       await page.goto(path);
       await shows(page, text);
-      if (name === 'profile-empty') await shows(page, 'Ideas with no evidence yet');
       await photograph(page, info, name);
     });
   }
@@ -410,7 +409,7 @@ test.describe('study, progress and settings', () => {
     test(name, async ({ page }, info) => {
       await page.goto(path);
       await shows(page, text);
-      if (name === 'profile') await shows(page, 'Ideas with no evidence yet');
+      if (name === 'profile') await shows(page, 'Ideas to practise');
       await photograph(page, info, name);
     });
   }

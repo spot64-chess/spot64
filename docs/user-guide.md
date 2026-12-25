@@ -666,16 +666,16 @@ historical awards under new policy or refreshed catalog ratings.
 
 In **Key moments**, the same [lesson evidence controls](#train-from-diagnosed-positions) preview the example on the review board, including the list of evidence behind a sentence that rests on more than one piece. **Return to game** restores the move you were reviewing.
 
-- **Review** (Your Games) lists player-owned played and imported games. Every game has an analysis deep link.
-- **Review → Analysis Board** distinguishes a game that has not been analysed, an analysis in progress or failed, and an analysed game with per-move review. A move can have a review score without a trusted lesson.
+- **Review → Your games** lists player-owned played and imported games. Every game has an analysis deep link.
+- **Review → Analysis board** distinguishes a game that has not been analysed, an analysis in progress or failed, and an analysed game with per-move review. A move can have a review score without a trusted lesson.
 - **Library → Opening Explorer** teaches the curated opening families with board-checked missions (see [Explore an opening](#explore-an-opening)). **Library → Your repertoires** holds your [saved repertoires](#practise-a-repertoire).
 - **Library → Famous games** lets you guess the moves of historical games (see [Study a famous game](#study-a-famous-game)). Recording a guess requires the studying player's bearer token; another player cannot submit attempts or change that player's skills.
 - In **Library → Community lesson packs**, choose **Add a lesson pack file**. Choose **Read** followed by a page title, or **Open** followed by a lesson title. Choose **Back to lesson packs** to return to the list. Open **Pack details** and choose **Save pack file** to keep a copy. Player archives do not include these packs. See the [lesson pack guide](lesson-packs.md).
-- **Coach** lists the students who share their progress with you, one row each with their most frequent mistake in their last 20 analysed games, recurring pattern and puzzle rating. Open a student to see their skills, recurring pattern, ratings, before and after practice and evidence records; **Back to all students** (or the browser's Back) returns to the list. **Your coach code** is what a student enters to share with you.
+- **Coach** lists the students who share their progress with you, one row each with their most frequent mistake in their last 20 analysed games, recurring pattern and puzzle rating. Open a student to see their skills, recurring pattern, ratings and **Before and after practice**. Open **Read the notes** for game and practice notes. **Back to all students** (or the browser's Back) returns to the list. **Your coach code** is what a student enters to share with you.
 
 ### Share with a coach
 
-In **Settings → Share with a coach**, enter your coach's code (shown under **Your coach code** on their **Coach** page) and select **Share**. Your coach then sees your skills, your recurring pattern, your ratings, before and after practice and your evidence records. They cannot open or replay your games, practise for you or change anything. **Coaches you share with** lists each coach; select **Stop sharing** and confirm to remove one, and they lose access at once.
+In **Settings → Share with a coach**, enter your coach's code (shown under **Your coach code** on their **Coach** page) and select **Share**. Your coach then sees your skills, recurring pattern, ratings and progress. They cannot open or replay your games, practise for you or change anything. **Coaches you share with** lists each coach; select **Stop sharing** and confirm to remove one, and they lose access at once.
 
 Sharing works when you and your coach use the same Spot64 server. To share from your own computer instead, use **Download for your coach** in this section and send the ZIP.
 
@@ -697,7 +697,7 @@ Open **Library → Famous games** and choose a game. Play the move you think the
 
 ### Free analysis and variations
 
-Open **Review → Analysis Board** without selecting an owned game to study a position freely. Enter moves on the board or with **Move (UCI or SAN)**. The board takes the height of the window, with the engine lines and the moves beside it. The engine evaluates the current selected position and shows up to three legal continuations. Scores are always from White's perspective: positive favours White, negative favours Black, and **M** indicates mate. Select any move in an engine line to play the entire prefix through that move, not just its final move. With the keyboard, each engine line is one Tab stop; the left and right arrow keys, **Home** and **End** move along its moves.
+Open **Review → Analysis board** without selecting an owned game to study a position freely. Enter moves on the board or with **Move (UCI or SAN)**. The board takes the height of the window, with the engine lines and the moves beside it. The engine evaluates the current selected position and shows up to three legal continuations. Scores are always from White's perspective: positive favours White, negative favours Black, and **M** indicates mate. Select any move in an engine line to play the entire prefix through that move, not just its final move. With the keyboard, each engine line is one Tab stop; the left and right arrow keys, **Home** and **End** move along its moves.
 
 The line under the board says where you are and what the engine thinks, in plain words: for example "After 3. Bb5. Black to move. White is slightly better (+0.35)." Under 0.5 pawns either way the position is about equal; up to 1.5 one side is slightly better, up to 3 better, and beyond that winning. A forced mate reads "White can force mate in 2", and an ended game reads, for example, "Checkmate. White wins."
 
