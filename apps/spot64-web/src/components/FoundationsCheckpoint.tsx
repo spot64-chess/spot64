@@ -105,18 +105,21 @@ function CheckpointBoard({ position, total, busy, error, feedback, onNext, finis
 
   const played = feedback?.result.move?.move;
   const reply = feedback?.reply?.move;
-  const first = preview ?? played;
+  // After a wrong answer the board first shows the position with the move to play.
+  const better = feedback && !feedback.result.correct && !preview ? position.accepted[0] : undefined;
+  const first = better ? undefined : preview ?? played;
   let fen = position.fen;
   if (first) {
     const board = new Chess(fen);
     board.move(first);
-    if (!preview && reply) board.move(reply);
+    if (first === played && reply) board.move(reply);
     fen = board.fen();
   }
 
   return <BoardWithPanel panelLabel="Checkpoint position" board={
     <CoachBoard fen={fen} orientation={position.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
-      lastMove={preview ?? reply ?? played} deferMoveToParent resetAfterAttempt showMoves={false}
+      lastMove={better ? undefined : first === played ? reply ?? played : first} deferMoveToParent resetAfterAttempt showMoves={false}
+      visualizations={better && [{ command: 'draw_arrow', origin: better.move.slice(0, 2), target: better.move.slice(2, 4), description: `Better move: ${better.san}.` }]}
       disabled={busy || feedback !== undefined} onMove={feedback ? undefined : onMove} />
   }>
     <h2 className="study-task" ref={heading} tabIndex={-1}>Position {position.position + 1} of {total}</h2>
@@ -130,7 +133,7 @@ function CheckpointBoard({ position, total, busy, error, feedback, onNext, finis
       <p>Accepted {position.accepted.length === 1 ? 'answer' : 'answers'}: {position.accepted.map(move => move.san).join(', ')}.</p>
       {position.explanation && <p>{position.explanation}</p>}
       {position.accepted.some(move => move.move !== played) && <div className="study-next" role="group" aria-label="Moves to show on the board">
-        <Button aria-pressed={!preview} onClick={() => setPreview(undefined)}>Show your move</Button>
+        <Button aria-pressed={first === played} onClick={() => setPreview(played)}>Show your move</Button>
         {position.accepted.filter(move => move.move !== played).map(move => <Button key={move.move}
           aria-pressed={preview === move.move} onClick={() => setPreview(move.move)}>Show {move.san}</Button>)}
       </div>}
