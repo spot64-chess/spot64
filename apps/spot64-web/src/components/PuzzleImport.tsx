@@ -1,4 +1,3 @@
-import { Icon } from './Icon';
 import { errorNotice } from './ErrorNotice';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -120,17 +119,6 @@ export function importProgressText(state: PuzzleImportState): string {
 
 function PuzzleSource() {
   return <p><a href="https://database.lichess.org/#puzzles">Lichess puzzles</a> · CC0</p>;
-}
-export function PuzzleImportFoot({ onOpenSettings }: { onOpenSettings?: () => void }) {
-  const controller = usePuzzleImport();
-  if (!controller?.desktop || !activeJob(controller.state)) return null;
-  const progress = importProgressText(controller.state);
-  return <a className="puzzle-import-foot" href="/settings#puzzle-library" aria-label={`Puzzle import: ${progress}. Open Settings import panel`} title={progress} onClick={event => {
-    if (onOpenSettings) { event.preventDefault(); onOpenSettings(); }
-  }}>
-    <Icon name="history" />
-    <span className="puzzle-import-text">{progress}</span>
-  </a>;
 }
 function BrowserPuzzleLibrary() {
   const [count, setCount] = useState<number | 'loading' | 'error'>('loading');

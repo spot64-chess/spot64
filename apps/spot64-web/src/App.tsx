@@ -1,7 +1,8 @@
 import { Icon, type IconName } from './components/Icon';
 import { errorNotice } from './components/ErrorNotice';
-import { PuzzleImportProvider, PuzzleImportFoot } from './components/PuzzleImport';
-import { UpdatesProvider, UpdatesFoot } from './components/Updates';
+import { PuzzleImportProvider } from './components/PuzzleImport';
+import { UpdatesProvider } from './components/Updates';
+import { AppLink } from './components/AppLink';
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import './App.css';
 import type { PlaySessionRead } from './api/types';
@@ -74,18 +75,16 @@ function decodeRouteSegment(value: string): string | null {
 }
 
 type SidebarViewport = 'phone' | 'compact' | 'wide';
-/** The navigation, in groups that a fine line separates in the sidebar. */
-const navigation: [label: IconName, path: string][][] = [
-  [['Today', '/'], ['Play', '/play']],
-  [['Review', '/games'], ['Train', '/training'], ['Puzzles', '/puzzles']],
-  [['Profile', '/profile'], ['Library', '/library'], ['Coach', '/coach']],
-  [['Settings', '/settings']],
+const navigation: [label: IconName, path: string][] = [
+  ['Today', '/'], ['Play', '/play'], ['Review', '/games'],
+  ['Train', '/training'], ['Puzzles', '/puzzles'], ['Settings', '/settings'],
 ];
-/** A phone has room for four labelled places. The others open from More. */
-const phonePlaces = ['/', '/play', '/games', '/puzzles'];
-const reviewPages: [label: string, path: string][] = [
-  ['Your games', '/games'], ['Analysis board', '/analysis'], ['Import games', '/import'],
-];
+const parents: Readonly<Record<string, string>> = {
+  '/analysis': '/games', '/import': '/games',
+  '/library': '/training', '/famous': '/training', '/explorer': '/training',
+  '/repertoires': '/training', [FOUNDATIONS_ROUTE]: '/training',
+  '/profile': '/', '/coach': '/settings',
+};
 const sidebarPreferenceKey = 'spot64_sidebar_expanded';
 function sidebarViewport(): SidebarViewport {
   return window.innerWidth < 768 && !isDesktop() ? 'phone' : window.innerWidth < 1200 ? 'compact' : 'wide';
@@ -169,10 +168,6 @@ function App() {
   // Three columns need the width, so the sidebar starts folded beside them.
   const [deskExpanded, setDeskExpanded] = useState(false);
   const deskMode = chrome?.desk === true && window.innerWidth < 1600;
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement>(null);
-  const moreButtonRef = useRef<HTMLButtonElement>(null);
-  const moreVisible = viewport === 'phone' && moreOpen;
   const focusSettingsPanel = useRef<string | null>(null);
   const drawerVisible = viewport === 'compact' && drawerOpen;
   const sidebarExpanded = viewport === 'wide' ? (deskMode ? deskExpanded : wideExpanded) : drawerVisible;
@@ -185,7 +180,6 @@ function App() {
       const next = sidebarViewport();
       if (next !== viewport) {
         dismissDrawer(next === 'phone' ? 'main' : 'toggle');
-        setMoreOpen(false);
         setViewport(next);
       }
     };
@@ -242,26 +236,6 @@ function App() {
       document.removeEventListener('keydown', handleKey, true);
     };
   }, [drawerVisible, dismissDrawer]);
-  useEffect(() => {
-    if (!moreVisible) return;
-    const closeOutside = (event: Event) => {
-      if (event.target instanceof Node && !moreRef.current?.contains(event.target)) setMoreOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setMoreOpen(false);
-      moreButtonRef.current?.focus();
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('focusin', closeOutside);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('focusin', closeOutside);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [moreVisible]);
   const toggleSidebar = () => {
     if (viewport === 'compact') {
       if (drawerVisible) dismissDrawer();
@@ -310,7 +284,6 @@ function App() {
   useEffect(() => {
     const handlePopState = () => {
       dismissDrawer('main');
-      setMoreOpen(false);
       if (window.location.pathname !== '/play') setActivePlaySession(null);
       setPathname(window.location.pathname);
       setSearch(window.location.search);
@@ -339,11 +312,13 @@ function App() {
     clearDeletedGames(ids);
     if (window.location.pathname === pathname) navigate('/games');
   };
-  const openSettingsPanel = (id: 'puzzle-library' | 'app-updates') => {
-    focusSettingsPanel.current = id;
+  const openPuzzleLibrary = () => {
+    focusSettingsPanel.current = 'puzzle-library';
     if (pathname === '/settings' && !drawerVisible) focusRequestedSettingsPanel();
     else navigate('/settings');
   };
+  const parentPath = gameAnalysisId !== null ? '/games' : parents[pathname];
+  const parentPlace = navigation.find(([, path]) => path === parentPath);
   let screen = <EmptyState title={<span data-testid="not-found">Page not found</span>} action={<Button variant="primary" onClick={() => navigate('/')}>Back to Today</Button>}>
     <p>There is no screen at this address. Your games and progress are safe.</p>
   </EmptyState>;
@@ -415,7 +390,8 @@ function App() {
       );
       break;
     case '/games':
-      screen = <GamesListScreen onOpenGame={(gameId) => navigate(`/games/${encodeURIComponent(gameId)}/analysis`)} onImportGames={() => navigate('/import')} onGamesDeleted={clearDeletedGames} />;
+      screen = <GamesListScreen onOpenGame={(gameId) => navigate(`/games/${encodeURIComponent(gameId)}/analysis`)}
+        onAnalysePosition={() => navigate('/analysis')} onImportGames={() => navigate('/import')} onGamesDeleted={clearDeletedGames} />;
       break;
     case '/explorer':
       screen = <OpeningExplorerScreen />;
@@ -427,7 +403,7 @@ function App() {
       screen = <DailyTrainingScreen onNavigate={navigate} />;
       break;
     case FOUNDATIONS_ROUTE:
-      screen = <FoundationsScreen search={search} onNavigate={navigate} onOpenPuzzleLibrary={() => openSettingsPanel('puzzle-library')} />;
+      screen = <FoundationsScreen search={search} onNavigate={navigate} onOpenPuzzleLibrary={openPuzzleLibrary} />;
       break;
     case '/puzzles':
       // Puzzles reads its themed or lesson practice from the address once, so a new query is a new screen.
@@ -443,7 +419,7 @@ function App() {
       screen = <StyleGuideScreen />;
       break;
     case '/settings':
-      screen = <SettingsScreen />;
+      screen = <SettingsScreen onNavigate={navigate} />;
       break;
     case '/library':
       screen = (
@@ -458,8 +434,6 @@ function App() {
               <strong>Famous games</strong><span id="library-famous">Find the moves of the masters</span></Button>
             <Button className="study-card" aria-label={FOUNDATIONS_TITLE} aria-describedby="library-foundations" onClick={() => navigate(FOUNDATIONS_ROUTE)}>
               <strong>{FOUNDATIONS_TITLE}</strong><span id="library-foundations">{FOUNDATIONS_DESCRIPTION}</span></Button>
-            <Button className="study-card" aria-label="Import games" aria-describedby="library-import" onClick={() => navigate('/import')}>
-              <strong>Import games</strong><span id="library-import">Bring your own games to review</span></Button>
           </div>
           <Suspense fallback={<LoadingLine>Loading lesson packs…</LoadingLine>}>
             <LessonPacksPanel />
@@ -469,35 +443,7 @@ function App() {
       break;
   }
 
-  const isSelected = (path: string) => pathname === path
-    || (path === '/games' && (pathname.startsWith('/games/') || ['/analysis', '/import'].includes(pathname)))
-    || (path === '/library' && ['/famous', '/explorer', '/repertoires', FOUNDATIONS_ROUTE].includes(pathname));
-  const navigationButton = ([label, path]: [IconName, string], startsGroup = false) => {
-    const selected = isSelected(path);
-    return (
-      <Button
-        key={path}
-        aria-current={selected ? 'page' : undefined}
-        aria-label={label}
-        title={label}
-        data-starts-group={startsGroup || undefined}
-        className={path === '/settings' ? 'settings-link' : undefined}
-        onClick={() => {
-          if (moreVisible) {
-            setMoreOpen(false);
-            mainRef.current?.focus();
-          }
-          navigate(path);
-        }}
-      ><Icon name={label} /><span>{label}</span></Button>
-    );
-  };
-  const places = navigation.flat();
   const boardBar = viewport === 'phone' && chrome !== null;
-  const activity = <>
-    <PuzzleImportFoot onOpenSettings={() => openSettingsPanel('puzzle-library')} />
-    <UpdatesFoot onOpenSettings={() => openSettingsPanel('app-updates')} />
-  </>;
 
   return (
     <BoardChromeContext value={setScreenChrome}>
@@ -509,36 +455,18 @@ function App() {
       <div className="app-sidebar-slot">
       <aside className="app-sidebar" ref={sidebarRef} role={drawerVisible ? 'dialog' : undefined} aria-modal={drawerVisible ? true : undefined} aria-label={drawerVisible ? 'Navigation menu' : undefined}>
         <header className="app-header">
-          {boardBar ? <>
-            <Button type="button" iconOnly className="board-back" aria-label={pathname.startsWith('/games/') ? 'Back to your games' : 'Back to Today'}
-              title={pathname.startsWith('/games/') ? 'Back to your games' : 'Back to Today'}
-              onClick={() => navigate(pathname.startsWith('/games/') ? '/games' : '/')}><Icon name="back" /></Button>
-            <p className="board-title">{chrome.title}</p>
-          </> : null}
+          {boardBar ? <p className="board-title">{chrome.title}</p> : null}
           <div className="app-brand"><BrandMark /><span className="app-brand-name">Spot64</span></div>
           <Button ref={sidebarToggleRef} iconOnly className="sidebar-toggle" aria-expanded={sidebarExpanded} aria-controls="main-navigation" aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'} title={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'} onClick={toggleSidebar}>
             <Icon name={sidebarExpanded ? 'collapse' : 'expand'} />
           </Button>
         </header>
       <nav id="main-navigation" className="app-nav" aria-label="Main navigation">
-        {viewport === 'phone' ? <>
-          {boardBar ? null : places.filter(([, path]) => phonePlaces.includes(path)).map(place => navigationButton(place))}
-          <div className="nav-more" ref={moreRef}>
-            <Button ref={moreButtonRef} aria-current={places.some(([, path]) => !phonePlaces.includes(path) && isSelected(path)) ? 'true' : undefined} aria-expanded={moreVisible} aria-controls="more-navigation" onClick={() => setMoreOpen(open => !open)}>
-              <Icon name="More" /><span>{boardBar ? 'Menu' : 'More'}</span>
-            </Button>
-            <div id="more-navigation" className="nav-more-sheet" hidden={!moreVisible}>
-              {places.filter(([, path]) => boardBar || !phonePlaces.includes(path)).map(place => navigationButton(place))}
-              {boardBar ? reviewPages.filter(([, path]) => path !== '/games').map(([label, path]) => <Button key={path} type="button"
-                aria-current={pathname === path ? 'page' : undefined}
-                onClick={() => { setMoreOpen(false); mainRef.current?.focus(); navigate(path); }}><Icon name={path === '/import' ? 'Library' : 'Review'} /><span>{label}</span></Button>) : null}
-              {activity}
-            </div>
-          </div>
-        </> : <>
-          {navigation.map((group, index) => group.map((place, item) => navigationButton(place, index > 0 && item === 0)))}
-          {activity}
-        </>}
+        {navigation.map(([label, path]) => <Button key={path}
+          aria-current={(parentPath ?? pathname) === path ? 'page' : undefined}
+          aria-label={label} title={label} onClick={() => navigate(path)}>
+          <Icon name={label} /><span>{label}</span>
+        </Button>)}
       </nav>
       </aside>
       </div>
@@ -548,17 +476,7 @@ function App() {
           playerError ?? <LoadingLine>Opening the screen…</LoadingLine>
         ) : (
           <>
-            {['/games', '/analysis', '/import'].includes(pathname) || gameAnalysisId !== null ? (
-              <nav className="section-nav" aria-label="Review navigation">
-                {reviewPages.map(([label, path]) => (
-                  <Button
-                    key={path}
-                    aria-current={pathname === path ? 'page' : path === '/games' && gameAnalysisId !== null ? 'true' : undefined}
-                    onClick={() => navigate(path)}
-                  >{label}</Button>
-                ))}
-              </nav>
-            ) : null}
+            {parentPlace ? <AppLink className="page-parent" path={parentPlace[1]} onNavigate={navigate}>{parentPlace[0]}</AppLink> : null}
             <RouteErrorBoundary key={pathname}>
               <Suspense fallback={<LoadingLine>Opening the screen…</LoadingLine>}>
                 <RouteReady onReady={screenReady}>{screen}</RouteReady>

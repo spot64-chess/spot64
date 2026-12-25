@@ -9,6 +9,7 @@ import { variantLabel } from '../variants';
 import { Button, EmptyState, LoadingLine } from './Primitives';
 import { GameDeletionDialog } from './GameDeletionDialog';
 import { Key } from './useShortcuts';
+import { AppLink } from './AppLink';
 import './Study.css';
 import './GamesTable.css';
 
@@ -54,11 +55,12 @@ function deletionDescription(rows: GameRow[]): string {
 
 interface GamesListScreenProps {
   onOpenGame: (gameId: string) => void;
+  onAnalysePosition?: () => void;
   onImportGames: () => void;
   onGamesDeleted?: (gameIds: string[]) => void;
 }
 
-export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: GamesListScreenProps) {
+export function GamesListScreen({ onOpenGame, onAnalysePosition, onImportGames, onGamesDeleted }: GamesListScreenProps) {
   const [games, setGames] = useState<PlayerGameRead[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState<ReactNode>(null);
@@ -174,11 +176,15 @@ export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: G
 
   return (
     <section className="working-screen games-screen" data-testid="games-list-screen">
-      <header><h1>Your games</h1></header>
+      <header className="place-heading">
+        <h1>Your games</h1>
+        <AppLink path="/analysis" onNavigate={onAnalysePosition}>Analyse a position</AppLink>
+        <AppLink path="/import" onNavigate={onImportGames}>Import games</AppLink>
+      </header>
       {loading && games.length === 0 && <LoadingLine>Loading games…</LoadingLine>}
       {error && <div className="error" role="alert"><p>{error}</p>{games.length > 0 && nextCursor ? <Button onClick={() => void loadGames(nextCursor)}>Retry</Button> : null}</div>}
       {!loading && !error && games.length === 0 && (
-        <EmptyState title="No games yet" action={<Button variant="primary" onClick={onImportGames}>Import games by username</Button>}>
+        <EmptyState title="No games yet">
           <p>Import a game or play one to review your moves.</p>
         </EmptyState>
       )}

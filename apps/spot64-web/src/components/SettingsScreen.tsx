@@ -7,6 +7,7 @@ import { LocalExplanationSettings } from './LocalExplanationSettings';
 import { PlayerNameSettings } from './PlayerNameSettings';
 import { CoachSharingSettings } from './CoachSharingSettings';
 import { RecordFiles } from './RecordFiles';
+import { AppLink } from './AppLink';
 import { DocumentLink, DocumentViewer } from './DocumentViewer';
 import type { BundledDocument } from './DocumentViewer';
 import { useEffect, useId, useState } from 'react';
@@ -70,7 +71,7 @@ function JumpTo() {
   </form>;
 }
 
-export function SettingsScreen() {
+export function SettingsScreen({ onNavigate }: { onNavigate?: (path: string) => void } = {}) {
   const [appearance, setAppearance] = useState<Appearance>(readAppearance);
   const [licence, setLicence] = useState<BundledDocument | null>(null);
   const [saveError, setSaveError] = useState(false);
@@ -124,7 +125,10 @@ export function SettingsScreen() {
 
   return (
     <section className="settings-screen working-screen" aria-labelledby="settings-title">
-      <h1 id="settings-title">Settings</h1>
+      <header className="place-heading">
+        <h1 id="settings-title">Settings</h1>
+        <AppLink path="/coach" onNavigate={onNavigate}>Coach</AppLink>
+      </header>
       <nav className="settings-index" aria-label="Settings sections">
         {SECTIONS.map(([group, links]) => <div key={group}>
           <p>{group}</p>

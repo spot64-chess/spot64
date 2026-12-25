@@ -77,8 +77,7 @@
   .analysis-desk:not([data-panel='beside'], :has([data-board-anchor]:not([hidden]))) > .analysis-desk__panel { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); max-height: var(--desk-panes); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); padding-inline-end: var(--space-1); }
   .analysis-desk > .analysis-desk__panel > * { min-width: 0; }
   .analysis-desk:not([data-panel='beside'], :has([data-board-anchor]:not([hidden]))) > .analysis-desk__panel > .analysis-health { order: 0; }
-  .app-canvas:has(.analysis-desk) > .section-nav { margin-bottom: calc(-2 * var(--space-6)); position: relative; z-index: 1; }
-  .analysis-screen:has(.analysis-desk) > .analysis-header { min-height: 48px; }
+  .analysis-screen:has(.analysis-desk) > .analysis-header { min-height: var(--control); }
   .analysis-screen:has(.analysis-desk) > .analysis-header > .analysis-header__title { flex: 0 1 auto; }
 }
 @media (max-width: 959px) {
@@ -98,7 +97,7 @@
 }
 
 /* Phone: the board, then the moves as running text. The bar under the board is the toolbar at the foot of the window. */
-.app-shell[data-viewport='phone'] .analysis-desk .replay-rail { position: fixed; inset: auto 0 0; z-index: 5; justify-content: space-around; min-height: 56px; padding: 0 var(--space-2) env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--accent); border-radius: 0; }
+.app-shell[data-viewport='phone'] .analysis-desk .replay-rail { position: fixed; inset: auto 0 var(--phone-navigation); z-index: 5; justify-content: space-around; min-height: var(--phone-board-controls); padding: 0 var(--space-2); border: 0; border-top: 1px solid var(--accent); border-radius: 0; }
 /* Buttons share the width; the minimum fits the seven of Review and Analysis Board on a 320 px phone. */
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > button { flex: 1 1 0; min-height: 55px; min-width: 36px; }
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > :is([data-step='First'], [data-step='Last'], .replay-rail__slider) { display: none; }
@@ -113,12 +112,12 @@
 .app-shell[data-viewport='phone'] .analysis-desk .analysis-notation { border-block: 0; background: var(--surface); }
 .app-shell[data-viewport='phone'] .analysis-desk .evaluation-graph { padding-inline: var(--page-padding); border-bottom: 0; }
 .app-shell[data-viewport='phone'] .analysis-desk .coach-board__foot { padding-block: var(--space-1); }
-.app-shell[data-viewport='phone'] .analysis-desk .coach-board__entry:is([data-open], :focus-within) { position: fixed; inset: auto 0 calc(56px + env(safe-area-inset-bottom)); z-index: 6; border-radius: 0; }
+.app-shell[data-viewport='phone'] .analysis-desk .coach-board__entry:is([data-open], :focus-within) { position: fixed; inset: auto 0 var(--shell-clearance); z-index: 6; border-radius: 0; }
 /* The choice of a variant and the refresh are not part of the game, so they follow it. */
 .app-shell[data-viewport='phone'] .analysis-screen:has(.analysis-desk) > .analysis-header { order: 2; margin-top: var(--space-4); }
 /* More: the tools of the position, over the toolbar. */
 .app-shell[data-viewport='phone'] .analysis-desk__tools { display: none; }
-.app-shell[data-viewport='phone'] .analysis-desk[data-more] .analysis-desk__tools { display: grid; position: fixed; inset: auto 0 calc(56px + env(safe-area-inset-bottom)); z-index: 4; max-height: 70svh; overflow-y: auto; padding: var(--space-4); background: var(--surface); border-top: 1px solid var(--line); box-shadow: var(--shadow); }
+.app-shell[data-viewport='phone'] .analysis-desk[data-more] .analysis-desk__tools { display: grid; position: fixed; inset: auto 0 var(--shell-clearance); z-index: 4; max-height: 70svh; overflow-y: auto; padding: var(--space-4); background: var(--surface); border-top: 1px solid var(--line); box-shadow: var(--shadow); }
 .app-shell[data-viewport='phone'] .analysis-desk__panel .ui-panel { padding: var(--space-3) 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
 @media (min-height: 640px) {
   .app-shell[data-viewport='phone'][data-board] .analysis-desk .coach-board__frame { position: sticky; top: 48px; z-index: 2; }

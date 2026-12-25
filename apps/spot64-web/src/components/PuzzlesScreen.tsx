@@ -277,6 +277,8 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
     {puzzleProgress}
     {showRun || libraryShown ? null : <p>Find the best move in positions from real games. Your opponent’s last move is marked on the board.</p>}
     <Panel className={`puzzles-setup working-controls${showRun || (mode === 'mistakes' && !pending && !error) ? ' puzzles-setup--running' : ''}`} aria-label="Puzzle controls">
+      {!libraryShown && puzzleImport?.desktop && (puzzleImport.state.status === 'running' || puzzleImport.state.status === 'cancelling')
+        ? <section className="puzzles-library" aria-label="Puzzle library"><PuzzleLibraryControls /></section> : null}
       {libraryShown ? <section className="puzzles-library" aria-labelledby="puzzle-library-title">
         <h2 id="puzzle-library-title">Get puzzles</h2>
         <p aria-hidden="true">{noPuzzlesMessage}</p>

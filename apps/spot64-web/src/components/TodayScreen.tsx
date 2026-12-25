@@ -70,8 +70,9 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
   const pairedPractice = hasPuzzlePractice && hasSkills;
   return (
     <Column className="today-screen" aria-labelledby="today-title">
-      <header className="today-heading">
+      <header className="today-heading place-heading">
         <h1 id="today-title">Today</h1>
+        <AppLink path="/profile" onNavigate={onNavigate}>Your progress</AppLink>
       </header>
       {error ? (
         <>

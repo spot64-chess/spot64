@@ -2,7 +2,7 @@ import { createContext, useContext, useLayoutEffect } from 'react';
 
 /** What a screen with a board asks of the frame around it. */
 export interface BoardChrome {
-  /** Shown in the slim header at phone width, where the board's own toolbar replaces the navigation bar. */
+  /** Shown above the board at phone width. */
   title: string;
   /** Three columns need the width of the sidebar. */
   desk?: boolean;
