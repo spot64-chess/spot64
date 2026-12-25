@@ -507,8 +507,12 @@ it('navigates to profile screen', async () => {
     study_units: {}, skill_moves: {},
   });
 
+  vi.mocked(ApiClient.getPlayerGames).mockResolvedValueOnce({ items: [{
+    id: '00000000-0000-0000-0000-000000000001', white: 'Ada', black: 'Bot', result: '1-0', variant: 'chess',
+    date: '', created_at: '', diagnosis_count: 0,
+  }], next_cursor: null });
   render(<App />);
-  fireEvent.click(await screen.findByRole('link', { name: 'Your progress' }));
+  fireEvent.click(await screen.findByRole('link', { name: 'See more' }));
 
   await waitFor(() => {
     expect(screen.getByTestId('profile-screen')).toBeInTheDocument();

@@ -3,7 +3,8 @@ import { prepareToday } from './today';
 import { makeGameReview } from '../../src/components/review.test-fixtures';
 
 const gameId = '00000000-0000-0000-0000-000000000001';
-const game = { id: gameId, white: 'player-1', black: 'Bot', result: '0-1', diagnosis_count: 3, pgn: '1. e4 e5 0-1', variant: 'chess' };
+const game = { id: gameId, white: 'player-1', black: 'Bot', result: '0-1', diagnosis_count: 3, pgn: '1. e4 e5 0-1',
+  date: '2026-11-13', created_at: '2026-11-13T12:00:00Z', variant: 'chess' };
 
 test('the first finished game opens on the first mistake', async ({ page }) => {
   await prepareToday(page);

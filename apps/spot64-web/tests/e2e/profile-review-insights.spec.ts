@@ -16,10 +16,9 @@ test('progress without figures offers just one action', async ({ page }) => {
     ...strengthFixture, puzzle_rated_count: 0, puzzle_events: [], bot_cohorts: [],
   } }));
   await page.goto('/profile');
-  const main = page.getByRole('main');
-  await expect(main.getByRole('heading', { name: 'Not enough games yet' })).toBeVisible();
-  await expect(main.getByRole('link')).toHaveCount(1);
-  await main.getByRole('link', { name: 'Play a game' }).click();
+  const empty = page.getByRole('region', { name: 'Not enough games yet' });
+  await expect(empty.getByRole('link')).toHaveCount(1);
+  await empty.getByRole('link', { name: 'Play a game' }).click();
   await expect(page).toHaveURL('/play');
 });
 

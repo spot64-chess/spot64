@@ -101,7 +101,7 @@ test.describe('Offline and Phase 2 Exit Criterion', () => {
       await expect(page.getByRole('heading', { name: view, exact: true })).toBeVisible();
     }
     await navigation.getByRole('button', { name: 'Today', exact: true }).click();
-    await page.getByRole('link', { name: 'Your progress' }).click();
-    await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
+    await page.getByRole('link', { name: 'See more' }).click();
+    await expect(page.getByRole('heading', { name: 'Your progress' })).toBeVisible();
   });
 });
