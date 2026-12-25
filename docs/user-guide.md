@@ -251,7 +251,7 @@ The desktop app refuses to downgrade a live database, and a release from before 
 
 ### When a mistake says provisional
 
-In Profile and Puzzles, a pattern can end in **(provisional)** if the engine that found it has not passed Spot64’s check. You can still practise its lesson. [Which engines were checked](engines.md#which-engines-diagnoses-are-measured).
+A mistake or a pattern can end in **(provisional)** if the engine that found it has not passed Spot64’s check. You can still practise its lesson. [Which engines were checked](engines.md#which-engines-diagnoses-are-measured).
 
 ### Measure diagnosis precision offline
 
