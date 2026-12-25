@@ -83,7 +83,7 @@ When games are kept, historical games remain reviewable. Reanalysing or finishin
 
 Updates work in the desktop app. Browser and container installs do not update themselves.
 
-In the desktop app, open **Settings → Updates** for the installed version, last check time, **Check for updates**, and release notes. In a browser, Spot64 is updated by your Spot64 server, and the panel only links to the release notes and the Spot64 download. **Check for Updates…** is also in the Spot64 application menu on macOS and the Help menu on Windows/Linux. Linux `.deb` installs, read-only installations and macOS App Translocation cannot update themselves and never check. There, **Check for updates** and both checkboxes are disabled, and the panel gives the reason and a download link; the menu item stays available but does not check.
+In the desktop app, open **Settings → Updates** to **Check for updates** or read the release notes. In a browser, the panel links to the release notes and the Spot64 download. **Check for Updates…** is also in the Spot64 application menu on macOS and the Help menu on Windows/Linux. Linux `.deb` installs, read-only installations and macOS App Translocation cannot update themselves and never check. There, **Check for updates** and both checkboxes are disabled, and the panel gives the reason and a download link; the menu item stays available but does not check.
 
 **Automatically check for updates** is on by default. The app checks ten seconds after launch and every 24 hours while it stays open, and downloads signed updates in the background. Turn the box off to check only when you choose **Check for updates**, use the application menu or change the update channel; then use **Download** for an available version. You must always explicitly choose **Restart to update**, which stops the local server before installation and relaunch.
 
@@ -125,14 +125,7 @@ introduction's original start time or erase a manual bot choice. After **Skip
 introduction**, changing your level on Profile changes only your level and suggested
 bot level; the introduction stays skipped.
 
-After declaring, **Start/resume daily puzzles** opens the existing Puzzles screen:
-resume the active run or use its Daily **Start** action. The introduction counts the
-first five daily-slot-bound runs started after the server's introduction start time,
-not a separate placement set. A run already active before opting in does not count;
-a previously reserved daily slot can count if its run starts after opting in. Each qualifying run closes once, whether solved (with or without hints),
-failed or abandoned. The displayed count comes from server evidence, carries into later days,
-and does not estimate playing strength. A short or empty daily catalog never blocks
-**Play now**; practise another day rather than rerolling or manufacturing slots.
+After choosing a level, **Play daily puzzles** opens Puzzles. You can also **Play now**.
 
 Play preselects your saved last manual bot choice, otherwise your declared-level
 suggestion, otherwise level 1. Only explicitly changing **Bot level** saves a manual
@@ -141,28 +134,10 @@ automatically. Analysis Board and Famous games keep their level-1 defaults.
 
 ## Read your strength record
 
-Profile's **Your ratings** shows your level, the suggested bot level, your puzzle
-rating with its recent change and your results against the bot. Coach shows the same separate values for
-explicitly linked students, including whether the puzzle rating is still settling; it does not show
-the internal profile rating as a measured player rating.
-
-The **puzzle** scale starts at **1200**, uses **K=32**, and is provisional until
-**20 rated puzzles** (shown as **Still settling**). **Each rated puzzle** lists before/after values and whether it was solved. This
-is not chess/FIDE/site Elo, a bot-level conversion, theme mastery or a demonstrated
-improvement outcome. New skill states still use the provisional **(3, 2)** seed:
-it is a prior, not observed ability. Measured skill evidence is preserved, as is the
-internal **1500** profile rating; onboarding changes none of those values.
-
-Bot result samples are separated by **bot level, server-stamped policy version and exact time control**, not mixed into puzzle Elo. Untimed results retain their own history; 5+0 and 3+2 never share a cohort. Each cohort shows eligible wins/draws/losses, latest-five and previous-five samples and their trend; fewer than five games in either window means insufficient data. Ordering uses game creation time and id, not analysis completion. Legacy tracked results use the separately disclosed `v1(unstamped)` policy; Maia is excluded. Seed, colour and arbitrary client config keys do not define new cohorts.
-
-Only owned, tracked, completed games with terminal results, a standard start, no
-coach mode and **no recorded in-app hints** qualify. Imports, unknown assistance,
-unfinished/unknown results and custom starts do not; resignations do. Analysis
-credit status is not required. These filters do **not** certify absence of takebacks
-or external help, and the windows describe results against that bot policy—not
-human playing strength or causal improvement. Archives preserve onboarding and
-existing history without replaying ratings; old archives without onboarding remain
-unplaced and opt-in.
+Profile's **Your ratings** shows your level, a bot level to try, your puzzle rating
+and your results against the bot. **Each rated puzzle** shows what changed in your rating.
+Bot results count finished games from the normal starting position, without coach mode or hints.
+Coach shows ratings for students who share their progress.
 
 
 ## Keyboard, touch and screen readers
@@ -378,19 +353,13 @@ contribute zero occurrences.
 
 Until you practise a recurring pattern, this section is one line. When Profile has a
 **Recurring pattern** for you, the line links to it, where you can select **Practise this pattern**; until a mistake repeats in your games, it says so without a link. Once you have practised a pattern,
-it shows the progress towards the required games on each side, for example
-"Before: 3 of 3 games · After: 1 of 3 games". It does not show a rate until both
-sides have enough games.
+it shows a rate once both sides have enough games.
 
 Qualifying comparisons show how often the pattern appears before and after per
 **100 of your moves**, for example "21 → 5 times per 100 moves", with two bars.
-**How this is counted** holds the first practice date, raw counts, exclusion
-coverage and **95% Wilson intervals** on the same scale. Wilson assumes
-independent moves, while moves within games are correlated. This is descriptive
-association, **not evidence that training caused a change**, permanent mastery or
-improved chess strength. Mapped puzzle themes are related recognition practice.
-Once a pattern is practised, use **Refresh** under **How this is counted** to reload this section, or **Try again** if loading failed; other
-Profile panels remain usable.
+**See the games counted** shows the number of games and moves on each side.
+A lower rate does not prove that practice caused the change.
+Use **Refresh** there to reload this section, or **Try again** if loading failed.
 
 In **Settings → Share with a coach**, **Download for your coach** explicitly saves one local
 `spot64-coach-packet.zip` for a human coach. In the desktop app, choose a new `.zip` filename in the save dialog;
@@ -425,10 +394,7 @@ If you don’t pass, use the practice links and try again from the date shown. A
 Profile shows a one-line **Daily goal** (today's solves against the goal and the day streak), default **three**, on the
 server's UTC calendar; Today shows the full **Your daily goal** panel once there is solve history, a streak or a changed goal. On Profile, **Edit goal** opens **Puzzles and lessons to solve each day**, which accepts a positive whole number;
 **Save goal** schedules every edit for the next UTC day. Today's goal and
-past day goals do not change. Today's panel also shows **Practice available**: unplayed daily puzzles, lesson
-retries and whether extra puzzle modes are available. This is not a promise that
-every retry will qualify: a prior attempt or repeated source can exclude it. Short
-or exhausted supply never silently lowers the goal, grants a solve or buys a streak.
+past day goals do not change.
 The panel refreshes at the server's UTC reset and when returning to a visible tab.
 On Today, use **Refresh daily goal and progress** after practice to fetch current server evidence.
 
@@ -453,9 +419,8 @@ on the **server completion day's UTC date**, not the slot date, browser date or 
 date. This habit record grants **no mastery, puzzle-rating or other rating bonus**.
 
 The calendar-day streak is separate from Puzzles' consecutive **solve streak**.
-Today stays **in progress until the displayed UTC reset boundary**, including after
-reaching its goal. A missed day breaks the calendar streak only after that day
-ends. Stored day goals, qualifying source keys and point-in-time trust-at-award
+A missed day breaks the calendar streak only after that day ends. Stored day
+goals, qualifying source keys and point-in-time trust-at-award
 snapshots make
 historical met days immutable. Later source withdrawal or retirement is annotated
 in the day history, but does not un-meet a day or break its historical streak.
@@ -642,8 +607,7 @@ mutations require a connection; they are not queued for offline submission.
 
 ### Daily selection and separate puzzle rating
 
-When puzzle practice is available or there is recorded puzzle progress, Today shows your separate Spot64 puzzle rating, provisional status, daily progress
-and overdue review count without starting a run. **Start puzzles** opens Puzzles; **Continue puzzles** appears only while a run is active. A stable set contains at most 10 puzzles per UTC day,
+**Start puzzles** opens Puzzles; **Continue puzzles** appears only while a run is active. A stable set contains at most 10 puzzles per UTC day,
 targeting 4 due reviews, 5 related to weaknesses and 1 exploration. Available
 candidates can change the mix or leave a shorter set.
 New puzzles start within ±200 of your puzzle rating, explicitly widening to ±400
