@@ -542,6 +542,10 @@ describe('owned move-by-move review', () => {
     render(<AnalysisScreen gameId="game-1" />);
     await screen.findByTestId('review-move-list');
     expect(boardStatus()).toHaveTextContent('Before 2. Bc4.');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    await reviewTool('Copy position (FEN)');
+    expect(writeText).toHaveBeenLastCalledWith(review.moves[2].source_fen);
     fireEvent.click(screen.getByRole('switch', { name: 'Engine' }));
     expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: review.moves[2].fen }));
     fireEvent.click(screen.getByRole('button', { name: 'Compare moves' }));

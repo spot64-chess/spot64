@@ -268,6 +268,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const mistake = useMistake(shownMoment?.lesson, selectedMove?.move_uci, shownMoment, compare, boardFrame);
   useLineKeys(tree, selected, select, busy !== 'load' && retryLessonId === null && !mistake.active && preview === null, boardFrame);
   const mistakeBoard = preview?.id === selected || (showsGame && !retry && !mistake.active) ? null : mistake.board;
+  // A mistake is shown on the position before it, so the bar and the tools speak of that position too.
+  const boardPly = mistakeBoard ? selected - 1 : selected;
+  const boardMove = mistakeBoard ? review?.moves[boardPly - 1] : selectedMove;
   const online = selectedMove ? onlineExact[selectedMove.ply] : undefined;
   const exact = selectedMove?.exact ?? (online && 'verdict' in online ? online : undefined);
   const selectedBand = completed ? selectedMove?.band : liveMoves?.get(selected)?.band;
@@ -287,7 +290,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   };
   const best = engine.evaluation.state === 'ready' ? engine.evaluation.lines[0] : undefined;
   const probability = best ? lineProbability(best)
-    : completed ? (selected === 0 ? review?.initial_white_probability : selectedMove?.white_probability) ?? null
+    : completed ? (boardPly === 0 ? review?.initial_white_probability : boardMove?.white_probability) ?? null
       : (selected === 0 ? progress?.initial_white_probability : liveMoves?.get(selected)?.white_probability) ?? null;
   const sparringEligible = completed && (selected === 0 ? review?.initial_sparring_eligible : selectedMove?.sparring_eligible);
   const sparring = completed && (selected === 0 ? review?.initial_sparring : selectedMove?.sparring);
@@ -363,8 +366,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     <header className="analysis-header">
       <div className="analysis-header__title"><h2 ref={reviewHeading} tabIndex={-1}>Game review</h2></div>
       {!deleted && (review || status) && <ReviewTools gameId={gameId} review={review} keyboard={keyboard} retrying={retry !== null}
-        position={replay && node ? { ply: selected, fen: mistake.active ? mistakeBoard?.fen ?? replay.fen : replay.fen, pgn,
-          previousFen: node.parent === null ? null : selectedMove?.source_fen ?? tree!.nodes[node.parent].fen } : null}
+        position={replay && node ? { ply: selected, fen: mistakeBoard?.fen ?? replay.fen, pgn,
+          previousFen: mistake.active ? selectedMove?.source_fen ?? null : boardPly === 0 || node.parent === null ? null
+            : boardMove?.source_fen ?? tree!.nodes[node.parent].fen } : null}
         canPractise={!!sparringEligible} sparring={sparring || null} startPlay={startPlayFromPosition} onPlay={onPlayFromHere} onDeleted={finishDeletion}
         backfill={completed && review?.backfill_required && busy === null ? () => void backfill() : undefined}
         explain={completed && selectedMove?.is_owner_move && selectedMove.before_probability !== null ? () => explainMove(selectedMove) : undefined} />}
@@ -417,7 +421,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
             {progressLine}{analysisAction}
             {connectionError && <p role="status">{connectionError}</p>}
           </header>
-          <NotationFrame fen={retry?.board.fen ?? selectedFen!} showDisplayControls={false}
+          <NotationFrame fen={retry?.board.fen ?? mistakeBoard?.fen ?? selectedFen!} showDisplayControls={false}
             foot={<div className="review-move-note meta">
               {exact && <p className="review-move-note__exact">{exactResultWords(exact)}</p>}
               {exactDifference && <p>{exactDifference}</p>}
