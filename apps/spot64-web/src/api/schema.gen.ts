@@ -5422,6 +5422,8 @@ export interface components {
             attempts_remaining: number;
             /** Diagnosis */
             diagnosis: string;
+            /** Due */
+            due: boolean;
             /** Game Id */
             game_id: string;
             /** Lesson Id */

@@ -54,7 +54,7 @@ describe('HabitPanel', () => {
     await act(async () => {});
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     expect(ApiClient.getPlayerHabit).toHaveBeenCalledTimes(2);
-    expect(screen.getByText('Today: 0 of 3 solved')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: "Today's solves" })).toHaveAttribute('aria-valuetext', '0 of 3');
     fireEvent(document, new Event('visibilitychange'));
     expect(ApiClient.getPlayerHabit).toHaveBeenCalledTimes(2);
     view.unmount();
@@ -83,23 +83,21 @@ describe('HabitPanel', () => {
     view.unmount();
   });
 
-  it('clears only goal feedback on edit and retry while retaining a streak read failure', async () => {
-    vi.mocked(ApiClient.getPuzzleModes).mockRejectedValue(new Error('Modes offline'));
+  it('clears goal feedback on edit and retry', async () => {
     vi.mocked(ApiClient.updateHabitGoal).mockRejectedValueOnce(new Error('Save offline')).mockResolvedValue(summary);
-    render(<HabitPanel playerId="owner" patterns={patterns} today />);
+    render(<HabitPanel playerId="owner" patterns={patterns} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit goal' }));
     const input = await screen.findByRole('spinbutton');
     fireEvent.change(input, { target: { value: '0' } });
     fireEvent.submit(input.closest('form')!);
     expect(screen.getByText(/Enter a positive whole-number goal/)).toBeInTheDocument();
     fireEvent.change(input, { target: { value: '5' } });
     expect(screen.queryByText(/Enter a positive whole-number goal/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Couldn't load your puzzle streak/)).toBeInTheDocument();
     fireEvent.submit(input.closest('form')!);
     expect(await screen.findByText(/Save offline/)).toBeInTheDocument();
     fireEvent.submit(input.closest('form')!);
     await screen.findByText(/Goal saved for tomorrow/);
     expect(screen.queryByText(/Save offline/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Couldn't load your puzzle streak/)).toBeInTheDocument();
   });
 
   it('identifies an unfinished blocking game with an explicit resume-or-resign link', async () => {
@@ -114,36 +112,17 @@ describe('HabitPanel', () => {
       .toHaveAttribute('href', '/play?session=blocked-session');
   });
 
-  it('keeps Today’s daily panel, editable form, history and separate streak before the recurring pattern', async () => {
-    render(<HabitPanel playerId="owner" patterns={patterns} today />);
-    await screen.findByRole('spinbutton', { name: 'Puzzles and lessons to solve each day' });
-    const daily = screen.getByRole('region', { name: 'Your daily goal' });
-    const recurring = screen.getByRole('region', { name: 'Recurring pattern' });
-    expect(daily.compareDocumentPosition(recurring) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(daily).getByRole('progressbar', { name: "Today's solves" })).toHaveAttribute('aria-valuetext', '1 of 3');
-    expect(within(daily).getByText(/2 \(best 4\)/)).toBeInTheDocument();
-    expect(within(daily).getByText('7 (best 9)')).toBeInTheDocument();
-    expect(within(daily).getByRole('list', { name: 'Day history' })).toBeInTheDocument();
-    expect(within(daily).getByRole('button', { name: 'Refresh daily goal and progress' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit goal' })).not.toBeInTheDocument();
-    expect(ApiClient.getPlayerHabit).toHaveBeenCalledWith('owner');
-    expect(ApiClient.updateHabitGoal).not.toHaveBeenCalled();
-    expect(ApiClient.startHabitTarget).not.toHaveBeenCalled();
-    expect(ApiClient.refreshHabitTarget).not.toHaveBeenCalled();
-  });
-
-  it('puts the pattern first and keeps the Profile daily goal short until it is edited', async () => {
+  it('puts the pattern first and keeps goal editing closed', async () => {
     render(<HabitPanel playerId="owner" patterns={patterns} />);
     const edit = await screen.findByRole('button', { name: 'Edit goal' });
     const daily = screen.getByRole('region', { name: 'Daily goal' });
     const recurring = screen.getByRole('region', { name: 'Recurring pattern' });
     expect(recurring.compareDocumentPosition(daily) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(daily).getByText('Today: 1 of 3 solved')).toBeVisible();
     expect(within(daily).getByText('Day streak: 2 (best 4)')).toBeVisible();
     expect(within(daily).getByRole('progressbar', { name: "Today's solves" })).toHaveAttribute('aria-valuetext', '1 of 3');
     expect(edit).toHaveAttribute('aria-expanded', 'false');
     expect(within(daily).queryByRole('spinbutton')).not.toBeInTheDocument();
-    expect(within(daily).queryByText('Day history')).not.toBeInTheDocument();
+    expect(within(daily).getByRole('list', { name: 'Day history' })).toBeVisible();
     expect(within(daily).queryByText('Practice available:')).not.toBeInTheDocument();
     expect(within(daily).queryByText('Puzzle solve streak (separate)')).not.toBeInTheDocument();
     expect(within(daily).queryByRole('button', { name: 'Refresh daily goal and progress' })).not.toBeInTheDocument();
@@ -166,7 +145,7 @@ describe('HabitPanel', () => {
     expect(await screen.findByText('Tomorrow: solve 5 puzzles or lessons.')).toBeInTheDocument();
     expect(ApiClient.updateHabitGoal).toHaveBeenCalledTimes(1);
     expect(ApiClient.updateHabitGoal).toHaveBeenCalledWith('owner', 5);
-    expect(screen.getByText('Today: 1 of 3 solved')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: "Today's solves" })).toHaveAttribute('aria-valuetext', '1 of 3');
     await waitFor(() => expect(screen.getByText('Goal saved for tomorrow. Today’s goal is unchanged.')).toHaveFocus());
   });
 
@@ -187,7 +166,7 @@ describe('HabitPanel', () => {
     vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...summary, qualifying_solves: 3, remaining: 0,
       days: [{ ...summary.days[0], withdrawn_sources: 2 }, { utc_day: summary.utc_day, goal: 3, qualifying_solves: 3, met: true, withdrawn_sources: 0 }],
     });
-    render(<HabitPanel playerId="owner" patterns={patterns} today />);
+    render(<HabitPanel playerId="owner" patterns={patterns} />);
     const history = await screen.findByRole('list', { name: 'Day history' });
     expect(within(history).getByText(/2026-11-12/).closest('li')).toHaveTextContent('3/3 · Met');
     expect(within(history).getByText(/2 no longer count/)).toHaveTextContent('goals reached still stand');
@@ -254,7 +233,7 @@ describe('HabitPanel', () => {
   it('persists invalidity only through explicit tracked-evidence refresh', async () => {
     vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...summary, targets: [target] });
     vi.mocked(ApiClient.refreshHabitTarget).mockResolvedValue({ ...summary, targets: [{ ...target, status: 'invalidated', invalidity_reason: 'Evidence withdrawn' }] });
-    render(<HabitPanel playerId="owner" patterns={patterns} today />);
+    render(<HabitPanel playerId="owner" patterns={patterns} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Refresh progress for Hanging piece' }));
     expect(await screen.findByText('Progress can no longer be checked.')).toBeInTheDocument();
     expect(ApiClient.refreshHabitTarget).toHaveBeenCalledTimes(1);
@@ -270,7 +249,7 @@ describe('HabitPanel', () => {
     await screen.findByRole('alert');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(screen.getByText(/Couldn't save your habit change/)).toBeInTheDocument();
-    expect(screen.getByText('Today: 1 of 3 solved')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: "Today's solves" })).toHaveAttribute('aria-valuetext', '1 of 3');
     expect(screen.getByRole('button', { name: 'Save goal' })).toBeEnabled();
   });
 
@@ -286,15 +265,6 @@ describe('HabitPanel', () => {
     expect(ApiClient.refreshHabitTarget).not.toHaveBeenCalled();
   });
 
-  it('does not hide the daily goal if the separate solve streak cannot load', async () => {
-    vi.mocked(ApiClient.getPuzzleModes).mockRejectedValue(new Error('Mode service unavailable'));
-    render(<HabitPanel playerId="owner" patterns={patterns} today />);
-    await screen.findByRole('spinbutton', { name: 'Puzzles and lessons to solve each day' });
-    await screen.findByRole('alert');
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
-    expect(screen.getByText(/Couldn't load your puzzle streak/)).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: "Today's solves" })).toHaveAttribute('aria-valuetext', '1 of 3');
-  });
 
   it('disables habit writes while a request is pending', async () => {
     const { promise, resolve } = Promise.withResolvers<HabitSummaryRead>();

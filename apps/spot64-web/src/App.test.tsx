@@ -46,6 +46,7 @@ vi.mock('./api/client', async (importOriginal) => {
         supply: { remaining_daily_slots: 8, eligible_lesson_retries: 0, extra_modes_available: false },
         evidence_limits: 'Server-unhinted puzzles; app-reported lesson hints.',
       }),
+      getGame: vi.fn().mockResolvedValue({ pgn: '1. e4 e5 1-0' }),
       getGameReview: vi.fn(),
       getGameAnalysisStatus: vi.fn().mockResolvedValue({ status: 'not_analysed' }),
       getPlayerGames: vi.fn(),
@@ -197,25 +198,6 @@ describe('App', () => {
   it('renders Today by default for a stored identity', async () => {
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
-  });
-
-  it('shows separate puzzle progress on Today without starting a run and links to puzzles', async () => {
-    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValueOnce({
-      status: 'idle', run: null, message: '',
-      daily: {
-        utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true,
-        overdue_count: 4, total: 10, completed: 2, remaining: 8,
-        actual_mix: { due: 4, weak: 5, exploration: 1 }, message: 'Your daily set is ready.',
-      }, streak: { current: 0, best: 0, reset_reason: null },
-    });
-    render(<App />);
-    expect(await screen.findByLabelText('Today in figures')).toHaveTextContent('Puzzle ratingNot enough puzzles yet');
-    expect(ApiClient.getActivePuzzleRun).toHaveBeenCalledTimes(1);
-    expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('link', { name: 'Start puzzles' }));
-    expect(window.location.pathname).toBe('/puzzles');
-    await waitFor(() => expect(ApiClient.getPuzzleOpening).toHaveBeenCalledWith(true));
-    expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
   });
 
   it('navigates to play screen and updates the URL', async () => {
@@ -526,8 +508,12 @@ it('navigates to profile screen', async () => {
     study_units: {}, skill_moves: {},
   });
 
+  vi.mocked(ApiClient.getPlayerGames).mockResolvedValueOnce({ items: [{
+    id: '00000000-0000-0000-0000-000000000001', white: 'Ada', black: 'Bot', result: '1-0', variant: 'chess',
+    date: '', created_at: '', diagnosis_count: 0,
+  }], next_cursor: null });
   render(<App />);
-  fireEvent.click(await screen.findByRole('link', { name: 'Your progress' }));
+  fireEvent.click(await screen.findByRole('link', { name: 'See more' }));
 
   await waitFor(() => {
     expect(screen.getByTestId('profile-screen')).toBeInTheDocument();
@@ -535,46 +521,8 @@ it('navigates to profile screen', async () => {
 
 });
 
-it('links the latest analysed game and names the most frequent mistakes, not a skill order, without codes', async () => {
-  const gameId = '00000000-0000-0000-0000-000000000001';
-  vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({
-    items: [
-      { variant: 'chess', id: '00000000-0000-0000-0000-000000000002', white: 'Newer player', black: 'Bot', result: '*', date: '', created_at: '', diagnosis_count: 0 },
-      { variant: 'chess', id: gameId, white: 'Ada', black: 'Bot', result: '*', date: '', created_at: '', diagnosis_count: 1 },
-    ],
-    next_cursor: null,
-  });
-  vi.mocked(ApiClient.getWeeklyReport).mockResolvedValue({
-    player_id: 'player-1', games_played: 1, active_concepts_observed: 2,
-    active_mastery: [
-      { concept_code: 'tactics.pin', name: 'Pin', mastery: 0.7 },
-      { concept_code: 'board_awareness.hanging_piece', name: 'Hanging piece', mastery: 0.2 },
-    ],
-    top_recurring_diagnosis: null,
-  });
-  vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({
-    player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 25, recent_game_count: 20, provisional: [], status: 'no_recurring_diagnosis',
-    recurring_diagnoses: [], study_units: {}, skill_moves: {},
-    // Pin has the better mastery above and still comes first: the order follows the games alone.
-    recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 6 }, { concept: 'board_awareness.hanging_piece', name: 'Hanging piece', games: 2 }],
-  });
-  render(<App />);
-  const skills = await screen.findByRole('heading', { name: 'Skills to practise' });
-  expect(within(skills.parentElement!).getAllByRole('listitem').map(item => item.textContent)).toEqual([
-    'Pin in 6 of your last 20 games', 'Hanging piece in 2 of your last 20 games',
-  ]);
-  expect(screen.queryByText(/board_awareness|tactics\.pin/)).not.toBeInTheDocument();
-  expect(screen.getByRole('region', { name: 'Your next step' })).toBeInTheDocument();
-  expect(screen.getByText('Unfinished · 1 lesson')).toBeInTheDocument();
-  expect(screen.getByLabelText('Today in figures')).toHaveTextContent('Games in the last seven days1');
-  expect(screen.getByText('Newer player vs Bot')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('link', { name: 'Review this game' }));
-  expect(window.location.pathname).toBe(`/games/${gameId}/analysis`);
-  await waitFor(() => expect(ApiClient.getGameReview).toHaveBeenCalledWith(gameId, expect.any(AbortSignal)));
-});
-
 it.each([
-  ['/profile', 'Today', '/', 'Profile'],
+  ['/profile', 'Today', '/', 'Your progress'],
   ['/coach', 'Settings', '/settings', 'Coach'],
   ['/analysis', 'Review', '/games', 'Analysis board'],
   ['/games/00000000-0000-4000-8000-000000000052/analysis', 'Review', '/games', 'Game review'],

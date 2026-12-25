@@ -11,18 +11,27 @@ import { LongList, Rules } from './Study';
 import { lossText, moveLabel, movePath } from './moveLabel';
 
 /** The top recurring pattern; `owner={false}` is a coach's read-only view of a student's. */
-export function PatternCard({ report, owner = true, onNavigate, children, showStudy = true }: {
+export function PatternCard({ report, owner = true, onNavigate, children, compact = false, detailsOnly = false }: {
   report: PatternsReport | PatternsSummaryReport;
   owner?: boolean;
-  showStudy?: boolean;
+  compact?: boolean;
+  detailsOnly?: boolean;
   onNavigate?: (path: string) => void;
   children?: ReactNode;
 }) {
-  const pattern = report.recurring_diagnoses[0];
+  const patterns = report.recurring_diagnoses;
+  let first = 0;
+  if (compact) {
+    for (let index = 1; index < patterns.length; index++) {
+      if (patterns[index].occurrence_count > patterns[first].occurrence_count) first = index;
+    }
+  }
+  const pattern = patterns[first];
+  const provisional = pattern ? report.provisional.includes(pattern.diagnosis) : false;
   // A coach's view of a student's pattern has no supporting moves or practice themes.
   const practiceThemes = pattern && 'practice_themes' in pattern ? pattern.practice_themes : [];
   const supportingMoves = pattern && 'supporting_moves' in pattern ? pattern.supporting_moves : [];
-  const studyUnits = pattern && owner && showStudy && 'study_units' in report ? report.study_units?.[pattern.diagnosis] : undefined;
+  const studyUnits = pattern && owner && !compact && 'study_units' in report ? report.study_units?.[pattern.diagnosis] : undefined;
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<ReactNode>('');
   const [dailyFallback, setDailyFallback] = useState(false);
@@ -57,13 +66,24 @@ export function PatternCard({ report, owner = true, onNavigate, children, showSt
       setDailyFallback(true);
     } finally { setPending(false); }
   };
-  return <Panel id={owner ? 'recurring-pattern' : undefined} aria-label="Recurring pattern">
+  const practiceAction = <><Button disabled={pending} onClick={() => void practice()}>{pending ? 'Finding practice…' : compact ? 'Practise' : 'Practise this pattern'}</Button>
+    {message ? <p role="status">{message}</p> : null}
+    {dailyFallback ? <AppLink path="/puzzles" onNavigate={onNavigate}>Daily puzzles — may be unrelated</AppLink> : null}</>;
+  if (compact) return <Panel id="recurring-pattern" title="Your most frequent mistake">
+    {report.status === 'insufficient_data' ? <p>Not enough games yet.</p>
+      : pattern ? <>
+        <p>{mistakeName(pattern.name, provisional)}</p>
+        {practiceAction}
+      </>
+        : <p>No mistake repeats across {report.minimum_occurrences} games yet.</p>}
+  </Panel>;
+  return <Panel id={owner && !detailsOnly ? 'recurring-pattern' : undefined} aria-label="Recurring pattern">
     <h2>Recurring pattern</h2>
     {report.status === 'insufficient_data' ? <p>{owner ? `Analyse at least ${report.minimum_occurrences} of your games to look for patterns.`
       : `Not enough analysed games yet: a pattern needs ${report.minimum_occurrences}.`}</p>
       : !pattern ? <p>No mistake repeats across {report.minimum_occurrences} games yet.</p>
         : <>
-          <h3>{mistakeName(pattern.name, report.provisional.includes(pattern.diagnosis))}</h3>
+          <h3>{mistakeName(pattern.name, provisional)}</h3>
           {studyUnits?.length ? <ul>{studyUnits.map(unit => <li key={unit.id}>
             <AppLink path={foundationsUnitPath(unit.id)} onNavigate={onNavigate}>Study: {unit.title}</AppLink>
           </li>)}</ul> : null}
@@ -79,9 +99,7 @@ export function PatternCard({ report, owner = true, onNavigate, children, showSt
                 </li>;
               })}</ul>
             }</LongList>
-            <Button variant="primary" disabled={pending} onClick={() => void practice()}>{pending ? 'Finding practice…' : 'Practise this pattern'}</Button>
-            {message ? <p role="status">{message}</p> : null}
-            {dailyFallback ? <AppLink path="/puzzles" onNavigate={onNavigate}>Daily puzzles — may be unrelated</AppLink> : null}
+            {!detailsOnly ? practiceAction : null}
             {children}
           </> : null}
         </>}

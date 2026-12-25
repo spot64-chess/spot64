@@ -20,7 +20,7 @@ test('keyboard chooses modes, finishes before switching, resumes binding and exp
       status: run?.state === 'active' ? 'ready' : 'idle', run: run?.state === 'active' ? run : null, preview: null, daily, streak, message: '',
     } });
     if (path.endsWith('/mistakes')) return route.fulfill({ json: { items: [{
-      lesson_id: 'owned-lesson', game_id: '00000000-0000-0000-0000-000000000001', ply: 7, provisional: false, attempts_remaining: 2, diagnosis: 'threat_processing.missed_capture',
+      lesson_id: 'owned-lesson', game_id: '00000000-0000-0000-0000-000000000001', ply: 7, provisional: false, due: true, attempts_remaining: 2, diagnosis: 'threat_processing.missed_capture',
     }], excluded: { no_review_schedule: 1, retired: 2, untrusted: 3, exhausted: 4 }, offset: 0, limit: 20, has_more: false,
     skill_names: { 'threat_processing.missed_capture': 'Missed capture' } } });
     if (path.endsWith('/runs')) {

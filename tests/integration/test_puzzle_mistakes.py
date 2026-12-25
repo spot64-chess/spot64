@@ -201,6 +201,7 @@ def test_list_is_engine_free_write_free_and_spoiler_free(
                 "game_id": str(lesson.game_id),
                 "ply": 1,
                 "attempts_remaining": 2,
+                "due": True,
                 "diagnosis": SKILL,
                 "provisional": False,
             }
@@ -223,6 +224,19 @@ def test_list_is_engine_free_write_free_and_spoiler_free(
     assert "evidence_refs" not in response.text
     assert "accepted_moves" not in response.text
     assert "fen" not in response.text
+
+
+def test_list_says_when_a_solved_mistake_waits_for_its_next_review(
+    client: TestClient, db_session: Session
+) -> None:
+    auth = _register(client)
+    schedule = _schedule(db_session, _lesson(db_session))
+    schedule.next_review_at = datetime.now(UTC) + timedelta(hours=1)
+    db_session.add(schedule)
+    db_session.commit()
+
+    (item,) = client.get(PATH, headers=auth).json()["items"]
+    assert item["due"] is False and item["attempts_remaining"] == 3
 
 
 def test_list_exclusions_are_page_local_reason_counts_without_hidden_diagnoses(
@@ -466,6 +480,7 @@ def test_start_creates_game_analysis_session_and_returns_black_source_game_ply(
             "game_id": str(lesson.game_id),
             "ply": 2,
             "attempts_remaining": 3,
+            "due": True,
             "diagnosis": "threat_processing.missed_capture",
             "provisional": False,
         }

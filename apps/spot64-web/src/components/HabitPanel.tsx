@@ -2,13 +2,11 @@ import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiClient } from '../api/client';
-import type { HabitSummaryRead, HabitTargetRead, PatternsReport, PuzzleStreakRead } from '../api/types';
+import type { HabitSummaryRead, HabitTargetRead, PatternsReport } from '../api/types';
 import { AppLink } from './AppLink';
 import { PatternCard } from './PatternCard';
 import { movePath } from './moveLabel';
 import { Button, LoadingLine, Panel, ProgressBar } from './Primitives';
-import { ProvisionalRule } from './provisional';
-import { Rules } from './Study';
 import './HabitPanel.css';
 
 const TARGET_STATUSES: Record<string, string> = {
@@ -18,7 +16,6 @@ const TARGET_STATUSES: Record<string, string> = {
   invalidated: 'Progress can no longer be checked',
 };
 
-const DEFAULT_GOAL = 3;
 
 function TargetEvidence({ target, pending, onRefresh, onNavigate }: {
   target: HabitTargetRead;
@@ -50,16 +47,13 @@ function TargetEvidence({ target, pending, onRefresh, onNavigate }: {
   </div>;
 }
 
-export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
+export function HabitPanel({ playerId, patterns, onNavigate }: {
   playerId: string;
   patterns: PatternsReport;
   onNavigate?: (path: string) => void;
-  today?: boolean;
 }) {
   const [summary, setSummary] = useState<HabitSummaryRead | null>(null);
-  const [streak, setStreak] = useState<PuzzleStreakRead | null>(null);
   const [error, setError] = useState<ReactNode>(null);
-  const [streakError, setStreakError] = useState<ReactNode>(null);
   const [goalError, setGoalError] = useState<ReactNode>(null);
   const [changeError, setChangeError] = useState<ReactNode>(null);
   const refreshedReset = useRef<string | null>(null);
@@ -78,13 +72,11 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
   useEffect(() => {
     const current = ++generation.current;
     setError(null);
-    setStreakError(null);
     setGoalError(null);
     setChangeError(null);
     setPending(false);
     setMessage('');
     setSummary(null);
-    setStreak(null);
     void ApiClient.getPlayerHabit(playerId).then(result => {
       if (generation.current !== current) return;
       setSummary(result);
@@ -92,15 +84,8 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
     }).catch((cause: unknown) => {
       if (generation.current === current) setError(errorNotice(cause, 'load your daily goal and progress'));
     });
-    if (today) {
-      void ApiClient.getPuzzleModes().then(result => {
-        if (generation.current === current) setStreak(result.streak);
-      }).catch((cause: unknown) => {
-        if (generation.current === current) setStreakError(errorNotice(cause, 'load your puzzle streak'));
-      });
-    }
     return () => { generation.current += 1; };
-  }, [playerId, request, today]);
+  }, [playerId, request]);
 
   useEffect(() => {
     if (!summary || pending) return;
@@ -120,7 +105,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
     };
   }, [summary, pending, playerId]);
 
-  useEffect(() => { if (error || streakError || goalError || changeError) errorRef.current?.focus(); }, [error, streakError, goalError, changeError]);
+  useEffect(() => { if (error || goalError || changeError) errorRef.current?.focus(); }, [error, goalError, changeError]);
   useEffect(() => { if (message) messageRef.current?.focus(); }, [message]);
 
   async function act(action: () => Promise<HabitSummaryRead>, success: string, isGoal = false) {
@@ -148,34 +133,21 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
   const topTarget = summary?.targets.find(target => target.code === top?.diagnosis);
   const otherTargets = summary?.targets.filter(target => target.code !== top?.diagnosis) ?? [];
 
-  const hasHabitHistory = Boolean(summary && (
-    summary.qualifying_solves > 0 || summary.best_streak > 0 || summary.pending_goal !== null || summary.goal !== DEFAULT_GOAL
-    || summary.days.some(day => day.utc_day !== summary.utc_day || day.qualifying_solves > 0 || day.withdrawn_sources > 0)
-  ) || (streak && (streak.current > 0 || streak.best > 0)));
-  const showDaily = !today || hasHabitHistory || Boolean(error || streakError || goalError || changeError || message || pending);
-
-  const dailyPanel = showDaily ? <Panel className={`habit-daily${today ? '' : ' habit-daily--compact'}`} aria-label={today ? 'Your daily goal' : 'Daily goal'}>
-      <h2>{today ? 'Your daily goal' : 'Daily goal'}</h2>
-      {(error || streakError || goalError || changeError) ? <div role="alert" tabIndex={-1} ref={errorRef}>
+  const dailyPanel = <Panel className="habit-daily" aria-label="Daily goal">
+      <h2>Daily goal</h2>
+      {(error || goalError || changeError) ? <div role="alert" tabIndex={-1} ref={errorRef}>
         {error ? <p>{error}</p> : null}
-        {streakError ? <p>{streakError}</p> : null}
         {goalError ? <p>{goalError}</p> : null}
         {changeError ? <p>{changeError}</p> : null}
-        {(error || streakError) ? <Button disabled={pending} onClick={() => setRequest(value => value + 1)}>Retry daily goal and progress</Button> : null}
+        {error ? <Button disabled={pending} onClick={() => setRequest(value => value + 1)}>Retry daily goal and progress</Button> : null}
       </div> : null}
       {message ? <p role="status" tabIndex={-1} ref={messageRef}>{message}</p> : null}
       {!summary && !error ? <LoadingLine>Loading daily goal…</LoadingLine> : null}
       {summary ? <>
-        {today ? <>
-          <ProgressBar label="Today's solves" value={summary.qualifying_solves} max={summary.goal} valueText={`${summary.qualifying_solves} of ${summary.goal}`} />
-          <p>Day streak: {summary.current_streak} (best {summary.best_streak})</p>
-        </> : <>
-          <p>Today: {summary.qualifying_solves} of {summary.goal} solved</p>
-          <ProgressBar label="Today's solves" value={summary.qualifying_solves} max={summary.goal} valueText={`${summary.qualifying_solves} of ${summary.goal}`} />
-          <p>Day streak: {summary.current_streak} (best {summary.best_streak})</p>
-          <Button aria-expanded={editingGoal} aria-controls={editingGoal ? goalFormId : undefined} disabled={pending} onClick={() => setEditingGoal(value => !value)}>Edit goal</Button>
-        </>}
-        {today || editingGoal ? <form id={goalFormId} onSubmit={event => {
+        <ProgressBar label="Today's solves" value={summary.qualifying_solves} max={summary.goal} valueText={`${summary.qualifying_solves} of ${summary.goal}`} />
+        <p>Day streak: {summary.current_streak} (best {summary.best_streak})</p>
+        <Button aria-expanded={editingGoal} aria-controls={editingGoal ? goalFormId : undefined} disabled={pending} onClick={() => setEditingGoal(value => !value)}>Edit goal</Button>
+        {editingGoal ? <form id={goalFormId} onSubmit={event => {
           event.preventDefault();
           const goal = Number(goalInput);
           if (!Number.isSafeInteger(goal) || goal < 1) {
@@ -192,38 +164,17 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
           <Button type="submit" disabled={pending}>{pending ? 'Saving goal…' : 'Save goal'}</Button>
         </form> : null}
         {summary.pending_goal !== null ? <p>Tomorrow: solve {summary.pending_goal} puzzles or lessons.</p> : null}
-        {today ? <>
-          <h3>Day history</h3>
-          {summary.days.length ? <ol className="habit-calendar" aria-label="Day history">
-            {summary.days.map(day => <li key={day.utc_day}>
-              <time dateTime={day.utc_day}>{day.utc_day}</time>: {day.qualifying_solves}/{day.goal} · {day.utc_day === summary.utc_day ? (day.met ? 'Goal reached; in progress' : 'In progress') : day.met ? 'Met' : 'Not met'}
-              {day.withdrawn_sources > 0 ? <span> · {day.withdrawn_sources} no longer count; goals reached still stand</span> : null}
-            </li>)}
-          </ol> : <p>No recorded days yet.</p>}
-        </> : null}
-        {today ? <Button disabled={pending} onClick={() => setRequest(value => value + 1)}>Refresh daily goal and progress</Button> : null}
+        {summary.days.length ? <><h3>Day history</h3><ol className="habit-calendar" aria-label="Day history">
+          {summary.days.map(day => <li key={day.utc_day}>
+            <time dateTime={day.utc_day}>{day.utc_day}</time>: {day.qualifying_solves}/{day.goal} · {day.utc_day === summary.utc_day ? (day.met ? 'Goal reached; in progress' : 'In progress') : day.met ? 'Met' : 'Not met'}
+            {day.withdrawn_sources > 0 ? <span> · {day.withdrawn_sources} no longer count; goals reached still stand</span> : null}
+          </li>)}
+        </ol></> : null}
       </> : null}
-      {today ? <>
-        <h3>Puzzles solved in a row</h3>
-        {streak ? <p>{streak.current} (best {streak.best})</p>
-          : !streakError ? <LoadingLine>Loading puzzle streak…</LoadingLine> : null}
-      </> : null}
-    </Panel> : null;
-
-  const dailyRules = showDaily && summary;
-  const provisional = patterns.provisional.length > 0;
-  // Today's only rules: they also cover the mistakes that the screen lists above this panel.
-  const todayRules = dailyRules || provisional ? <Rules>
-    {dailyRules ? <>
-      <p>Solve each puzzle without hints or each lesson on your first try without hints to meet your goal.</p>
-      <p>A position counts once a day.</p>
-      <p>Finish a day without meeting your goal and your day streak ends.</p>
-    </> : null}
-    {provisional ? <ProvisionalRule /> : null}
-  </Rules> : null;
+    </Panel>;
 
   const patternPanels = <>
-    {!today || top ? <PatternCard report={patterns} onNavigate={onNavigate} showStudy={!today}>
+    <PatternCard report={patterns} onNavigate={onNavigate} detailsOnly>
       {topTarget ? <TargetEvidence target={topTarget} pending={pending} onNavigate={onNavigate} onRefresh={() => void act(
         () => ApiClient.refreshHabitTarget(playerId, topTarget.id), 'Progress refreshed. Past goals reached still count.',
       )} />
@@ -233,7 +184,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
           )}>Track my progress on {top.name}</Button>
           <p>Solve three lessons from at least two games on your first try, then check your next five games.</p>
         </div> : null}
-    </PatternCard> : null}
+    </PatternCard>
     {otherTargets.map(target => <Panel aria-label={`Tracked pattern: ${target.pattern_snapshot.name}`} key={target.id}>
       <h2>Tracked pattern: {target.pattern_snapshot.name}</h2>
       <p>{target.pattern_snapshot.template}</p>
@@ -246,7 +197,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
     </Panel>)}
   </>;
 
-  return <div className={`habit-panels${today ? ' today-habits' : ' profile-habits'}`}>
-    {today ? <>{dailyPanel}{patternPanels}{todayRules}</> : <>{patternPanels}{dailyPanel}</>}
+  return <div className="habit-panels">
+    {patternPanels}{dailyPanel}
   </div>;
 }

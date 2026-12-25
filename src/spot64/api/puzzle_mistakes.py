@@ -38,6 +38,8 @@ class PuzzleMistakeRead(BaseModel):
     game_id: str
     ply: int
     attempts_remaining: int
+    # Not answered yet, or its next review has come.
+    due: bool
     diagnosis: str
     # The engine that found the mistake has no passing result of its own for this type.
     provisional: bool
@@ -76,6 +78,7 @@ class _EligibleMistake:
     spec: LessonSpec
     ply: int
     attempts_used: int
+    due: bool
 
 
 def _eligible_mistake(
@@ -143,7 +146,9 @@ def _eligible_mistake(
     ).one()
     if attempts >= spec.interaction.maximum_attempts:
         return "exhausted"
-    return _EligibleMistake(spec=spec, ply=move.ply, attempts_used=attempts)
+    return _EligibleMistake(
+        spec=spec, ply=move.ply, attempts_used=attempts, due=schedule.is_due(datetime.now(UTC))
+    )
 
 
 @router.get("", response_model=PuzzleMistakesRead)
@@ -191,6 +196,7 @@ def read_puzzle_mistakes(
                 ply=candidate.ply,
                 diagnosis=candidate.spec.diagnosis.primary,
                 provisional=is_provisional_lesson(candidate.spec, session),
+                due=candidate.due,
                 attempts_remaining=candidate.spec.interaction.maximum_attempts
                 - candidate.attempts_used,
             )

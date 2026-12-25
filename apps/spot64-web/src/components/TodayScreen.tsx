@@ -1,123 +1,155 @@
-import { errorNotice } from './ErrorNotice';
-import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Chess } from 'chess.js';
+import { ApiClient, ApiRequestError, ensurePlayerAuthorization, getActivePlayerId } from '../api/client';
+import { ACTIVE_PLAY_SESSION_STORAGE_KEY } from '../api/playSessionStorage';
+import type { PuzzleMistakesRead } from '../api/types';
 import { AppLink } from './AppLink';
-import { HabitPanel } from './HabitPanel';
-import { ApiClient, ensurePlayerAuthorization, getActivePlayerId } from '../api/client';
-import type { PatternsReport, PlayerGamesPage, PuzzleStartRead, WeeklyReport } from '../api/types';
-import { latestGameLabel, resultText } from './gameLabel';
-import { CardRow, Column } from './Layout';
-import { Button, LoadingLine, Panel } from './Primitives';
-import { mistakeName } from './provisional';
-import { FeltPlate, type Figure } from './Study';
+import { BoardPicture } from './BoardPicture';
+import { errorNotice } from './ErrorNotice';
+import { gamePlayers, resultText } from './gameLabel';
+import { Column } from './Layout';
+import { Button, LoadingLine } from './Primitives';
 import { puzzleRatingText } from './puzzleRating';
-import { seenIn, tooFewGames } from './recentMistakes';
+import { mistakeName, ProvisionalNote } from './provisional';
+import './TodayProgress.css';
+
+interface TodayLine {
+  title: string;
+  text: ReactNode;
+  action: string;
+  path: string;
+  provisional?: boolean;
+}
 
 interface TodayData {
-  games: PlayerGamesPage;
-  weekly: WeeklyReport;
-  patterns: PatternsReport;
-  puzzles: PuzzleStartRead;
+  first: TodayLine;
+  board: string | null;
+  lines: TodayLine[];
+  startPuzzle: boolean;
+  errors: ReactNode[];
+}
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+const FIRST_GAME: TodayLine = { title: 'Your game', text: null, action: 'Play your first game', path: '/play' };
+
+async function activeGame(playerId: string) {
+  const id = localStorage.getItem(ACTIVE_PLAY_SESSION_STORAGE_KEY);
+  if (!id) return null;
+  try {
+    const game = await ApiClient.getPlaySession(id);
+    return game.player_id === playerId && game.status === 'active' ? game : null;
+  } catch (cause) {
+    if (cause instanceof ApiRequestError && (cause.status === 404 || cause.status === 422)) return null;
+    throw cause;
+  }
+}
+
+function ranks(pgn: string | null): string {
+  if (!pgn) return START;
+  const board = new Chess();
+  board.loadPgn(pgn);
+  return board.fen().split(' ')[0];
+}
+
+async function nextLesson(): Promise<TodayLine | null> {
+  let offset = 0;
+  let lesson: PuzzleMistakesRead['items'][number] | undefined;
+  while (!lesson) {
+    const page = await ApiClient.getPuzzleMistakes(offset);
+    lesson = page.items.find(item => item.due && item.attempts_remaining > 0);
+    if (!lesson && !page.has_more) return null;
+    offset = page.offset + page.limit;
+  }
+  const review = await ApiClient.getGameReview(lesson.game_id);
+  const move = review.moves.find(move => move.ply === lesson.ply);
+  const query = new URLSearchParams({ lesson: lesson.lesson_id, game: lesson.game_id });
+  const label = move ? mistakeName(`${Math.ceil(move.ply / 2)}${move.ply % 2 ? '.' : '…'} ${move.san}`, lesson.provisional) : null;
+  return { title: 'Today’s lesson', text: label ? `Find a better move than ${label}.` : 'Find a better move.',
+    action: 'Practise', path: `/puzzles?${query}`, provisional: Boolean(label && lesson.provisional) };
+}
+
+async function loadToday(): Promise<TodayData> {
+  const playerId = await ensurePlayerAuthorization(getActivePlayerId());
+  const [games, active] = await Promise.all([ApiClient.getPlayerGames(playerId), activeGame(playerId)]);
+  const latest = games.items[0];
+  if (!latest && !active) return { first: FIRST_GAME, board: START, lines: [], startPuzzle: false, errors: [] };
+  const players = latest ? gamePlayers(latest, playerId) : null;
+  const [board, lesson, puzzles, insights] = await Promise.allSettled([
+    active ? Promise.resolve().then(() => ranks(active.pgn))
+      : ApiClient.getGame(latest!.id).then(game => {
+        // An import may hold a variant, or notation that only the server reads. Its review opens without the small board.
+        try { return ranks(game.pgn); } catch { return null; }
+      }),
+    nextLesson(), ApiClient.getActivePuzzleRun(), ApiClient.getPlayerInsights(playerId),
+  ]);
+  const first: TodayLine = active ? { title: 'Your game', text: 'Your game against the bot is unfinished.', action: 'Continue', path: '/play' }
+    : { title: 'Your game', text: <>{latest!.white === playerId ? 'You' : players!.white} – {latest!.black === playerId ? 'You' : players!.black}, {resultText(latest!.result)}.{latest!.diagnosis_count > 0 ? ` ${latest!.diagnosis_count} ${latest!.diagnosis_count === 1 ? 'mistake' : 'mistakes'} to look at.` : ''}</>,
+      action: 'Review', path: `/games/${encodeURIComponent(latest!.id)}/analysis` };
+  const lines: TodayLine[] = [];
+  const puzzle = puzzles.status === 'fulfilled' ? puzzles.value : null;
+  const run = puzzle?.run?.state === 'active' ? puzzle.run : null;
+  // An active puzzle must end before Puzzles can open a lesson from a game.
+  if (!run && lesson.status === 'fulfilled' && lesson.value) lines.push(lesson.value);
+  const daily = puzzle?.daily;
+  const startPuzzle = Boolean(!run && daily && daily.remaining > 0);
+  if (run || startPuzzle) {
+    const turn = run ? (run.fen.split(' ')[1] === 'w' ? 'White to move.' : 'Black to move.') : '';
+    const count = daily && daily.total > 0 ? `${daily.completed} of ${daily.total} puzzles done.` : '';
+    lines.push({ title: 'Today’s puzzle', text: `${turn} ${count}`.trim(), action: 'Solve', path: '/puzzles' });
+  }
+  const accuracy = insights.status === 'fulfilled' ? insights.value.overall.accuracy : null;
+  lines.push({ title: 'Your progress', text: <>
+    {insights.status === 'fulfilled' ? (accuracy === null ? 'Accuracy: Not enough games yet.' : `Accuracy: ${Math.round(accuracy)}%.`) : null}
+    {daily?.rated_count ? ` Puzzle rating: ${puzzleRatingText(daily.rating, daily.rated_count, true)}.` : null}
+  </>, action: 'See more', path: '/profile' });
+  const errors: ReactNode[] = [];
+  for (const [result, action] of [[board, 'show the game position'], [lesson, 'find a lesson'], [puzzles, 'load your puzzles'], [insights, 'load your accuracy']] as const) {
+    if (result.status === 'rejected') errors.push(errorNotice(result.reason, action));
+  }
+  return { first, board: board.status === 'fulfilled' ? board.value : null, lines, startPuzzle, errors };
 }
 
 export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [data, setData] = useState<TodayData | null>(null);
   const [error, setError] = useState<ReactNode>(null);
   const [request, setRequest] = useState(0);
-
+  const [starting, setStarting] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    void ensurePlayerAuthorization(getActivePlayerId())
-      .then(async (playerId) => {
-        const [games, weekly, patterns, puzzles] = await Promise.all([
-          ApiClient.getPlayerGames(playerId),
-          ApiClient.getWeeklyReport(playerId),
-          ApiClient.getPlayerPatterns(playerId),
-          ApiClient.getActivePuzzleRun(),
-        ]);
-        if (!cancelled) setData({ games, weekly, patterns, puzzles });
-      })
-      .catch((cause: unknown) => {
-        if (!cancelled) setError(errorNotice(cause, 'load your reports'));
-      });
+    void loadToday().then(result => { if (!cancelled) setData(result); }).catch((cause: unknown) => {
+      if (!cancelled) setError(errorNotice(cause, 'load Today'));
+    });
     return () => { cancelled = true; };
   }, [request]);
 
-  const daily = data?.puzzles.daily;
-  const activePuzzle = data?.puzzles.run?.state === 'active';
-  const hasPuzzlePractice = Boolean(activePuzzle || daily && (daily.total > 0 || daily.rated_count > 0 || daily.overdue_count > 0));
-  const latestGame = data?.games.items[0];
-  const latestAnalysedGame = data?.games.items.find(game => game.diagnosis_count > 0);
-  const recentGames = latestGame ? [latestGame, ...(latestAnalysedGame && latestAnalysedGame !== latestGame ? [latestAnalysedGame] : [])] : [];
-  const tooFew = data && data.patterns.eligible_game_count > 0 ? tooFewGames(data.patterns) : null;
-  const frequentMistakes = data && !tooFewGames(data.patterns) ? data.patterns.recent_mistakes.slice(0, 3) : [];
-  const hasSkills = Boolean(tooFew || frequentMistakes.length);
-  const figures: Figure[] = [];
-  if (daily && hasPuzzlePractice) {
-    figures.push({ label: 'Puzzle rating', value: puzzleRatingText(daily.rating, daily.rated_count, daily.provisional) });
-  }
-  if (data?.weekly.games_played) figures.push({ label: 'Games in the last seven days', value: data.weekly.games_played });
-
-  const puzzleLabel = activePuzzle ? 'Continue puzzles' : 'Start puzzles';
-  const nextStep = activePuzzle ? { label: puzzleLabel, path: '/puzzles' }
-    : latestGame && latestGame.diagnosis_count === 0 ? { label: 'Review', path: `/games/${encodeURIComponent(latestGame.id)}/analysis` }
-    : latestGame && latestGame.diagnosis_count > 0 ? { label: 'Train', path: '/training' }
-    : data?.puzzles.status === 'idle' ? { label: puzzleLabel, path: '/puzzles' }
-    : { label: 'Play', path: '/play' };
-
-  // A card without its neighbour takes the whole row.
-  const pairedProgress = Boolean(latestGame && figures.length);
-  const pairedPractice = hasPuzzlePractice && hasSkills;
-  return (
-    <Column className="today-screen" aria-labelledby="today-title">
-      <header className="today-heading place-heading">
-        <h1 id="today-title">Today</h1>
-        <AppLink path="/profile" onNavigate={onNavigate}>Your progress</AppLink>
-      </header>
-      {error ? (
-        <>
-          <div className="study-cards" role="group" aria-label="Choose your next step">
-            <Button className="study-card" onClick={() => onNavigate('/play')}><strong>Play</strong></Button>
-            <Button className="study-card" onClick={() => onNavigate('/training')}><strong>Train</strong></Button>
-            <Button className="study-card" onClick={() => onNavigate('/games')}><strong>Review</strong></Button>
-          </div>
-          <div role="alert" className="report-error">
-            <p>Today’s reports could not load: {error}</p>
-            <Button onClick={() => { setError(null); setRequest(value => value + 1); }}>Try again</Button>
-          </div>
-        </>
-      ) : !data ? <LoadingLine>Loading your study table…</LoadingLine> : (
-        <CardRow className="today-panels" data-paired-progress={pairedProgress}>
-          <Panel title="Your next step" className="today-next" data-span="row">
-            <Button className="study-card" onClick={() => onNavigate(nextStep.path)}>
-              <strong>{nextStep.label}</strong>
-            </Button>
-          </Panel>
-          {latestGame ? (
-            <Panel className="today-recent" title="Your latest game" data-span={pairedProgress ? undefined : 'row'}>
-              {recentGames.map(game => <div key={game.id} className="today-game">
-                <p>{latestGameLabel(game, getActivePlayerId())}</p>
-                <p>{resultText(game.result)}{game.diagnosis_count > 0 ? ` · ${game.diagnosis_count} ${game.diagnosis_count === 1 ? 'lesson' : 'lessons'}` : ''}</p>
-                <AppLink className="study-link" path={`/games/${encodeURIComponent(game.id)}/analysis`} onNavigate={onNavigate}>
-                  {recentGames.length > 1 && game === latestGame ? 'Review latest game' : 'Review this game'}</AppLink>
-              </div>)}
-            </Panel>
-          ) : null}
-          {figures.length > 0 ? <FeltPlate label="Today in figures" figures={figures} /> : null}
-          {hasPuzzlePractice && daily ? (
-            <Panel className="today-practice" title="Your puzzle practice" data-span={pairedPractice ? undefined : 'row'}>
-              <AppLink className="study-link" path="/puzzles" onNavigate={onNavigate}>{puzzleLabel}</AppLink>
-            </Panel>
-          ) : null}
-          {data && hasSkills ? (
-            <Panel className="today-skill-panel" title="Skills to practise" data-span={pairedPractice ? undefined : 'row'}>
-              {tooFew ? <p>{tooFew}</p> : <ul className="today-skills">{frequentMistakes.map(mistake => <li key={mistake.concept}>
-                {mistakeName(mistake.name, data.patterns.provisional.includes(mistake.concept))} <span className="meta">{seenIn(mistake, data.patterns, 'your')}</span></li>)}</ul>}
-            </Panel>
-          ) : null}
-          <HabitPanel playerId={getActivePlayerId()} patterns={data.patterns} onNavigate={onNavigate} today />
-        </CardRow>
-      )}
-    </Column>
-  );
+  const solve = async () => {
+    setStarting(true);
+    setError(null);
+    try {
+      await ApiClient.startPuzzleRun({ mode: 'daily' });
+      onNavigate('/puzzles');
+    } catch (cause) {
+      setError(errorNotice(cause, 'start your puzzle'));
+    } finally { setStarting(false); }
+  };
+  return <Column className="today-screen" aria-labelledby="today-title">
+    <header><h1 id="today-title">Today</h1></header>
+    {data ? <ul className="today-lines" data-board={Boolean(data.board)}>
+      <li className="today-first">
+        <div><h2>{data.first.title}</h2>{data.first.text ? <p>{data.first.text}</p> : null}</div>
+        <AppLink className="btn btn--primary today-first-action" path={data.first.path} onNavigate={onNavigate}>
+          {data.first.action}{data.board ? <div className="today-board"><BoardPicture ranks={data.board} /></div> : null}
+        </AppLink>
+      </li>
+      {data.lines.map(line => <li key={line.title}>
+        <div><h2>{line.title}</h2>{line.text ? <p>{line.text}</p> : null}{line.provisional ? <ProvisionalNote /> : null}</div>
+        {data.startPuzzle && line.path === '/puzzles' ? <Button disabled={starting} onClick={() => void solve()}>{line.action}</Button>
+          : <AppLink className="btn" path={line.path} onNavigate={onNavigate}>{line.action}</AppLink>}
+      </li>)}
+    </ul> : !error ? <LoadingLine>Loading Today…</LoadingLine> : null}
+    {error || data?.errors.length ? <div role="alert" className="report-error">
+      {error ? <p>{error}</p> : null}{data?.errors.map((notice, index) => <p key={index}>{notice}</p>)}
+      {!data || data.errors.length ? <Button onClick={() => { setError(null); setRequest(value => value + 1); }}>Try again</Button> : null}
+    </div> : null}
+  </Column>;
 }

@@ -53,7 +53,6 @@
 .mode-rail:disabled > label:not(:has(input:checked)) { color: var(--muted); }
 
 /* Today and Library: cards with a piece. */
-.today-heading { gap: var(--space-1) !important; }
 .study-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
 .study-card { align-content: center; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 0 var(--space-4); padding: var(--space-6); text-align: start; }
 .study-card strong { margin: 0; color: inherit; font-family: var(--sans); font-size: var(--type-heading); line-height: 1.25; font-variant-numeric: lining-nums; }
@@ -61,9 +60,6 @@
 a.study-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); text-decoration: none; }
 .study-link, .support-list a, .puzzles-mistake-list a { display: inline-block; min-height: 28px; }
 .study-link { font-weight: 600; }
-.today-skills { margin: 0; padding: 0; list-style: none; counter-reset: skill; }
-.today-skills > li { padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
-.today-skills > li:last-child { border-bottom: 0; }
 
 /* Training and lesson boards. */
 .working-screen > header.training-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -90,8 +86,6 @@ a.study-card { border: 1px solid var(--border); border-radius: var(--radius); ba
 
 /* Profile and Coach. */
 .pattern-progress > p { margin-block: 0 var(--space-3); }
-.profile-screen > section { display: grid; gap: var(--space-4); }
-.profile-screen > section > * { min-width: 0; margin-inline: 0; }
 .concept-area { margin-block: var(--space-4); }
 .concept-area > h3 { margin: 0 0 var(--space-2); }
 .concept-area > details { border-top: 1px solid var(--line); }
@@ -100,8 +94,6 @@ a.study-card { border: 1px solid var(--border); border-radius: var(--radius); ba
 .concept-evidence { padding-inline-start: var(--space-4); overflow-wrap: anywhere; }
 .concept-evidence h4 { margin: var(--space-3) 0 var(--space-1); }
 .concept-evidence p { margin: 0 0 var(--space-2); }
-.insight-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-8); }
-.insight-grid h3 { margin: 0 0 var(--space-2); }
 .evidence-list, .rating-events { margin: 0; padding: 0; list-style: none; }
 .evidence-list > li, .rating-events > li { display: grid; gap: 0; padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
 .rating-events > li { font-variant-numeric: tabular-nums; }
@@ -156,7 +148,7 @@ a.study-card { border: 1px solid var(--border); border-radius: var(--radius); ba
 .repertoire-moves button[aria-current='step'] { color: var(--ink); background: var(--accent-soft); font-weight: 600; }
 
 @media (max-width: 767px) {
-  .study-cards, .insight-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .study-cards { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
   .study-modes .ui-segmented__options > label { flex: 1 1 auto; min-width: 0; }
   .study-modes .ui-segmented__options span { padding-inline: var(--space-1); overflow-wrap: normal; }
   .puzzles-screen, .daily-training-screen { gap: var(--space-3); }

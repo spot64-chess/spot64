@@ -33,6 +33,7 @@ button, input, select, textarea { font: inherit; }
   cursor: pointer;
   transition: transform var(--motion-small) var(--ease), opacity var(--motion-small) var(--ease);
 }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .btn:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px) scale(.985); }
 button:is(:disabled, [aria-disabled="true"]) { opacity: .55; cursor: not-allowed; }
 .btn--primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }

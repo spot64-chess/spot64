@@ -175,9 +175,9 @@ async function capture() {
   await health.screenshot({ path: `${args.out}/position-health.png` });
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  // Still images of the same learner's study table and an ordinary live game.
+  // Still images of the learner's next moves and an ordinary live game.
   await page.goto(args.base);
-  await page.getByRole('heading', { name: 'Your latest game' }).waitFor();
+  await page.getByRole('link', { name: 'See more' }).waitFor();
   await page.screenshot({ path: `${args.out}/screenshot-today.png` });
   await page.goto(`${args.base}/play`);
   await page.getByTestId('player-color-select').selectOption('white');

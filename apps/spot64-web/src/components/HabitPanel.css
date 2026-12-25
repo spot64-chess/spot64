@@ -1,4 +1,4 @@
-.habit-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--layout-gap); grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+.habit-panels { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--layout-gap); min-width: 0; overflow-wrap: anywhere; }
 .habit-panels > section { min-width: 0; }
 .habit-daily { grid-column: 1 / -1; columns: 2 340px; column-gap: var(--space-8); }
 .habit-daily > :is(h2, [role='alert'], p[role='status']) { column-span: all; }
@@ -15,12 +15,5 @@
 .habit-target summary { min-height: var(--control); padding-block: var(--space-2); cursor: pointer; }
 .habit-target pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--type-body); }
 @media (max-width: 767px) {
-  .habit-panels { grid-template-columns: minmax(0, 1fr); }
   .habit-daily form { align-items: stretch; }
 }
-.habit-panels > section:last-child:nth-child(2) { grid-column: 1 / -1; }
-.today-panels > .today-habits { display: contents; }
-.today-habits > :is(section, .study-rules) { grid-column: 1 / -1; }
-.today-habits .support-list { grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); }
-.profile-habits { grid-template-columns: minmax(0, 1fr); }
-.habit-daily--compact { columns: auto; }

@@ -107,7 +107,7 @@ Spot64 opens on **Play** the first time. Select **Start game** to play the level
 
 If Spot64 says it can’t find your saved player here, choose **Try again** to check again or **Start as a new player** to open Play with a new player.
 
-Returning visits open **Today**, unless you open a link to another screen. **Your next step** links to useful play or practice, followed by your latest game and progress. Puzzle practice, skills, recurring patterns and daily goals appear only when there is something to show. **Skills to practise** names your three most frequent mistakes and in how many of your last analysed games each was found. The shell follows your system's light or dark colour scheme.
+Returning visits open **Today**, unless you open a link to another screen. **Today** offers your game, a lesson from your games that is due, a puzzle and **Your progress**. Select **Continue** to resume an unfinished game or **Review** to open your latest saved game. The small board opens the same action. With no games, select **Play your first game**. The shell follows your system's light or dark colour scheme.
 
 ### Where things are
 
@@ -124,12 +124,13 @@ The desktop sidebar and phone bar offer the same six places.
 
 Screen code loads when you first visit that screen. A loading status keeps navigation available, and a failed screen download offers **Reload screen**. Browser installs cache visited screen code for offline reuse rather than downloading every screen at startup; an uncached screen needs a connection. Cached code does not make live server operations available offline.
 
-## Read your strength record
+## Choose a bot level
 
-Under **Today → Your progress**, **Your ratings** shows your puzzle rating and results against the bot.
-**Each rated puzzle** shows what changed in your rating.
-Bot results count finished games from the normal starting position, without coach mode or hints.
-Coach shows ratings for students who share their progress.
+In Play, use **Bot level** to choose your opponent. Play remembers the last level you chose. If you haven't chosen one, it uses any saved suggestion or starts at level 1. Results never change your choice. Analysis board and Famous games keep their level-1 defaults.
+
+## Read your progress
+
+From **Today**, select **See more** on **Your progress**. If you have no figures yet, choose **Play a game**. Otherwise, compare accuracy by **Phase**, **Colour** or **Opening**, see your puzzle rating and bot results, or select **Practise** beside your most frequent mistake. **How this works** explains the figures. **More progress** holds your skills, daily goal, tracked patterns and puzzle rating history. Bot results count finished games from the normal starting position, without coach mode or hints. Coach shows ratings for students who share their progress.
 
 
 ## Keyboard, touch and screen readers
@@ -282,11 +283,11 @@ Open **More about this move** after a lesson. Choose **Show on the board** besid
 
 Select **Safe or blunder** to choose between the move you actually played and a good move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. The three-try limit is shared with other training modes. Spot64 offers the drill only when the endgame tables or saved engine analysis can show that your game move was worse. It does not start a new engine search to find a drill. Already-exhausted, retired, unsupported or ambiguous positions are not offered.
 
-Open **Today → Your progress** after completing an attempt. **Your skills** shows how often each mistake happens in **100 of your own moves**, with a likely range and the number of moves and games counted. **Where … showed up** links to the newest moves behind each figure and opens the game at that move. Skills you've practised or seen in older games appear below the counts without a number.
+Open **Your progress → More progress → Your skills** to see how often each mistake happens in **100 of your own moves**, with a likely range and the number of moves and games counted. **Where … showed up** opens the game at that move. Skills you have practised or seen in older games appear below the counts without a number.
 
 ### What you know
 
-Under **Today → Your progress**, open an idea in **What you know** to see its results separately: mistakes per 100 moves in your games, first tries at lessons from your games, and first tries at new puzzles. Part of an idea has its own line. Evidence shared by several ideas is named without a figure.
+In **Your progress → More progress → What you know**, open an idea to see its results: mistakes per 100 moves in your games, first tries at lessons from your games, and first tries at new puzzles. Part of an idea has its own line. Evidence shared by several ideas is named without a figure.
 
 **Good moves** shows checked moves from your games and opens them in Review. **Ideas to practise** lists ideas with no results yet.
 
@@ -298,7 +299,7 @@ Upgrading an existing database or restoring a pre-0.11 player archive preserves 
 
 ### The pattern with its evidence
 
-Today shows recurring diagnoses when there is a pattern to practise; Profile always shows the assessment. Both use the same ranked diagnoses as the weekly summary. A pattern needs retained trusted lessons in at least three distinct owned games with completed analysis and a known playing colour; an unfinished (`*`) result still counts for presence. Opponent moves, invalid lessons, retired lesson schedules and retired skills do not count. Reads do not run an engine or update learning records; later invalidation or retirement removes supporting evidence on the next read.
+**Your progress** shows your most frequent recurring mistake. Open **More progress** to see the moves. A pattern needs trusted lessons in at least three of your analysed games, including unfinished games. Opponent moves, invalid lessons, retired lesson schedules and retired skills do not count.
 
 **See the cost of these moves** adds up the winning chances the scored moves lost, and says how many of the moves have a score. It is a description of a few of your moves, not of every mistake in your games: Spot64 keeps at most five lessons a game.
 
@@ -308,7 +309,7 @@ Pattern practice opens an available same-code **Your mistakes** retry, or picks 
 
 ### Before and after practice
 
-Under **Today → Your progress**, the **Before and after practice** section compares saved online
+In **Your progress → More progress**, **Before and after practice** compares saved online
 games around your first completed, server-verified lesson or mapped puzzle attempt
 for each currently trusted pattern. Incorrect completed attempts count as training;
 starts, abandoned puzzles and client-reported success do not. Resetting learning
@@ -333,9 +334,7 @@ incompletely joined candidate evidence excludes that game for that pattern, not 
 zero-occurrence denominator. A fully scored game with no threshold candidates can
 contribute zero occurrences.
 
-Until you practise a recurring pattern, this section is one line. When Profile has a
-**Recurring pattern** for you, the line links to it, where you can select **Practise this pattern**; until a mistake repeats in your games, it says so without a link. Once you have practised a pattern,
-it shows a rate once both sides have enough games.
+Until you practise a recurring pattern, this section is one line. If you have a recurring mistake, it links to **Your most frequent mistake**, where you can select **Practise**. A rate appears once both sides have enough games.
 
 Qualifying comparisons show how often the pattern appears before and after per
 **100 of your moves**, for example "21 → 5 times per 100 moves", with two bars.
@@ -373,12 +372,7 @@ If you don’t pass, use the practice links and try again from the date shown. A
 
 ## Daily goals and tracked pattern evidence
 
-Profile shows a one-line **Daily goal** (today's solves against the goal and the day streak), default **three**, on the
-server's UTC calendar; Today shows the full **Your daily goal** panel once there is solve history, a streak or a changed goal. On Profile, **Edit goal** opens **Puzzles and lessons to solve each day**, which accepts a positive whole number;
-**Save goal** schedules every edit for the next UTC day. Today's goal and
-past day goals do not change.
-The panel refreshes at the server's UTC reset and when returning to a visible tab.
-On Today, use **Refresh daily goal and progress** after practice to fetch current server evidence.
+Open **Your progress → More progress → Daily goal** for today's solves, the day streak and your recorded days. **Edit goal** opens **Puzzles and lessons to solve each day**. Select **Save goal** to change tomorrow's goal. The daily count refreshes when the day changes.
 
 A puzzle counts only after a terminal, server-unhinted success with its matching
 persisted attempt. A legal alternative checkmate on the final solution move counts
@@ -442,7 +436,7 @@ award. A page read or refresh never mints it.
 
 The card says **Practice goal reached** when the mistake is not found in the five games counted.
 
-Reading Today/Profile only projects current evidence and invalidity; it does not
+Opening **Your progress** only shows the current record; it does not
 persist invalidation, grade practice or mint awards. **Refresh tracked evidence**
 is an explicit authenticated write that saves any current invalidity reason; the
 next target write does so too. Withdrawn pattern evidence marks current status
@@ -797,12 +791,9 @@ Select a winning position, then choose **Review tools (⋯) → Practise this wi
 
 Reopen **Practise this win** at the same position to see your latest result. Choose **Resume conversion practice** to finish a game you started there. Restored practice games do not change your review schedule.
 
-### Profile game insights
+### Game insights
 
-Profile's **Accuracy in your games** pools the same probability losses across your moves, rather than averaging
-game percentages. Overall, phase, colour and curated opening figures each
-show how many of your moves count ("5 of 8" when some could not be scored); tables with no counted moves are left out. Unclassified openings are explicit;
-unknown owner colours are excluded. Rows without scored moves say **Not enough moves**, not 0%.
+**Accuracy in your games** pools the same probability losses across your moves, rather than averaging game percentages. Select **Phase**, **Colour** or **Opening** to change the grouping. Each supported figure shows how many of your moves count. Unclassified openings are explicit; unknown owner colours are excluded. A figure without enough games does not show a zero.
 Phase uses the position before the move: the first ten full moves are opening;
 after that combined non-pawn, non-king material ≤26 means endgame (Q=9, R=5,
 B=N=3), otherwise middlegame.
@@ -813,7 +804,7 @@ eligible owner moves in supported real-time TimeControl games (each stage under
 24 hours; correspondence, unknown and unlimited controls are excluded).
 Stored PGN clocks count only when its initial position and complete mainline
 match the game. Clockless or mismatched data is unavailable, never fabricated
-zero pressure. Profile reads launch no engines and write no learning records.
+zero pressure. Opening **Your progress** launches no engines and writes no learning records.
 
 
 
@@ -875,7 +866,7 @@ The generated API reference at `http://127.0.0.1:8001/docs` documents browser/so
 3. Navigate to **Review** and back; confirm the active session resumes.
 4. Resign; confirm the game becomes visible in history and completes analysis.
 5. Import the hanging-queen PGN above, analyse it, and check that **Your mistakes** lists the queen move.
-6. Complete its Daily Training lesson with an accepted move; confirm **Correct** and recorded success, and that **Today → Your progress** names the skill.
+6. Complete its Daily Training lesson with an accepted move; confirm **Correct** and recorded success, and that **Your progress → More progress → Your skills** names the skill.
 7. Start a coach-mode game, make a diagnosed tactical error, complete the interruption, and confirm the profile updates.
 8. Run the full local gate:
 

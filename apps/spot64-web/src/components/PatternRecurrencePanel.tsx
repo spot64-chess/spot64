@@ -83,7 +83,7 @@ export function RecurrenceReportBody({ report, forCoach = false, practice = 'non
       const after = pattern.after.per_100_moves;
       // The two bars share a scale; a positive fallback leaves two zero rates empty.
       const max = Math.max(before ?? 0, after ?? 0) || 1;
-      return <section key={pattern.code} aria-label={pattern.name}>
+      return <section key={pattern.code} aria-label={mistakeName(pattern.name, pattern.provisional)}>
         {pattern.status === 'comparison' && before !== null && after !== null ? <>
           <h3>{mistakeName(pattern.name, pattern.provisional)}</h3>
           <p className="recurrence-rate">{rateText(before)} → {rateText(after)} times per 100 moves</p>
@@ -94,7 +94,7 @@ export function RecurrenceReportBody({ report, forCoach = false, practice = 'non
     })}
     <Rules title="See the games counted">
       {practised.map(pattern => <div key={pattern.code}>
-        <p><strong>{pattern.name}</strong></p>
+        <p><strong>{mistakeName(pattern.name, pattern.provisional)}</strong></p>
         <PeriodDetails name="Before practice" period={pattern.before} forCoach={forCoach} />
         <PeriodDetails name="After practice" period={pattern.after} forCoach={forCoach} />
       </div>)}
