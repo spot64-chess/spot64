@@ -234,7 +234,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **Changes (2026-12-25)**: Spot64 added a light silhouette rim to the six black Classic Staunton (`cburnett`) SVGs.
 
 ### Wooden Staunton and the notation figurines
-- The five board diagrams in `benchmarks/narrator/voice/results/vlm/` (`P1-greedy-knight.svg`, `P2-boxed-king.svg`, `P3-back-rank.svg`, `P4-fork.svg` and `P5-shut-bishop.svg`) also embed Burnett’s piece drawings under GPL-2.0-or-later.
+- The README banner (`assets/banner.svg` and the derived `assets/social-preview.png`) and the five board diagrams in `benchmarks/narrator/voice/results/vlm/` (`P1-greedy-knight.svg`, `P2-boxed-king.svg`, `P3-back-rank.svg`, `P4-fork.svg` and `P5-shut-bishop.svg`) also embed Burnett’s piece drawings under GPL-2.0-or-later. The banner adds a light rim to the black silhouettes and crops the bundled CC0 walnut and maple board texture.
 - **Author of the original**: Colin M.L. Burnett (https://en.wikipedia.org/wiki/User:Cburnett).
 - **License**: GPL-2.0-or-later. Full text: `apps/spot64-web/public/pieces/GPL-2.0.txt`.
 - **Source**: the bundled cburnett set, https://github.com/lichess-org/lila/tree/47948db658a1678d14e97d41c1bcf82958e70ded/public/piece/cburnett.
