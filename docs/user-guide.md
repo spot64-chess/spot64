@@ -276,12 +276,12 @@ Historical habit credits and pattern awards restore using the bounded history of
 - In other positions, a good move found by the engine is correct. A lesson about allowing checkmate asks you to prevent mate, not just delay it.
 - A verified attempt advances only its matching review schedule and active skill state.
 - A wrong move stays on the board until you choose **Try again**. **Hint** reveals the next hint without spending a try. When you have one try left, Train shows **Last try.**
-- After you finish a lesson, read the reason and the better move. Choose **Show on the board** to see it, **Show your move** to go back, or **Next** to move on.
+- After you finish a lesson, the board marks the move from your game and the better move. Read the sentence below it, choose **Show your try** to see the move you tried, or choose **Next**.
 - **Skip** moves on without spending a try. The session result shows how many you solved and offers **Practise again**.
 - Opening Explorer missions are checked on the board and not recorded, so they do not change this profile path.
 - If there are no lessons yet, choose **Play a game** if you have no saved games, or **Review a game** if you do.
 
-Open **More about this move** after a lesson. Choose **Show on the board** beside a sentence to see the position or line it describes. Use **Previous move** and **Next move** to step through a line. **Hide on the board** closes the example. Choose **Return to lesson** to restore your board without changing your answer or spending a try.
+Choose **Play the line** to watch the checked moves on the same board. **See why** opens the positions or lines behind the sentence. You can pause or step through a line. **Return to position** restores the board without changing your answer or spending a try.
 
 Select **Safe or blunder** to choose between the move you actually played and a good move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. The three-try limit is shared with other training modes. Spot64 offers the drill only when the endgame tables or saved engine analysis can show that your game move was worse. It does not start a new engine search to find a drill. Already-exhausted, retired, unsupported or ambiguous positions are not offered.
 
@@ -765,11 +765,11 @@ When the local tables do not cover a move whose positions have at most seven pie
 
 Choose **Review tools (⋯) → Check missing moves** if an older review has no move scores.
 
-**Your mistakes** opens the first move it can explain. Select another move to see its position, grade, explanation and better move. **Show on the board** previews the line, and **Return to game** restores the selected position. Choose **Retry** to play from before the mistake on the same board. It counts as helped, because you have seen the better move; **Train** asks again without it. Select **Hint** or **Show answer** if you need help. **Last try.** appears when you have one try left.
+**Your mistakes** opens the first move it can explain. The arrows distinguish the move you played from the better move. Choose **Play the line** or **See why** beside the board, or below it on a narrow window. A retry, a coach question, or a lesson from an imported game shows the same controls after you answer. Choose **Retry** to play from before the mistake on the same board. It counts as helped, because you have seen the better move; **Train** asks again without it. Select **Hint** or **Show answer** if you need help. **Last try.** appears when you have one try left.
 
 A plus marks a checked good move in the move list. Select it to read what it did.
 
-A move that allows checkmate can get an **Allowed checkmate** explanation. Choose **Show on the board** beside the explanation to see its line.
+A move that allows checkmate can get an **Allowed checkmate** explanation. **Play the line** shows the moves that lead to mate.
 
 #### Watch an example
 
