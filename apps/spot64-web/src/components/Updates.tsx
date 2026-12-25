@@ -94,17 +94,16 @@ function UpdatesPanelContent({ updater }: { updater: Updater }) {
   const unavailable = status?.state === 'unavailable';
   const pending = !status || ['checking', 'downloading', 'installing'].includes(status.state);
   const hasAction = status && ['available', 'ready', 'failed'].includes(status.state);
-  const failed = error !== null || status?.state === 'failed';
   const note = error ? errorNotice(error.failure, error.action)
     : !status ? 'Checking your update settings…'
-    : status.state === 'failed' ? status.reason ?? 'Could not update. Try again.'
     : unavailable ? status.reason ?? 'Download a new copy to update.'
     : statusText(status);
 
   return <>
-    <SettingRow id="app-updates" title="Updates" className="settings-download" note={
-      <StatusLine kind={failed ? 'error' : 'status'} data-state={status?.state}>{note}</StatusLine>
-    } control={<div className="settings-download-action">
+    <SettingRow id="app-updates" title="Updates" className="settings-download" note={<>
+      <StatusLine kind={error ? 'error' : 'status'} data-state={status?.state}>{note}</StatusLine>
+      {!error && status?.state === 'failed' ? <p role="alert">{status.reason ?? 'Try again.'}</p> : null}
+    </>} control={<div className="settings-download-action">
       {status?.state === 'downloading' ? <progress aria-label="Update download" max={100} value={status.percent ?? undefined} />
         : unavailable ? <ReleaseLink updater={updater} download />
         : hasAction ? <UpdateActions updater={updater} />

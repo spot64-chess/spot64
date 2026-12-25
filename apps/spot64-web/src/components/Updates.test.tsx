@@ -47,7 +47,7 @@ describe('Updates', () => {
     ['upToDate', 'Spot64 is up to date.'], ['available', 'Version 0.6.2 is available.'],
     ['downloading', 'Downloading 0.6.2 · 42%'],
     ['ready', 'Version 0.6.2 is ready. Restart when you are ready to update.'],
-    ['installing', 'Installing update and restarting…'], ['failed', 'Could not update. Try again.'],
+    ['installing', 'Installing update and restarting…'], ['failed', 'Update failed.'],
     ['unavailable', 'Download a new copy to update.'],
   ] as const)('renders %s state', async (state, text) => {
     initialStatus = { ...base, state, percent: 42 };
