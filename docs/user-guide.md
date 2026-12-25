@@ -111,12 +111,9 @@ Screen code loads when you first visit that screen. A loading status keeps navig
 
 ## Choose a starting point
 
-New registrations see **Your starting point** in Today. Existing players are not
-automatically enrolled: on Profile, select **Set your level** (or **Change**) next to **Your level**, choose a level and select **Save level** to opt in; **Your starting point** then appears in Today.
-Declare Beginner, Developing, Club, Advanced or Not sure (in Today, select **Save level
-and show suggestion**). The server immediately suggests bot level **2, 3, 5, 6 or 1**
-respectively (`declared-level-v1`); puzzles are not required to obtain it. These are
-overridable starting choices, not measured strength, placement results or human Elo.
+New players see **Your starting point** in Today. Existing players are not enrolled automatically: on Profile, select **Set your level** (or **Change**) next to **Your level**, choose a level and select **Save level**; **Your starting point** then appears in Today.
+
+Choose Beginner, Developing, Club, Advanced or Not sure and select **Save level**. Spot64 then offers bot level 2, 3, 5, 6 or 1. You can choose another level at any time.
 
 **Skip introduction** and **Continue later** keep your identity and any recorded
 progress. Returning or reloading uses the same stored browser identity and server
