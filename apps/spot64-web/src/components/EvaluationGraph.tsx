@@ -20,6 +20,10 @@ interface Props {
 
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
+function gradeOf(band: EvaluationPoint['band']) {
+  return band === 'inaccuracy' || band === 'mistake' || band === 'blunder' ? band : null;
+}
+
 /** White's chances through the line. A click anywhere opens the nearest move. */
 export function EvaluationGraph({ title, points, selected, onSelect, testId }: Props) {
   const [hovered, setHovered] = useState<number | null>(null);
@@ -40,13 +44,14 @@ export function EvaluationGraph({ title, points, selected, onSelect, testId }: P
     const box = event.currentTarget.getBoundingClientRect();
     return Math.max(0, Math.min(points.length - 1, Math.round((event.clientX - box.left) / Math.max(1, box.width) * last)));
   };
-  const read = points[hovered ?? -1] ?? points.find(point => point.id === selected);
   const selectedIndex = points.findIndex(point => point.id === selected);
+  const read = points[hovered ?? -1] ?? points[selectedIndex];
+  const grade = gradeOf(read?.band);
 
   return <figure className="evaluation-graph">
     <figcaption>
       <span className="evaluation-graph__title">{title}</span>
-      <span className="evaluation-graph__read" aria-hidden="true">{read && `${read.label} · ${read.probability === null ? 'no score' : percent(read.probability)}`}</span>
+      <span className="evaluation-graph__read" aria-hidden="true">{read && `${read.label}${grade ? ` · ${grade}` : ''} · ${read.probability === null ? 'no score' : percent(read.probability)}`}</span>
     </figcaption>
     <div className="evaluation-graph__plot" role="group" aria-label="White’s chance of winning by move"
       onMouseMove={event => setHovered(nearest(event))} onMouseLeave={() => setHovered(null)}
@@ -60,8 +65,9 @@ export function EvaluationGraph({ title, points, selected, onSelect, testId }: P
       {selectedIndex >= 0 && <span className="evaluation-graph__cursor" data-selected style={{ insetInlineStart: `${x(selectedIndex)}%` }} />}
       {points.map((point, index) => {
         const text = point.probability === null ? 'probability unavailable' : `${percent(point.probability)} White win probability`;
+        const grade = gradeOf(point.band);
         return <button key={point.id} type="button" data-testid={`${testId}-${index}`}
-          className="evaluation-graph__point" aria-label={`${point.label}, ${text}${point.moment ? ', retry' : ''}`}
+          className="evaluation-graph__point" aria-label={`${point.label}${grade ? `, ${grade}` : ''}, ${text}${point.moment ? ', retry' : ''}`}
           aria-pressed={point.id === selected} tabIndex={index === Math.max(0, selectedIndex) ? 0 : -1}
           data-band={point.band ?? undefined} data-moment={point.moment || undefined} data-unscored={point.probability === null || undefined}
           style={{ insetInlineStart: `${x(index)}%`, top: `${point.probability === null ? 100 : y(point.probability)}%` }}

@@ -517,13 +517,15 @@ describe('owned move-by-move review', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
-  it('shows server owner accuracy with all band counts, coverage, unscored and opponent labels', async () => {
+  it('shows your accuracy and distinguishes the grade of an individual move', async () => {
     render(<AnalysisScreen gameId="game-1" />);
     expect(await screen.findByTestId('review-accuracy')).toHaveTextContent('95.7%');
     const counts = screen.getByTestId('review-band-counts');
     for (const label of ['Inaccuracies', 'Mistakes', 'Blunders']) expect(counts).toHaveTextContent(label);
     expect(screen.getByTestId('review-move-1')).toHaveTextContent('Your move');
     expect(screen.getByTestId('review-move-2')).toHaveTextContent('Opponent move');
+    expect(screen.getByTestId('review-move-3')).toHaveAccessibleName(/Your move · inaccuracy/);
+    expect(screen.getByTestId('review-graph-ply-3')).toHaveAccessibleName('2. Bc4, inaccuracy, 40.0% White win probability, retry');
     expect(screen.getByTestId('review-move-5')).toHaveTextContent('Your move');
     expect(screen.getByTestId('review-graph-ply-5')).toHaveAccessibleName(/probability unavailable/);
     expect(screen.getByText('How this works').closest('details')).not.toHaveAttribute('open');
@@ -692,7 +694,7 @@ describe('owned move-by-move review', () => {
     await act(async () => { stream.push('running', partialReview); });
     expect(screen.getByText('1 of 6 moves checked')).toBeVisible();
     expect(screen.getByTestId('review-move-1')).toHaveAttribute('data-band', 'blunder');
-    expect(screen.getByTestId('review-graph-ply-1')).toHaveAccessibleName(/27\.0% White win probability/);
+    expect(screen.getByTestId('review-graph-ply-1')).toHaveAccessibleName(/blunder, 27\.0% White win probability/);
     expect(screen.queryByTestId('review-accuracy')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /^Your mistakes$/ })).not.toBeInTheDocument();
 

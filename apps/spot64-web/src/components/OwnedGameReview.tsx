@@ -502,10 +502,10 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       </div>}
       <details className="review-rules"><summary>How this works</summary>
         <p>Accuracy only counts your checked moves.</p>
-        <p>Spot64 explains a mistake only when it can check why the move failed.</p>
-        <p>The graph shows White’s chances of winning. A gap means a move has no score.</p>
+        <p>A move appears in Your mistakes only when Spot64 can check why it lost ground.</p>
+        <p>The graph shows White’s winning chances and leaves gaps for moves without scores.</p>
         <p>{ONLY_MOVE_MARK} marks a move that is much better than any other move.</p>
-        <p>Retry takes you back to the position before your mistake.</p>
+        <p>Retry takes you back to the position before that move.</p>
       </details>
       </>}
           {readHealthPanel() && <Panel className="analysis-health">
