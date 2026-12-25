@@ -12,14 +12,14 @@ const line: SentenceEvidence = {
 };
 const first: SentenceEvidence = { ...line, text: 'e4 claims the centre.', moves: ['e2e4'] };
 
-function Review({ spec = lesson, sentences, outcome = null }: {
-  spec?: LessonSpec; sentences?: SentenceEvidence[]; outcome?: LessonExplanationRead['explanation_outcome'];
+function Review({ spec = lesson, sentences, outcome = null, name }: {
+  spec?: LessonSpec; name?: string; sentences?: SentenceEvidence[]; outcome?: LessonExplanationRead['explanation_outcome'];
 }) {
   const view = useMistake(spec, 'd2d4', sentences && { explanation_outcome: outcome, explanation_sentences: sentences });
-  return <><CoachBoard fen={spec.source.fen} disabled {...view.board} /><Mistake lesson={spec} view={view} provisional /></>;
+  return <><CoachBoard fen={spec.source.fen} disabled {...view.board} /><Mistake lesson={spec} view={view} name={name} provisional /></>;
 }
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it('plays the saved positions and changes the sentence as each move arrives on the existing board', () => {
   vi.useFakeTimers();
@@ -58,6 +58,36 @@ it.each([
   expect(answer.getByRole('status')).toHaveTextContent(line.text);
   expect(answer.getByText('Written by your local model')).toBeVisible();
   expect(answer.getByText(trust, { exact: true })).toBeVisible();
+});
+
+it('gives the reason rather than an opener, and labels answers an engine checked', () => {
+  render(<Review spec={reviewLesson} sentences={[{ ...line, text: 'Take a closer look.', kind: 'advice', moves: [] }, line]} />);
+  expect(within(screen.getByTestId('mistake')).getByRole('status')).toHaveTextContent(line.text);
+  expect(screen.getByText('Checked by an engine.')).toBeVisible();
+});
+
+it('names the mistake in See why, and returns focus when the dialog closes', () => {
+  render(<Review sentences={[line]} name="Knight fork" />);
+  const why = screen.getByRole('button', { name: 'See why' });
+  fireEvent.click(why);
+  const dialog = screen.getByRole('dialog', { name: 'Why this move?' });
+  expect(within(dialog).getByText('Knight fork (provisional)')).toBeVisible();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Show on the board' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(why).toHaveFocus();
+});
+
+it('plays one move for each press when the player asks for less motion', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)', media: query,
+    addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  render(<Review sentences={[line]} />);
+  const readout = document.querySelector('[aria-label="Pieces by square"]');
+  fireEvent.click(screen.getByRole('button', { name: 'Play the line' }));
+  act(() => vi.advanceTimersByTime(5_000));
+  expect(readout).toHaveTextContent('e7: Black pawn');
+  fireEvent.click(screen.getByRole('button', { name: 'Play the line' }));
+  expect(readout).toHaveTextContent('e5: Black pawn');
 });
 
 it('does not offer to replay moves only mentioned in old prose', () => {

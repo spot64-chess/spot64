@@ -1,14 +1,16 @@
 import { useEffect, useId, useMemo, useRef, useState, type Ref, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { Chess } from 'chess.js';
 import type { LessonExplanationRead, LessonSpec, SentenceEvidence, Visualization } from '../api/types';
 import { numberedMove } from '../labels';
 import { claimLinePlayback, releaseLinePlayback } from './activeLinePlayback';
 import { Icon } from './Icon';
 import { LessonTrustLabel } from './LessonTrustLabel';
+import { prefersReducedMotion } from './LinePlayback';
 import { resolveMove } from './moveEntry';
 import { Button, Dialog } from './Primitives';
 import { lessonMarks, playbackFrames } from './playbackFrames';
-import { ProvisionalRule } from './provisional';
+import { mistakeName, ProvisionalRule } from './provisional';
 import { useLineKeys } from './useLineKeys';
 import './Mistake.css';
 
@@ -98,7 +100,9 @@ export function useMistake(lesson?: LessonSpec, played?: string, evidence?: Less
     return () => window.clearTimeout(timer);
   }, [active]);
 
-  const primary = displaySentence(sentences[0]?.text ?? reported?.text ?? accepted?.[0]?.reason ?? '');
+  // An opener such as "Take a closer look." is no reason.
+  const reason = sentences.find(sentence => sentence.kind !== 'advice') ?? sentences[0];
+  const primary = displaySentence(reason?.text ?? reported?.text ?? accepted?.[0]?.reason ?? '');
   const matching = active && frame && proofs.find(proof => proof.sentence.origin_fen === active.proof.sentence.origin_fen &&
     includesMoves(proof.sentence.moves, frame.moves));
   const sentence = active?.proof.sentence.kind === 'fact' ? displaySentence(active.proof.sentence.text)
@@ -111,7 +115,7 @@ export function useMistake(lesson?: LessonSpec, played?: string, evidence?: Less
       const proof = active && active.proof.frames.length > 1 ? active.proof : defaultLine;
       if (!proof) return;
       const index = active?.proof === proof && active.index < proof.frames.length - 1 ? active.index + 1 : 1;
-      show(proof, index, index < proof.frames.length - 1);
+      show(proof, index, index < proof.frames.length - 1 && !prefersReducedMotion());
     },
     showProof: (proof: Proof) => show(proof, 0, false),
     step: (direction: -1 | 1) => active && goTo(active.index + direction),
@@ -124,6 +128,8 @@ export function useMistake(lesson?: LessonSpec, played?: string, evidence?: Less
 
 interface MistakeProps {
   lesson: LessonSpec;
+  /** The kind of mistake, for a screen that doesn't name it elsewhere. */
+  name?: string;
   view: ReturnType<typeof useMistake>;
   provisional?: boolean;
   answerRef?: Ref<HTMLDivElement>;
@@ -131,14 +137,18 @@ interface MistakeProps {
   onCompare?: () => void;
 }
 
-export function Mistake({ lesson, view, provisional, answerRef, testId = 'mistake', onCompare }: MistakeProps) {
+export function Mistake({ lesson, name, view, provisional, answerRef, testId = 'mistake', onCompare }: MistakeProps) {
   const proofLabel = useId();
   const [dialog, setDialog] = useState(false);
   const play = useRef<HTMLButtonElement>(null);
   const evidenceButton = useRef<HTMLButtonElement>(null);
   const { active, comparison, sentence, primary, defaultLine, proofs, sentences, writtenByLocalModel } = view;
   const showSource = writtenByLocalModel && !!sentence;
-  const showTrust = lesson.verification.status !== 'verified';
+  const closeDialog = () => {
+    // Focus can only return once the dialog no longer covers the page.
+    flushSync(() => setDialog(false));
+    evidenceButton.current?.focus({ preventScroll: true });
+  };
   const accepted = lesson.interaction.accepted_moves;
   const move = active?.proof.frames[active.index]?.san;
   return <div className="mistake" data-mistake data-testid={testId} ref={answerRef} tabIndex={answerRef ? -1 : undefined}>
@@ -147,14 +157,14 @@ export function Mistake({ lesson, view, provisional, answerRef, testId = 'mistak
       {comparison.better && <span data-move="better">{comparison.played ? '2. ' : '1. '}Better move: <strong>{comparison.better}</strong></span>}
     </div>}
     {(sentence || move) && <p className="mistake__sentence" role="status">{move && <strong>{move}{sentence ? ' · ' : ''}</strong>}{sentence}</p>}
-    {(showSource || showTrust) && <div className="mistake__credit">
+    <div className="mistake__credit">
       {showSource && <p className="meta">Written by your local model</p>}
-      {showTrust && <LessonTrustLabel verification={lesson.verification} />}
-    </div>}
+      <LessonTrustLabel verification={lesson.verification} />
+    </div>
     <div className="mistake__controls">
       {onCompare && <Button onClick={onCompare}>Compare moves</Button>}
       {defaultLine && <Button ref={play} onClick={view.play}>{active?.playing ? 'Pause' : 'Play the line'}</Button>}
-      {(primary || proofs.length > 0 || accepted.length > 1 || provisional) && <Button ref={evidenceButton} onClick={() => setDialog(true)}>See why</Button>}
+      {(primary || name || proofs.length > 0 || accepted.length > 1 || provisional) && <Button ref={evidenceButton} onClick={() => setDialog(true)}>See why</Button>}
       {active && <>
         {active.proof.frames.length > 1 && <>
           <Button iconOnly aria-label="Previous move" title="Previous move" disabled={active.index === 0} onClick={() => view.step(-1)}><Icon name="Previous" /></Button>
@@ -163,11 +173,12 @@ export function Mistake({ lesson, view, provisional, answerRef, testId = 'mistak
         <Button onClick={() => { view.stop(); (play.current ?? evidenceButton.current)?.focus(); }}>Return to position</Button>
       </>}
     </div>
-    {dialog && <Dialog open title="Why this move?" onClose={() => setDialog(false)}>
+    {dialog && <Dialog open title="Why this move?" onClose={closeDialog}>
+      {name && <p><strong>{mistakeName(name, !!provisional)}</strong></p>}
       {proofs.length ? <ul className="mistake__proofs">{proofs.map((proof, index) => <li key={index}>
         <p id={`${proofLabel}-${index}`}>{proof.sentence.text}</p>
         {proof.sentence.detail && proof.sentence.detail !== proof.sentence.text && <p>{proof.sentence.detail}</p>}
-        <Button aria-describedby={`${proofLabel}-${index}`} onClick={() => { view.showProof(proof); setDialog(false); }}>Show on the board</Button>
+        <Button aria-describedby={`${proofLabel}-${index}`} onClick={() => { view.showProof(proof); closeDialog(); }}>Show on the board</Button>
       </li>)}</ul> : lesson.explanation?.text && <p>{lesson.explanation.text}</p>}
       {proofs.length > 0 && sentences.filter(item => !proofs.some(proof => proof.sentence.text === item.text))
         .map((item, index) => <p key={index}>{item.text}</p>)}
