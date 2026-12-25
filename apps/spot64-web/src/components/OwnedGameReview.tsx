@@ -23,7 +23,7 @@ import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
 import { ReviewMoveExplanation } from './ReviewMoveExplanation';
 import { reviewTurningPoints } from './turningPoints';
 import { exactResultWords, exactReviewDisagreement, numberedMove, skillLabel } from '../labels';
-import { mistakeName, ProvisionalNote } from './provisional';
+import { mistakeName, ProvisionalRule } from './provisional';
 import { gamePlayers } from './gameLabel';
 import { GameDeletionDialog } from './GameDeletionDialog';
 import './OwnedGameReview.css';
@@ -456,7 +456,6 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         {review.key_moments.map(moment => <article className="ui-panel" key={moment.lesson_id} data-testid={`review-key-moment-${moment.ply}`}>
             <button type="button" aria-current={selectedPly === moment.ply ? 'step' : undefined} onClick={() => select(moment.ply)}>{momentMove(moment.ply)}</button>
             {moment.lesson.diagnosis && <h4>{mistakeName(skillLabel(moment.lesson.diagnosis.primary, review.skill_names), moment.provisional)}</h4>}
-            {moment.provisional ? <ProvisionalNote /> : null}
           <LessonExplanationText lesson={moment.lesson} evidence={moment} board={boardFrame}
             selected={lessonExample?.sentence} returnLabel="Return to game"
             onPreview={(moves, sentence, marks) => {
@@ -508,6 +507,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         <p>The graph shows White’s winning chances and leaves gaps for moves without scores.</p>
         <p>{ONLY_MOVE_MARK} marks a move that is much better than any other move.</p>
         <p>Retry takes you back to the position before that move.</p>
+        {review.key_moments.some(moment => moment.provisional) ? <ProvisionalRule /> : null}
       </details>
       </>}
           {readHealthPanel() && <Panel className="analysis-health">
