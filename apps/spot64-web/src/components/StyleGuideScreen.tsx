@@ -4,6 +4,7 @@ import { ErrorNotice } from './ErrorNotice';
 import { Icon, ICON_NAMES } from './Icon';
 import { BoardWithPanel, CardRow, Column } from './Layout';
 import { Button, Dialog, EmptyState, Field, ListRow, LoadingLine, Panel, ProgressBar, SegmentedControl, StatusLine } from './Primitives';
+import { FeltPlate, LongList, MeterTable, Rules } from './Study';
 import './StyleGuideScreen.css';
 
 const COLOURS: [title: string, tokens: string[]][] = [
@@ -116,6 +117,15 @@ export function StyleGuideScreen() {
         <SegmentedControl label="Segmented control" value={tab} onChange={setTab} options={[{ value: 'moves', label: 'Moves' }, { value: 'lines', label: 'Engine lines' }, { value: 'notes', label: 'Notes' }]} />
       </Panel>
 
+      <Panel title="Study">
+        <FeltPlate label="Figures" figures={[{ label: 'Accuracy', value: '86%' }, { label: 'Puzzle rating', value: '1,512', note: 'after 25 puzzles' }]} />
+        <MeterTable caption="Accuracy by phase" columns={['Phase', 'Accuracy', 'Moves']} rows={[
+          { label: 'Opening', share: .93, value: '93%', sample: '30 of 40' }, { label: 'Endgame', share: null, value: 'Not enough games yet' }]} />
+        <LongList items={['Fork', 'Pin', 'Skewer']} noun="skills" limit={2}>{shown => <ul>{shown.map(skill => <li key={skill}>{skill}</li>)}</ul>}</LongList>
+        <div className="study-cards"><Button className="study-card"><strong>Puzzles</strong></Button></div>
+        <Rules><p>Rules and limits stay one click away.</p></Rules>
+      </Panel>
+
       <Panel title="Inputs and menus">
         <div className="style-guide__form">
           <Field label="Display name" placeholder="Your name" hint="Other players do not see this name." />
@@ -126,7 +136,6 @@ export function StyleGuideScreen() {
           <div className="ui-field"><label htmlFor="style-guide-off">Disabled</label><input id="style-guide-off" disabled defaultValue="Locked" /></div>
           <div><label><input type="checkbox" defaultChecked /> Move sounds</label><label><input type="radio" name="style-guide-radio" defaultChecked /> White</label><label><input type="radio" name="style-guide-radio" /> Black</label></div>
         </div>
-        <details><summary>Disclosure</summary><p>More detail opens below the summary.</p></details>
       </Panel>
 
       <Panel title="Table">
