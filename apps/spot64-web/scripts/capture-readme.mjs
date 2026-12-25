@@ -2,7 +2,7 @@
 // Stockfish and an empty database, driven by headless Chromium. Each scene writes
 // numbered PNG frames and a frames.json (file and seconds on screen) that
 // scripts/readme-media/make_gifs.py turns into a GIF.
-// Still screenshots for the README and docs are also written at the root of <frames>.
+// Still screenshots for the README and docs are also written at the root of <frames>; copy them to assets/.
 //
 // From the repository root, build the web app and serve it with a fresh database:
 //   pnpm --dir apps/spot64-web run build
