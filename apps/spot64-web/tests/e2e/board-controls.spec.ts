@@ -119,16 +119,16 @@ test('Review steps with keys and wheel without stealing a focused field', async 
   await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
   await page.goto(`/games/${gameId}/analysis`);
   const board = page.getByTestId('review-board').locator('cg-board');
-  const selected = page.getByTestId('review-selected-position');
+  const selected = reviewBoardStatus(page);
   await expect(board).toBeVisible();
 
   await page.keyboard.press('Home');
-  await expect(selected).toContainText('Initial position');
+  await expect(selected).toContainText('Start of the game.');
   const wheel = (deltaY: number, deltaMode = 0) => board.evaluate((el, options) =>
     el.dispatchEvent(new WheelEvent('wheel', { ...options, bubbles: true, cancelable: true })), { deltaY, deltaMode });
   expect(await wheel(-1, 1)).toBe(true);
   expect(await wheel(10)).toBe(false);
-  await expect(selected).toContainText('Initial position');
+  await expect(selected).toContainText('Start of the game.');
   expect(await wheel(1, 1)).toBe(false);
   await expect(page.getByTestId('review-move-1')).toHaveAttribute('aria-current', 'step');
   expect(await wheel(1, 1)).toBe(false);
