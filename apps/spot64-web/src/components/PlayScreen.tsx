@@ -92,7 +92,7 @@ function PlayReviewStatus({ gameId }: { gameId: string }) {
     : paused ? 'Review status unavailable.' : 'Checking review status…';
 
   return <>
-    <p role="status">{message}{paused && status !== null ? ' Automatic updates paused.' : ''}</p>
+    {status === null && !paused ? <LoadingLine>{message}</LoadingLine> : <p role="status">{message}{paused && status !== null ? ' Automatic updates paused.' : ''}</p>}
     {paused && <button type="button" onClick={() => {
       setPaused(false);
       setRequest(value => value + 1);
@@ -151,6 +151,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const [playerId, setPlayerId] = useState(() => getStoredPlayerId() ?? '');
   const [coachMode, setCoachMode] = useState(false);
   const [bots, setBots] = useState<BotRead[]>([]);
+  const [botsRead, setBotsRead] = useState(false);
   const [botLevel, setBotLevel] = useState(initialSession?.opponent_config.bot_level ?? DEFAULT_BOT_LEVEL);
   const [botChoiceReady, setBotChoiceReady] = useState(() => !getStoredPlayerId());
   const [botChoicePending, setBotChoicePending] = useState(false);
@@ -191,7 +192,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   useEffect(() => {
     let cancelled = false;
     void ApiClient.getBots().then(result => { if (!cancelled) setBots(result); })
-      .catch(caught => { if (!cancelled) setError(errorNotice(caught, 'load bots')); });
+      .catch(caught => { if (!cancelled) setError(errorNotice(caught, 'load bots')); })
+      .finally(() => { if (!cancelled) setBotsRead(true); });
     return () => { cancelled = true; };
   }, []);
   const [syncRetrySessionId, setSyncRetrySessionId] = useState<string | null>(null);
@@ -1423,7 +1425,11 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       </div>}
       </div> : null;
 
-  useBoardChrome(session ? { title: session.sparring ? 'Convert the win' : `You – ${bots.find(bot => String(bot.level) === session.opponent_config.bot_level)?.name ?? 'Spot64'}`, desk: true } : null);
+  // The choice opens complete: the bot, its level and Start stay where they first appear.
+  const [setupReady, setSetupReady] = useState(false);
+  if (!setupReady && botsRead && (botChoiceReady || botChoiceError !== null)) setSetupReady(true);
+
+  useBoardChrome(resuming ? { title: 'Play', desk: true } : session ? { title: session.sparring ? 'Convert the win' : `You – ${bots.find(bot => String(bot.level) === session.opponent_config.bot_level)?.name ?? 'Spot64'}`, desk: true } : null);
 
   return (
     <div className="play-screen working-screen" data-testid="play-screen">
@@ -1457,7 +1463,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       />
       </div>}
       <div className="board-workspace__side">
-      {!session && !resuming && !refreshSessionId && (
+      {!session && !resuming && !refreshSessionId && (setupReady ?
         <Panel className="player-setup" title="Your opponent">
           {selectedBot ? <OpponentCard bot={selectedBot} total={bots.length} /> : null}
           <label>Bot level
@@ -1502,7 +1508,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             Coach Mode
           </label>
           <button className="btn btn--primary" onClick={startGame} disabled={!botChoiceReady || botChoicePending || startingGame} data-testid="start-btn">Start Game</button>
-        </Panel>
+          {(botChoicePending || (!botChoiceReady && botChoiceError === null)) && <LoadingLine>{botChoicePending ? 'Saving your bot choice…' : 'Loading your opponent…'}</LoadingLine>}
+        </Panel> : <LoadingLine>Loading your opponent…</LoadingLine>
       )}
       {botPlayNotice && <div className="error report-error" role="alert">{botPlayNotice}</div>}
       {error && <div className="error report-error" role="alert">{error}</div>}

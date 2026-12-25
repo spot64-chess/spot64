@@ -2014,6 +2014,28 @@ describe('PlayScreen', () => {
     expect(ApiClient.setPlayerBotChoice).toHaveBeenCalledTimes(1);
   });
 
+  it('says that it waits while the bot choice loads and while it is saved', async () => {
+    localStorage.setItem('spot64_player_id', 'test-player');
+    let load!: () => void;
+    vi.mocked(ApiClient.getPlayerOnboarding).mockReturnValueOnce(new Promise(resolve => { load = () => resolve(onboardingFixture); }));
+    render(<PlayScreen />);
+    await act(async () => {});
+    expect(screen.getByText('Loading your opponent…').closest('[role="status"]')).toBeInTheDocument();
+    expect(screen.queryByTestId('start-btn')).not.toBeInTheDocument();
+    await act(async () => load());
+    expect(screen.getByTestId('start-btn')).toBeEnabled();
+    expect(screen.queryByText('Loading your opponent…')).not.toBeInTheDocument();
+
+    let save!: () => void;
+    vi.mocked(ApiClient.setPlayerBotChoice).mockReturnValueOnce(new Promise(resolve => {
+      save = () => resolve({ ...onboardingFixture, manual_bot_level: 8, preferred_bot_level: 8 });
+    }));
+    fireEvent.change(screen.getByTestId('bot-level-select'), { target: { value: '8' } });
+    expect(screen.getByText('Saving your bot choice…').closest('[role="status"]')).toBeInTheDocument();
+    await act(async () => save());
+    expect(screen.queryByText('Saving your bot choice…')).not.toBeInTheDocument();
+  });
+
   it('does not start with a guessed default when the saved bot choice cannot load', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     vi.mocked(ApiClient.getPlayerOnboarding).mockRejectedValueOnce(new Error('Offline'));
