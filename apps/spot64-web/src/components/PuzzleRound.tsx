@@ -30,18 +30,12 @@ interface Practice { fen: string; cursor: number; complete: boolean; last: strin
 /** The puzzle rating and streak when the round began, to show what the result changed. */
 export interface RoundBaseline { rating: number; streak: number }
 
-function outcome(run: PuzzleRunRead, baseline: RoundBaseline | null): string {
-  if (run.mode === 'streak') {
-    if (run.state === 'failed') return !baseline ? 'Your streak has ended.' : baseline.streak > 0 ? `Your streak ended at ${baseline.streak}.` : 'No puzzles were solved in this streak.';
-    // Unhinted solves add one, so a solved round that leaves the streak at 0 used a hint.
-    return run.streak.current === 0 ? 'You used a hint, so your streak starts again from 0.' : `Streak: ${run.streak.current}.`;
-  }
-  if (!run.rated) return 'Practice: your puzzle rating did not change.';
+function outcome(run: PuzzleRunRead, baseline: RoundBaseline | null): string | null {
+  if (!run.rated) return null;
   const rating = Math.round(run.daily.rating);
-  if (!baseline) return `Puzzle rating: ${rating}.`;
-  const before = Math.round(baseline.rating);
-  const change = rating - before;
-  return `Puzzle rating ${before} → ${rating} (${change > 0 ? '+' : change < 0 ? '−' : '±'}${Math.abs(change)}).`;
+  if (!baseline) return `Puzzle rating: ${rating}`;
+  const change = rating - Math.round(baseline.rating);
+  return `Puzzle rating: ${rating}, ${change >= 0 ? '+' : '−'}${Math.abs(change)}`;
 }
 
 function replayLine(fen: string, moves: string[]): Replay {
@@ -92,10 +86,13 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
     setMessage('The puzzle position changed. Choose a move from the latest position.');
   }, [storedAttempt, attempt, run.cursor]);
   // On the phone the panel is under the board: bring a move's feedback or the result into view.
-  const feedbackKey = attempt ? `attempt:${attempt.move}` : run.state === 'solved' || run.state === 'failed' ? run.state : '';
+  const feedbackKey = attempt ? `attempt:${attempt.move}` : run.state === 'active' ? '' : run.state;
   const shownFeedback = useRef(feedbackKey);
   useEffect(() => {
-    if (feedbackKey && feedbackKey !== shownFeedback.current) feedback.current?.scrollIntoView?.({ block: 'nearest' });
+    if (feedbackKey && feedbackKey !== shownFeedback.current) {
+      feedback.current?.scrollIntoView?.({ block: 'nearest' });
+      if (!feedbackKey.startsWith('attempt:')) feedback.current?.focus();
+    }
     shownFeedback.current = feedbackKey;
   }, [feedbackKey]);
 
@@ -213,30 +210,26 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
         disabled={blocked || !!attempt || !!replay || (practice ? practice.complete : !active)}
         resetAfterAttempt showMoves={!!replay} testId="puzzle-board" onMove={play} visualizations={annotations} />
   }>
-    {run.state === 'solved' ? <section ref={attempt ? undefined : feedback} className="puzzle-result puzzle-result--solved felt on-wood" role="status">
+    {run.state === 'solved' ? <section ref={attempt ? undefined : feedback} tabIndex={-1} className="puzzle-result puzzle-result--solved felt on-wood" role="status">
       <span className="puzzle-result__mark" aria-hidden="true">✓</span>
-      <div><h2>Puzzle solved</h2><p>{outcome(run, baseline)}</p></div>
-    </section> : run.state === 'failed' ? <section ref={attempt ? undefined : feedback} className="puzzle-result" role="status">
-      <h2>{run.mode === 'streak' ? 'Streak over' : 'Not solved'}</h2><p>{outcome(run, baseline)}</p>
-      <p>See the solution, or practise it again. Practising does not change your result.</p>
+      <div><h2>Puzzle solved</h2>{run.rated ? <p>{outcome(run, baseline)}</p> : null}</div>
+    </section> : run.state === 'failed' || run.state === 'abandoned' ? <section ref={attempt ? undefined : feedback} tabIndex={-1} className="puzzle-result" role="status">
+      <h2>{run.mode === 'streak' ? 'Streak over' : run.state === 'abandoned' ? 'You gave up' : 'Not solved'}</h2>
+      {run.rated ? <p>{outcome(run, baseline)}</p> : null}
     </section> : null}
     {practice ? <section className="puzzle-feedback" aria-label="Practice">
       <h3>{practice.complete ? 'Solved in practice' : 'Practice'}</h3>
-      <p>Try as often as you like. Your rating and streak will not change.</p>
     </section> : null}
     {attempt ? <section ref={feedback} className="puzzle-feedback puzzle-feedback--attempt" aria-label="Move feedback">
       <h3>{attempt.san} is not the solution</h3>
-      <p>Your move stays on the board so you can see it. It may still be a good move; it is not the one from the game.</p>
       <div className="puzzles-actions">
         <Button disabled={blocked} onClick={clearAttempt}>Try again</Button>
         <Button disabled={blocked || !!replay?.explanation} onClick={() => void explain()}>Explain this move</Button>
       </div>
-      {active ? <p>Explaining the move counts as using a hint.</p> : null}
     </section> : null}
     {replay ? <section className="puzzle-feedback" aria-label={replay.explanation ? 'Move explanation' : 'Solution'}>
       <h3>{replay.explanation ? ({ mistake: 'This move loses ground', alternative: 'This move also works', uncertain: 'No clear verdict' }[replay.explanation.verdict]) : 'Solution'}</h3>
       {replay.explanation ? <p>{replay.explanation.summary}</p> : null}
-      <p>Move {replay.ply} of {replay.length}. {replay.ply === 0 ? 'Start position.' : replay.explanation ? replay.ply === 1 ? 'Your move.' : 'The engine’s reply line.' : 'The solution, move by move.'}</p>
       <div className="puzzles-actions">
         <Button disabled={replay.ply === 0} onClick={() => setReplay({ ...replay, ply: replay.ply - 1 })}>Previous move</Button>
         <Button disabled={replay.ply === replay.length} onClick={() => setReplay({ ...replay, ply: replay.ply + 1 })}>Next move</Button>

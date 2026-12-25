@@ -1,7 +1,6 @@
 import type { PackConceptRead, PackLicenceRead, PackPrerequisiteRead } from '../api/types';
 import { Button } from './Primitives';
 
-const LICENCE_FROM: Record<PackLicenceRead['licence_from'], string> = { page: 'this page', chapter: 'the chapter', pack: 'the pack' };
 
 /** A page of the same pack the player can open. A rejected or unchecked lesson has no link. */
 export interface PackPageLink { title: string; open: () => void }
@@ -41,6 +40,6 @@ export function PackPageDetails({ pageId, concepts, prerequisites, licence, link
     {teaching.length > 0 && <div className="pack-page-details__pages">
       {teaching.map(link => <Button key={link.id} onClick={link.open}>Go to {link.title}</Button>)}
     </div>}
-    <p className="meta">Licence: {licence.licence} (from {LICENCE_FROM[licence.licence_from]}){licence.attribution ? ` · Credit: ${licence.attribution}` : ''}{licence.source ? ` · Source: ${licence.source}` : ''}. This is the author’s declaration; Spot64 does not check it.</p>
+    <p className="meta">Licence: {licence.licence}{licence.attribution ? ` · By ${licence.attribution}` : ''}{licence.source ? ` · Source: ${licence.source}` : ''}</p>
   </div>;
 }

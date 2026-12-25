@@ -29,27 +29,6 @@ function openable(pack: PackRead, page: PackPage): boolean {
   return pack.state === 'verified' && (page.kind === 'prose' || page.state === 'verified');
 }
 
-/** Why a lesson cannot be used, naming the accepted answer that failed in a course by the player's move number, as Also accepted does. */
-function pageState(page: PackPage): string {
-  if (page.kind === 'prose') return 'Text page';
-  const where = page.failing_ply === null ? ''
-    : page.failing_answer !== null ? `, problem in the answer ${page.failing_answer} at move ${Math.ceil(page.failing_ply / 2)}`
-      : `, problem at solution move ${page.failing_ply}`;
-  return `${stateLabel(page.state ?? 'pending')}${where}${page.reason ? `. ${page.reason}` : ''}`;
-}
-
-/** A unit's checkpoint positions as checked: counts and reasons only, so no position is seen before a checkpoint shows it. */
-function CheckpointCheck({ title, check }: { title: string; check: NonNullable<PackRead['chapters'][number]['checkpoint']> }) {
-  // A position is pending, confirmed or rejected: a count before every one is checked would read as failures.
-  const checking = check.confirmed + check.rejected.length < check.positions;
-  return <>
-    <p>Checkpoint positions: {checking ? 'not checked yet' : `${check.confirmed} of ${check.positions} confirmed`}. They stay hidden until a checkpoint shows them.</p>
-    {check.rejected.length > 0 && <ul aria-label={`${title}: checkpoint positions not usable`}>{check.rejected.map(item => <li key={item.id}>
-      Position {item.number}: {stateLabel('rejected')}{item.reason ? `. ${item.reason}` : ''}
-    </li>)}</ul>}
-  </>;
-}
-
 export function LessonPacksPanel() {
   const [packs, setPacks] = useState<PackRead[] | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -142,28 +121,27 @@ export function LessonPacksPanel() {
     {packs?.length === 0 && <p>You have no lesson packs yet.</p>}
     {!!packs?.length && <ul className="pack-list" aria-label="Your lesson packs">{packs.map(pack => <li key={pack.id}>
       <h3>{pack.title}</h3>
-      <p className="meta">By {pack.author} · Licence: {pack.licence} · Version {pack.version}</p>
-      {pack.description && <p>{pack.description}</p>}
-      <p role="status">{stateLabel(pack.state)}{pack.reason ? `: ${pack.reason}` : ''}</p>
+      <p className="meta">By {pack.author} · Licence: {pack.licence}</p>
+      {pack.state !== 'verified' && <p role="status">{stateLabel(pack.state)}</p>}
       {pack.state !== 'unavailable' && pack.chapters.map(chapter => <section key={chapter.id ?? ''} className="pack-chapter" aria-label={chapter.title ?? undefined}>
         {chapter.title && <h4>{chapter.title}</h4>}
         <ul aria-label={chapter.title ? `${chapter.title}: pages` : `${pack.title} lessons`}>{chapter.pages.map(item => <li key={item.id}>
-          <span>{item.title}: {pageState(item)}</span>{' '}
-          {openable(pack, item) && <Button ref={button => { const key = `${pack.id}/${item.id}`; if (button) openButtons.current.set(key, button); else openButtons.current.delete(key); }} disabled={busy} onClick={() => openPage(pack, item.id)}>{item.kind === 'prose' ? 'Read' : 'Open'} {item.title}</Button>}
+          {openable(pack, item)
+            ? <Button ref={button => { const key = `${pack.id}/${item.id}`; if (button) openButtons.current.set(key, button); else openButtons.current.delete(key); }} disabled={busy} onClick={() => openPage(pack, item.id)}>{item.kind === 'prose' ? 'Read' : 'Open'} {item.title}</Button>
+            : <span>{item.title}: {item.kind === 'lesson' && item.state === 'rejected' ? 'You can’t play this lesson.' : 'Not ready yet.'}</span>}
         </li>)}</ul>
-        {chapter.checkpoint && <CheckpointCheck title={chapter.title ?? ''} check={chapter.checkpoint} />}
       </section>)}
-      <Rules title="Source and installation">
-        <p title={pack.sha256}>SHA-256: {pack.sha256.slice(0, 12)} · Installed: {new Date(pack.installed_at).toLocaleString()}</p>
-        {pack.attribution && <p>Credit: {pack.attribution}</p>}
+      <Rules title="Pack details">
+        <p>Version {pack.version}</p>
+        {pack.attribution && <p>By {pack.attribution}</p>}
         {pack.source && <p>Source: {pack.source}</p>}
         {pack.file_kept
           ? <Button disabled={busy} aria-label={`Save pack file: ${pack.title}`} onClick={() => { void act(() => savePackFile(pack.id), false); }}>Save pack file</Button>
-          : <p>Spot64 did not keep a copy of this file when it was added. To be able to save it, uninstall the pack and add it again from your file.</p>}
+          : <p>To save this pack, uninstall it and add it again.</p>}
       </Rules>
       {(pack.state === 'failed' || pack.state === 'unavailable') && <Button disabled={busy} onClick={() => { void act(() => LessonPacksApi.retry(pack.id)); }}>Retry {pack.title}</Button>}
       {confirmId === pack.id ? <div role="group" aria-label={`Confirm uninstall ${pack.title}`}>
-        <p>Uninstall {pack.title} and all its lessons? Keep your file: you can add it again later, and Spot64 checks it again.</p>
+        <p>Uninstall {pack.title} and all its lessons?</p>
         <Button disabled={busy} onClick={() => { void act(async () => { await LessonPacksApi.uninstall(pack.id); setConfirmId(null); heading.current?.focus(); }); }}>Confirm uninstall {pack.title}</Button>
         <Button ref={cancelButton} disabled={busy} onClick={() => { cancelledUninstall.current = pack.id; setConfirmId(null); }}>Cancel uninstall</Button>
       </div> : <Button ref={button => { if (button) uninstallButtons.current.set(pack.id, button); else uninstallButtons.current.delete(pack.id); }} disabled={busy} onClick={() => setConfirmId(pack.id)}>Uninstall {pack.title}</Button>}

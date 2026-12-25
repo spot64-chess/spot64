@@ -177,7 +177,6 @@ export function RepertoireStudy() {
   return <section className="repertoires-screen working-screen" aria-labelledby="repertoires-title" data-testid="repertoires">
     <header>
       <h1 id="repertoires-title">Your repertoires</h1>
-      <p>Save the openings you play, then practise them move by move. Spot64 checks your moves against your saved lines; there are no ratings or engine answers here.</p>
     </header>
     {loading && <LoadingLine>Loading your repertoires…</LoadingLine>}
     {error && <p role="alert">{error}</p>}
@@ -198,10 +197,10 @@ export function RepertoireStudy() {
         testId="repertoire-board"
         onMove={uci => submit({ attempt_id: crypto.randomUUID(), node_id: nodeId, submitted_move: uci })} /></div>
       <Panel className="board-workspace__side working-controls" aria-label="Repertoire practice">
-      <p>{node.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move. {decision ? `${decision.reviewed ? 'Practised' : 'Not practised yet'} · ${decision.due ? 'Due now' : `Next practice ${new Date(decision.next_review_at!).toLocaleString()}`}` : 'End of this line: nothing to practise here.'}</p>
+      <p>{decision ? `${node.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move.` : 'End of the line.'}</p>
       {status && <p role="status">{status}</p>}
       {retry && !busy && <Button onClick={() => void submit(retry)}>Send the move again</Button>}
-      {drilling ? <p>Play one of your saved moves. A different legal move counts as a miss, and the position comes back sooner.</p> : <Button variant="primary" disabled={blocked || !decision} onClick={() => { setDrilling(true); setStatus(''); }}>Practise this position</Button>}
+      {drilling ? <p>Play one of your saved moves.</p> : <Button variant="primary" disabled={blocked || !decision} onClick={() => { setDrilling(true); setStatus(''); }}>Practise this position</Button>}
       <Button disabled={blocked || !selected.due_decisions} onClick={() => {
         const due = selected.decisions.find(item => item.due);
         if (due) select(selected.id, due.node_id, true);
