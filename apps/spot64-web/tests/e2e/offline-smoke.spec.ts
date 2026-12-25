@@ -78,15 +78,16 @@ test.describe('Offline and Phase 2 Exit Criterion', () => {
     await expect(offline).toHaveCount(0);
     
     // The first reconnect makes one failed request, retains the queued move, and reports it.
+    const failedSync = page.getByRole('alert').filter({ hasText: 'Your saved moves could not be played.' });
     await expect.poll(() => onlineMoveRequests).toBe(1);
-    await expect(errorMsg).toContainText('Your saved moves could not be played.');
+    await expect(failedSync).toBeVisible();
 
     // A later reconnect retries the retained move once and clears the visible failure.
     syncShouldFail = false;
     await context.setOffline(true);
     await context.setOffline(false);
     await expect.poll(() => onlineMoveRequests).toBe(2);
-    await expect(errorMsg).toHaveCount(0);
+    await expect(failedSync).toHaveCount(0);
 
     // Navigation to other Phase 2 views
     const navigation = page.getByRole('navigation', { name: 'Main navigation' });
