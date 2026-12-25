@@ -542,6 +542,113 @@ fn configure_engine(command: &mut Command, resource_dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::mpsc;
+
+    fn fixture_command() -> Command {
+        let mut command = Command::new(env::current_exe().unwrap());
+        command.args(["--ignored", "--exact", "server::tests::startup_fixture"]);
+        command
+    }
+
+    #[test]
+    #[ignore = "run as the child of the startup tests"]
+    fn startup_fixture() {
+        let data = PathBuf::from(env::var_os("SPOT64_DATA_DIR").unwrap());
+        let control_address = fs::read_to_string(data.join("fixture-address")).unwrap();
+        let port = env::var("SPOT64_PORT").unwrap().parse().unwrap();
+        let mut control = TcpStream::connect(control_address).unwrap();
+        // The parent only releases readiness after its callers are in flight.
+        thread::spawn(move || {
+            let mut ready = [0];
+            if control.read_exact(&mut ready).is_err() {
+                return;
+            }
+            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).unwrap();
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut request = [0; 256];
+                if stream.read(&mut request).is_ok() {
+                    let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+                }
+            }
+        });
+        // Closing the parent pipe exits even while the readiness thread waits.
+        std::io::copy(&mut std::io::stdin(), &mut std::io::sink()).unwrap();
+    }
+
+    fn starting_server() -> (Arc<ServerState>, thread::JoinHandle<()>, TcpStream, PathBuf) {
+        let data_dir = env::temp_dir().join(new_token().unwrap());
+        fs::create_dir(&data_dir).unwrap();
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        fs::write(
+            data_dir.join("fixture-address"),
+            listener.local_addr().unwrap().to_string(),
+        )
+        .unwrap();
+        let mut server = Server::new(data_dir.clone(), data_dir.join("resources"));
+        server.fixture_command = Some(fixture_command);
+        let state = Arc::new(ServerState::new(server));
+        let startup = state.start_in_background().unwrap();
+        let (sent, received) = mpsc::channel();
+        let acceptor = thread::spawn(move || sent.send(listener.accept()).unwrap());
+        let (control, _) = received
+            .recv_timeout(Duration::from_secs(10))
+            .unwrap()
+            .unwrap();
+        acceptor.join().unwrap();
+        (state, startup, control, data_dir)
+    }
+
+    #[test]
+    fn callers_during_start_share_the_child_and_connection() {
+        let (state, startup, mut control, data_dir) = starting_server();
+        let (sent, received) = mpsc::channel();
+        let callers: Vec<_> = (0..2)
+            .map(|_| {
+                let state = state.clone();
+                let sent = sent.clone();
+                thread::spawn(move || {
+                    sent.send(()).unwrap();
+                    let mut server = state.server.lock().unwrap();
+                    let connection = server.connection().unwrap();
+                    (connection, server.pid().unwrap())
+                })
+            })
+            .collect();
+        for _ in 0..2 {
+            received.recv_timeout(Duration::from_secs(5)).unwrap();
+        }
+        control.write_all(&[1]).unwrap();
+        startup.join().unwrap();
+        let mut results = callers.into_iter().map(|caller| caller.join().unwrap());
+        let (first, first_pid) = results.next().unwrap();
+        let (second, second_pid) = results.next().unwrap();
+        state.stop_on_exit();
+        fs::remove_dir_all(data_dir).unwrap();
+        assert_eq!(first.port, second.port);
+        assert_eq!(first.token, second.token);
+        assert_eq!(first_pid, second_pid);
+    }
+
+    #[test]
+    fn quit_during_start_stops_the_child_before_it_serves() {
+        let (state, startup, mut control, data_dir) = starting_server();
+        state.stop_on_exit();
+        control
+            .set_read_timeout(Some(Duration::from_secs(6)))
+            .unwrap();
+        // The control socket belongs to the child. EOF proves it really exited.
+        assert_eq!(control.read(&mut [0]).unwrap(), 0);
+        startup.join().unwrap();
+        let mut server = state.server.lock().unwrap();
+        assert!(server.pid().is_none());
+        assert_eq!(
+            server.connection().err().unwrap().kind,
+            FailureKind::Stopped
+        );
+        assert_eq!(server.restart().err().unwrap().kind, FailureKind::Stopped);
+        fs::remove_dir_all(data_dir).unwrap();
+    }
 
     #[test]
     fn update_pause_prevents_frontend_from_starting_or_restarting_the_child() {
