@@ -25,6 +25,8 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
   const [error, setError] = useState<ReactNode>(null);
   const [selection, setSelection] = useState<{ candidate: number; step: number } | null>(null);
   const generation = useRef(0);
+  /** The marks of the last hint that has any: a later hint in words alone leaves the board as it was. */
+  const marks = useRef<Visualization[]>([]);
   const hintButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const requestFocus = useRef(false);
@@ -42,6 +44,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
   }, [busy, result]);
   const close = () => {
     restoreFocus.current = true;
+    marks.current = [];
     setResult(null); setSelection(null); onPreview(null);
   };
   useLayoutEffect(() => {
@@ -53,6 +56,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
   useEffect(() => {
     generation.current += 1;
     requestFocus.current = false;
+    marks.current = [];
     setResult(null); setSelection(null); setError(null); setBusy(false); onPreview(null);
     return () => { generation.current += 1; };
   }, [fen, sessionId, playerId, disabled, onPreview]);
@@ -76,7 +80,9 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
       if (requestGeneration !== generation.current) return;
       if (insight.step === 3 && insight.fen !== fen) { setError('The game position changed. Request a new hint.'); return; }
       setResult(insight); setSelection(null);
-      onPreview({ sourceFen: fen, fen, visualizations: insight.step === 3 ? arrows(insight) : insight.visualizations.length ? insight.visualizations : hintMarks(fen, insight.text) });
+      const own = insight.step === 3 ? arrows(insight) : insight.visualizations.length ? insight.visualizations : hintMarks(fen, insight.text);
+      if (own.length) marks.current = own;
+      onPreview({ sourceFen: fen, fen, visualizations: marks.current });
     } catch (failure) {
       if (requestGeneration === generation.current) setError(errorNotice(failure, 'get a hint'));
     } finally { if (requestGeneration === generation.current) setBusy(false); }
