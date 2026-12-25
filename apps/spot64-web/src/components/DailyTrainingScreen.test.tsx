@@ -218,8 +218,9 @@ describe('DailyTrainingScreen', () => {
     expect(screen.getByTestId('submit-daily-move')).toHaveAttribute('data-orientation', 'white');
   });
 
-  it.each([false, true])('offers the next step when no lessons are eligible (saved games: %s)', async hasGames => {
-    vi.mocked(ApiClient.getPlayerGames).mockResolvedValueOnce({
+  it.each([false, true, null])('offers the next step when no lessons are eligible (saved games: %s)', async hasGames => {
+    if (hasGames === null) vi.mocked(ApiClient.getPlayerGames).mockRejectedValueOnce(new Error('Games unavailable'));
+    else vi.mocked(ApiClient.getPlayerGames).mockResolvedValueOnce({
       items: hasGames ? [{ variant: 'chess', id: 'game-1', white: 'Ada', black: 'Bot', result: '*', date: '', created_at: '', diagnosis_count: 0 }] : [],
       next_cursor: null,
     });

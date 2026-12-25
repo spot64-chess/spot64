@@ -117,9 +117,10 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
           lesson => typeof session.attempts_used[lesson.lesson_id] !== 'number',
         )) throw new Error('The server did not supply lesson attempt counts');
         if (!session.lessons.length) {
-          const games = await ApiClient.getPlayerGames(getOrCreatePlayerId());
+          // The games only choose the next step, so Train opens without them.
+          const games = await ApiClient.getPlayerGames(getOrCreatePlayerId()).catch(() => null);
           if (cancelled) return;
-          setHasGames(games.items.length > 0);
+          setHasGames(Boolean(games?.items.length));
         }
         setSessionId(session.session_id);
         setSessionLessons(session.lessons);
