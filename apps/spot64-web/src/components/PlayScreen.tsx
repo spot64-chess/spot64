@@ -1522,7 +1522,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             : session.status !== 'active' ? <span>Game over</span>
             : sessionPlayerColor(session) === undefined ? <span>Game in progress</span>
             : <span>{chessRef.current.turn() === (playerSide === 'white' ? 'w' : 'b') ? 'Your move' : 'Opponent to move'}</span>}
-          {session.clock ? <span>{session.clock.initial_seconds / 60} min + {session.clock.increment_seconds} s</span> : <span>Untimed</span>}
+          {session.sparring ? (session.status === 'active' ? <span>Win this position.</span> : null)
+            : session.clock ? <span>{session.clock.initial_seconds / 60} min + {session.clock.increment_seconds} s</span> : <span>Untimed</span>}
           <span className="visually-hidden" aria-hidden="true" data-testid="session-info">Status: {session.status}</span></p>
         <MoveSheet moves={moves} current={currentPly} onSelect={showPly} testId="chessground-board-san-move-list" />
       {botTurnPending && !movePending && <div className="play-sheet__wait" role="status">
@@ -1570,7 +1571,6 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       </Panel>}
       </div>
       <div className="play-panel">
-      {session?.sparring && session.status === 'active' ? <p className="play-notes">Win this position.</p> : null}
       {session?.status === 'active' && <HintPanel playerId={session.player_id} sessionId={session.id} board={boardFrame}
         fen={boardPosition.fen} onPreview={handleHintPreview}
         disabled={browsing || movePending || opponentPending || resigning || takingBack || assistance !== null || criticalInterruption !== null ||
