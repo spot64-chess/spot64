@@ -318,6 +318,7 @@ async fn run(app: AppHandle, observation: Option<Receiver<String>>) -> Result<()
     let server = app.state::<crate::SharedServer>().inner().clone();
     let (connection, server_pid) = tauri::async_runtime::spawn_blocking(move || {
         let mut server = server
+            .server
             .lock()
             .map_err(|_| "Smoke server state unavailable")?;
         let connection = server.connection()?;

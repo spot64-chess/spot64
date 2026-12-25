@@ -6,6 +6,10 @@ use std::{
     net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -72,6 +76,51 @@ fn classify_exit(log: &Path, offset: u64) -> FailureKind {
     }
 }
 
+pub struct ServerState {
+    pub server: Mutex<Server>,
+    exiting: Arc<AtomicBool>,
+}
+
+impl ServerState {
+    pub fn new(server: Server) -> Self {
+        Self {
+            exiting: server.exiting.clone(),
+            server: Mutex::new(server),
+        }
+    }
+
+    pub fn start_in_background(self: &Arc<Self>) -> std::io::Result<thread::JoinHandle<()>> {
+        let state = self.clone();
+        thread::Builder::new()
+            .name("spot64-server".into())
+            .spawn(move || {
+                if let Ok(mut server) = state.server.lock() {
+                    // The connection command reads the same process or startup failure.
+                    let _ = server.connection();
+                }
+                if state.exiting.load(Ordering::Acquire) {
+                    // This thread may wait for a page request that holds the server.
+                    if let Ok(mut server) = state.server.lock() {
+                        server.stop();
+                    }
+                }
+            })
+    }
+
+    pub fn stop_on_exit(&self) {
+        self.exiting.store(true, Ordering::Release);
+        self.stop_if_idle();
+    }
+
+    pub fn stop_if_idle(&self) {
+        // Never wait for startup or restart on the GUI thread. An in-progress
+        // start observes the flag; process exit also closes the watchdog pipe.
+        if let Ok(mut server) = self.server.try_lock() {
+            server.stop();
+        }
+    }
+}
+
 pub struct Server {
     child: Option<Child>,
     connection: Option<Connection>,
@@ -81,6 +130,9 @@ pub struct Server {
     pub log_path: PathBuf,
     app_version: String,
     updating: bool,
+    exiting: Arc<AtomicBool>,
+    #[cfg(test)]
+    fixture_command: Option<fn() -> Command>,
 }
 
 impl Server {
@@ -95,6 +147,9 @@ impl Server {
             log_path,
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
             updating: false,
+            exiting: Arc::new(AtomicBool::new(false)),
+            #[cfg(test)]
+            fixture_command: None,
         }
     }
 
@@ -104,6 +159,7 @@ impl Server {
     }
 
     pub fn connection(&mut self) -> Result<Connection, ServerFailure> {
+        self.check_exiting()?;
         if self.updating {
             return Err(self.error(
                 FailureKind::Stopped,
@@ -133,6 +189,7 @@ impl Server {
     }
 
     pub fn restart(&mut self) -> Result<Connection, ServerFailure> {
+        self.check_exiting()?;
         if self.updating {
             return Err(self.error(
                 FailureKind::Stopped,
@@ -153,9 +210,17 @@ impl Server {
         }
     }
 
+    fn check_exiting(&self) -> Result<(), ServerFailure> {
+        if self.exiting.load(Ordering::Acquire) {
+            return Err(self.error(FailureKind::Stopped, "Spot64 is quitting"));
+        }
+        Ok(())
+    }
+
     fn start(&mut self) -> Result<Connection, ServerFailure> {
         let result = self.start_inner();
         if let Err(error) = &result {
+            self.stop();
             self.failure = Some(error.clone());
         }
         result
@@ -174,6 +239,7 @@ impl Server {
         // Retry early bind races, not failed migrations or unrelated exits.
         let deadline = Instant::now() + Duration::from_secs(30);
         for _ in 0..=3 {
+            self.check_exiting()?;
             let port = free_port().map_err(|error| {
                 self.error(
                     PortInUse,
@@ -247,6 +313,7 @@ impl Server {
                 use std::os::windows::process::CommandExt;
                 command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
             }
+            self.check_exiting()?;
             self.child = Some(command.spawn().map_err(|error| {
                 self.error(
                     CouldNotLaunch,
@@ -254,6 +321,7 @@ impl Server {
                 )
             })?);
             while Instant::now() < deadline {
+                self.check_exiting()?;
                 let exited = self
                     .child
                     .as_mut()
@@ -273,6 +341,7 @@ impl Server {
                     );
                 }
                 if healthy(port) {
+                    self.check_exiting()?;
                     let connection = Connection {
                         port,
                         token,
@@ -285,10 +354,9 @@ impl Server {
                     self.connection = Some(connection.clone());
                     return Ok(connection);
                 }
-                thread::sleep(Duration::from_millis(100));
+                thread::sleep(Duration::from_millis(15));
             }
             if self.child.is_some() {
-                self.stop();
                 return Err(self.error(
                     TimedOut,
                     "The server did not become ready within 30 seconds",
@@ -299,6 +367,10 @@ impl Server {
     }
 
     fn command(&self) -> Result<Command, ServerFailure> {
+        #[cfg(test)]
+        if let Some(command) = self.fixture_command {
+            return Ok(command());
+        }
         // Debug-only source-server override. Release builds never execute an env-selected program.
         if cfg!(debug_assertions) {
             if let Some(value) = env::var_os("SPOT64_SERVER_COMMAND") {
@@ -473,6 +545,120 @@ fn configure_engine(command: &mut Command, resource_dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::mpsc;
+
+    fn fixture_command() -> Command {
+        let mut command = Command::new(env::current_exe().unwrap());
+        command.args(["--ignored", "--exact", "server::tests::startup_fixture"]);
+        command
+    }
+
+    #[test]
+    #[ignore = "run as the child of the startup tests"]
+    fn startup_fixture() {
+        let Some(data) = env::var_os("SPOT64_DATA_DIR").map(PathBuf::from) else {
+            return; // Run on its own, it has no parent to serve.
+        };
+        let control_address = fs::read_to_string(data.join("fixture-address")).unwrap();
+        let port = env::var("SPOT64_PORT").unwrap().parse().unwrap();
+        let mut control = TcpStream::connect(control_address).unwrap();
+        // The parent only releases readiness after its callers are in flight.
+        thread::spawn(move || {
+            let mut ready = [0];
+            if control.read_exact(&mut ready).is_err() {
+                return;
+            }
+            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).unwrap();
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut request = [0; 256];
+                if stream.read(&mut request).is_ok() {
+                    let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+                }
+            }
+        });
+        // Closing the parent pipe exits even while the readiness thread waits.
+        std::io::copy(&mut std::io::stdin(), &mut std::io::sink()).unwrap();
+    }
+
+    fn starting_server() -> (Arc<ServerState>, thread::JoinHandle<()>, TcpStream, PathBuf) {
+        let data_dir = env::temp_dir().join(new_token().unwrap());
+        fs::create_dir(&data_dir).unwrap();
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        fs::write(
+            data_dir.join("fixture-address"),
+            listener.local_addr().unwrap().to_string(),
+        )
+        .unwrap();
+        let mut server = Server::new(data_dir.clone(), data_dir.join("resources"));
+        server.fixture_command = Some(fixture_command);
+        let state = Arc::new(ServerState::new(server));
+        let startup = state.start_in_background().unwrap();
+        let (sent, received) = mpsc::channel();
+        let acceptor = thread::spawn(move || sent.send(listener.accept()).unwrap());
+        let (control, _) = received
+            .recv_timeout(Duration::from_secs(10))
+            .unwrap()
+            .unwrap();
+        acceptor.join().unwrap();
+        (state, startup, control, data_dir)
+    }
+
+    #[test]
+    fn callers_during_start_share_the_child_and_connection() {
+        let (state, startup, mut control, data_dir) = starting_server();
+        let (sent, received) = mpsc::channel();
+        let callers: Vec<_> = (0..2)
+            .map(|_| {
+                let state = state.clone();
+                let sent = sent.clone();
+                thread::spawn(move || {
+                    // The start holds the server until the parent releases readiness.
+                    assert!(state.server.try_lock().is_err());
+                    sent.send(()).unwrap();
+                    let mut server = state.server.lock().unwrap();
+                    let connection = server.connection().unwrap();
+                    (connection, server.pid().unwrap())
+                })
+            })
+            .collect();
+        for _ in 0..2 {
+            received.recv_timeout(Duration::from_secs(5)).unwrap();
+        }
+        control.write_all(&[1]).unwrap();
+        startup.join().unwrap();
+        let mut results = callers.into_iter().map(|caller| caller.join().unwrap());
+        let (first, first_pid) = results.next().unwrap();
+        let (second, second_pid) = results.next().unwrap();
+        state.stop_on_exit();
+        fs::remove_dir_all(data_dir).unwrap();
+        assert_eq!(first.port, second.port);
+        assert_eq!(first.token, second.token);
+        assert_eq!(first_pid, second_pid);
+    }
+
+    #[test]
+    fn quit_during_start_stops_the_child_before_it_serves() {
+        let (state, startup, mut control, data_dir) = starting_server();
+        state.stop_on_exit();
+        control
+            .set_read_timeout(Some(Duration::from_secs(6)))
+            .unwrap();
+        // The control socket belongs to the child. Its end proves the child really exited: Windows resets it.
+        match control.read(&mut [0]) {
+            Ok(read) => assert_eq!(read, 0),
+            Err(error) => assert_eq!(error.kind(), std::io::ErrorKind::ConnectionReset),
+        }
+        startup.join().unwrap();
+        let mut server = state.server.lock().unwrap();
+        assert!(server.pid().is_none());
+        assert_eq!(
+            server.connection().err().unwrap().kind,
+            FailureKind::Stopped
+        );
+        assert_eq!(server.restart().err().unwrap().kind, FailureKind::Stopped);
+        fs::remove_dir_all(data_dir).unwrap();
+    }
 
     #[test]
     fn update_pause_prevents_frontend_from_starting_or_restarting_the_child() {
