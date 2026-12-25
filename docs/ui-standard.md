@@ -78,8 +78,11 @@ Settings uses `SettingRow` from `src/components/Primitives.tsx`: the name on the
 
 ## Board marks
 
-- A mark on a board square (a hint's square or piece, the last move) is never colour alone. It draws two solid rings from `src/tokens.css`: `--board-mark-halo`, a light ring at the edge, and `--board-mark-ring`, a dark ring inside it.
+- A square mark is never colour alone. Hints, the last move, the selected square and check draw two solid rings from `src/tokens.css`: `--board-mark-halo` at the edge and `--board-mark-ring` inside it.
 - On every board material (flat, wood, stone), in light and dark, one of the rings reaches 3:1 against each square colour. `src/boardMarkContrast.test.ts` measures it from the real tokens.
+- Show a hint or an example on the board as soon as it is opened. Keep the words for the reason and for screen readers. Right-click a square or right-drag an arrow on a live board; drawings clear on the next position.
+- Each square spans whole device pixels. The board keeps its size when the panel beside it opens, fills or closes.
+- Pieces glide once at `--motion-small` (150 ms), except with reduced motion or a saved opt-out. Example playback keeps its reading pace. Promotion choices run along the file from the promotion square.
 
 ## Empty and loading states
 
