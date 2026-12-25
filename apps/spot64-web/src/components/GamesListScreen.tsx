@@ -57,10 +57,11 @@ interface GamesListScreenProps {
   onOpenGame: (gameId: string) => void;
   onAnalysePosition?: () => void;
   onImportGames: () => void;
+  onPlay?: () => void;
   onGamesDeleted?: (gameIds: string[]) => void;
 }
 
-export function GamesListScreen({ onOpenGame, onAnalysePosition, onImportGames, onGamesDeleted }: GamesListScreenProps) {
+export function GamesListScreen({ onOpenGame, onAnalysePosition, onImportGames, onPlay, onGamesDeleted }: GamesListScreenProps) {
   const [games, setGames] = useState<PlayerGameRead[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState<ReactNode>(null);
@@ -184,8 +185,8 @@ export function GamesListScreen({ onOpenGame, onAnalysePosition, onImportGames, 
       {loading && games.length === 0 && <LoadingLine>Loading games…</LoadingLine>}
       {error && <div className="error" role="alert"><p>{error}</p>{games.length > 0 && nextCursor ? <Button onClick={() => void loadGames(nextCursor)}>Retry</Button> : null}</div>}
       {!loading && !error && games.length === 0 && (
-        <EmptyState title="No games yet">
-          <p>Import a game or play one to review your moves.</p>
+        <EmptyState title="No games yet" action={<AppLink className="btn btn--primary" path="/play" onNavigate={onPlay}>Play a game</AppLink>}>
+          <p>Play a game, or import one, to review your moves.</p>
         </EmptyState>
       )}
       {games.length > 0 && <>

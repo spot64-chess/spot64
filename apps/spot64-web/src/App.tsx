@@ -391,7 +391,7 @@ function App() {
       break;
     case '/games':
       screen = <GamesListScreen onOpenGame={(gameId) => navigate(`/games/${encodeURIComponent(gameId)}/analysis`)}
-        onAnalysePosition={() => navigate('/analysis')} onImportGames={() => navigate('/import')} onGamesDeleted={clearDeletedGames} />;
+        onAnalysePosition={() => navigate('/analysis')} onImportGames={() => navigate('/import')} onPlay={() => navigate('/play')} onGamesDeleted={clearDeletedGames} />;
       break;
     case '/explorer':
       screen = <OpeningExplorerScreen />;
