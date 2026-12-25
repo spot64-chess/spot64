@@ -61,7 +61,7 @@ describe('Updates', () => {
     initialStatus = { ...base, checkAutomatically: false };
     renderUpdates();
     const toggle = await screen.findByRole('checkbox', { name: 'Automatically check for updates' });
-    expect(toggle).toHaveAccessibleDescription('Spot64 downloads updates by itself. You choose when to restart.');
+    expect(toggle).toHaveAccessibleDescription('When this is on, Spot64 downloads updates by itself. You choose when to restart.');
     await waitFor(() => expect(toggle).toBeEnabled());
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);

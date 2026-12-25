@@ -58,7 +58,7 @@ it('downloads only on demand, shows streamed progress, and can resume after canc
   expect(apiFetch).toHaveBeenCalledWith(url, { method: 'DELETE' });
   await act(async () => send({ ...partial, revision: 5 }));
   expect(screen.getByRole('button', { name: 'Download five-piece tables' })).toBeVisible();
-  expect(screen.getByRole('status')).toHaveTextContent('Download cancelled. Resume to download the remaining 915 MiB.');
+  expect(screen.getByRole('status')).toHaveTextContent('Download cancelled. Download again to get the remaining 915 MiB.');
 });
 
 it('keeps files when confirmation is dismissed and removes them only after confirmation', async () => {

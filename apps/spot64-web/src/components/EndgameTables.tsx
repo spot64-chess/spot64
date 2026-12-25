@@ -133,7 +133,7 @@ function DesktopEndgameTables() {
   const installed = state.installed;
   const remaining = Math.max(1, Math.round((state.bytes_total - state.bytes_done) / (1024 * 1024)));
   const progress = `${megabytes(state.bytes_done)} of ${megabytes(state.bytes_total)}`;
-  const summary = status === 'cancelled' ? `Download cancelled. Resume to download the remaining ${remaining} MiB.`
+  const summary = status === 'cancelled' ? `Download cancelled. Download again to get the remaining ${remaining} MiB.`
     : installed.complete ? 'Five-piece tables are ready.'
       : installed.rejected_files.length > 0 ? 'Some files did not pass the check. Download again to replace them.'
         : installed.files_on_disk > 0 ? `Download ${remaining} MiB to finish installing five-piece tables.`

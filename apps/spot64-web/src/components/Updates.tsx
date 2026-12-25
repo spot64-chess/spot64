@@ -108,7 +108,7 @@ function UpdatesPanelContent({ updater }: { updater: Updater }) {
       <UpdateActions updater={updater} />
     </div>
     <label className="updates-automatic"><input type="checkbox" checked={status?.checkAutomatically ?? false} disabled={!status || busy || unavailable} aria-describedby="automatic-updates-description" onChange={(event) => { const enabled = event.target.checked; void act(() => setCheckAutomatically(enabled), 'save your update setting'); }} />Automatically check for updates</label>
-    <p className="meta" id="automatic-updates-description">Spot64 downloads updates by itself. You choose when to restart.</p>
+    <p className="meta" id="automatic-updates-description">When this is on, Spot64 downloads updates by itself. You choose when to restart.</p>
     <label className="updates-automatic"><input type="checkbox" checked={status?.preview ?? false} disabled={busy || pending || unavailable} aria-describedby="preview-updates-description" onChange={(event) => { const enabled = event.target.checked; void act(() => setPreviewUpdates(enabled), 'save your update setting'); }} />Get Preview builds</label>
     <p className="meta" id="preview-updates-description">Try changes early. Spot64 backs up your data before each update.</p>
     {status ? <p><a href={status.releaseNotesUrl} target="_blank" rel="noreferrer" onClick={openLink} onAuxClick={openLink}>Release notes</a>{unavailable ? <> · <a href={status.downloadUrl} target="_blank" rel="noreferrer" onClick={openLink} onAuxClick={openLink}>Download Spot64</a></> : null}</p> : null}
