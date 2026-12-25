@@ -98,6 +98,7 @@ describe('community lesson packs', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Open Finish' })).not.toBeInTheDocument());
     expect(screen.getByRole('heading', { name: 'Community lesson packs' })).toHaveFocus();
     expect(screen.getByText('You have no lesson packs yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh the list' })).not.toBeInTheDocument();
   });
   it('polls pending verification and offers retry for unavailable verification', async () => {
     vi.useFakeTimers();

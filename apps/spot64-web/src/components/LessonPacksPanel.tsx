@@ -121,7 +121,7 @@ export function LessonPacksPanel() {
       if (file.size > MAX_PACK_BYTES) { setError('A lesson pack file must be at most 512 KB.'); return; }
       void act(async () => { const pack = await LessonPacksApi.install(file); setExpandedPack(pack.id); });
     }} /></label>
-    <Button disabled={busy} onClick={() => { setError(''); setRefresh(value => value + 1); }}>Refresh the list</Button></div>
+    {packs?.length !== 0 && <Button disabled={busy} onClick={() => { setError(''); setRefresh(value => value + 1); }}>Refresh the list</Button>}</div>
     {error && <p role="alert">{error}</p>}
     {packs === null && !error && <LoadingLine>Loading lesson packs…</LoadingLine>}
     {packs?.length === 0 && <p>You have no lesson packs yet.</p>}
