@@ -171,7 +171,9 @@ it.each(stylesheets)('%s keeps colour, materials, shadow and spacing in their ro
   expect(violations).toEqual([]);
 });
 
-it.each(files.filter(name => name.endsWith('.tsx') && !name.includes('.test.')))('%s keeps the spacing scale in its inline styles', name => {
+it.each(files.filter(name => name.endsWith('.tsx') && !name.includes('.test.')))('%s keeps colour, shadow and spacing in their roles in its inline styles', name => {
+  const inline = [...contents(name).matchAll(/style=\{\{([^{}]*)\}\}/g)].map(([, style]) => style);
+  expect(inline.filter(style => colourLiteral.test(style) || /gradient\(|box-?shadow:\s*['"`](?!var\(--shadow\)|none)/i.test(style))).toEqual([]);
   const spaced = [...contents(name).matchAll(/\b(?:margin|padding|gap)(?:[A-Z]\w*)?:\s*(['"`]?)([^'"`,}]+)\1/g)].map(([, , value]) => value.trim()).filter(Boolean);
   expect(spaced.filter(value => !spacingParts(value).every(allowedSpacing))).toEqual([]);
 });
