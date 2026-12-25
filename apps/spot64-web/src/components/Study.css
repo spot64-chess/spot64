@@ -66,9 +66,11 @@ a.study-card { border: 1px solid var(--border); border-radius: var(--radius); ba
 .today-skills > li:last-child { border-bottom: 0; }
 
 /* Training and lesson boards. */
-.working-screen > .training-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.working-screen > header.training-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .training-heading > h1 { margin: 0; }
 .training-result { display: grid; justify-items: start; gap: var(--space-2); }
+.study-empty { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.study-empty > p { margin: 0; }
 .study-button-row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .training-workspace .study-feedback:has([role='status']:empty):not(:has(button)),
 .training-workspace .board-workspace__side > [role='status']:empty { display: none; }

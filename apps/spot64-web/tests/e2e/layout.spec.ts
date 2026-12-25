@@ -73,7 +73,6 @@ test('empty puzzle library uses the canvas and shows only the way to get puzzles
   await page.setViewportSize({ width: 960, height: 820 });
   await preparePuzzles(page, false);
   await page.goto('/puzzles');
-  await page.getByText('Get puzzles', { selector: 'summary', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Get the desktop app', exact: true })).toBeVisible();
   const controls = page.getByRole('region', { name: 'Puzzle controls', exact: true });
   const canvas = (await page.locator('.puzzles-screen').boundingBox())!;

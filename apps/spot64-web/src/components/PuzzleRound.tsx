@@ -256,7 +256,7 @@ export function PuzzleRound({ position, run, baseline, pending, needsRefresh, ne
       </div>
     </section> : null}
     {terminal || next ? <div className="puzzles-actions">{next}{terminal ? <>
-      <Button disabled={blocked} onClick={() => void openReview(true)}>Practise again</Button>
+      {run?.state !== 'solved' ? <Button disabled={blocked} onClick={() => void openReview(true)}>Practise again</Button> : null}
       {solutionOpen ? null : <Button disabled={blocked} onClick={() => void openReview(false)}>Review solution</Button>}</> : null}
     </div> : null}
     {loading ? <LoadingLine>Loading…</LoadingLine> : null}

@@ -276,7 +276,7 @@ Historical habit credits and pattern awards restore using the bounded history of
 - After you finish a lesson, read the reason and the better move. Choose **Show on the board** to see it, **Show your move** to go back, or **Next** to move on.
 - **Skip** moves on without spending a try. The session result shows how many you solved and offers **Practise again**.
 - Opening Explorer missions are checked on the board and not recorded, so they do not change this profile path.
-- An empty training screen means Spot64 has no eligible owned lesson for the active player; lessons appear once a played or imported game has been reviewed.
+- If there are no lessons yet, choose **Play a game** if you have no saved games, or **Review a game** if you do.
 
 Open **More about this move** after a lesson. Choose **Show on the board** beside a sentence to see the position or line it describes. Use **Previous move** and **Next move** to step through a line. **Hide on the board** closes the example. Choose **Return to lesson** to restore your board without changing your answer or spending a try.
 
@@ -558,7 +558,7 @@ source-verified external lesson, not an engine diagnosis or a theme-mastery upda
 
 ## Practise imported puzzles
 
-**Puzzles** opens today's board. The first move or request for help starts the attempt; looking at the board does not start the clock or count as seeing the puzzle. If you see **No new puzzles here.**, open **Get puzzles**. In the desktop app, you can download the catalog there or choose a file. Nothing downloads until you ask, and you can cancel. In a browser, **Get the desktop app** opens the download page.
+**Puzzles** opens today's board. The first move or request for help starts the attempt; looking at the board does not start the clock or count as seeing the puzzle. If you see **No puzzles yet**, choose **Get puzzles** in the desktop app. Nothing downloads until you ask, and you can cancel. To add a file, go to **Settings → Puzzle library**. In a browser, **Get the desktop app** opens the download page.
 
 The board starts after the opponent's setup move, with your solving side facing you. The board marks the opponent’s last move.
 Play the complete source continuation, including choosing the exact promotion piece; a legal alternative checkmate is also accepted.
@@ -572,7 +572,7 @@ engine-hint endpoint.
 
 Choose **Explain this move** to see a reply and whether your move also works. In a rated puzzle, this counts as using a hint.
 
-Return to **Puzzles** to resume a puzzle. **Puzzle solved** appears beside the final board. After a rated puzzle, you see the rating and its change, for example “Puzzle rating: 1216, +16”. Choose **Review solution** to step through the line, **Practise again** to retry it, or **Next puzzle** to move on. If you see **Streak over**, choose **Start a new streak**.
+Return to **Puzzles** to resume a puzzle. **Puzzle solved** appears beside the final board. After a rated puzzle, you see the rating and its change, for example “Puzzle rating: 1216, +16”. Choose **Review solution** to step through the line, or **Next puzzle** to move on. If you didn't solve it, **Practise again** lets you retry. If you see **Streak over**, choose **Start a new streak**.
 **Show solution** gives up the puzzle and opens its line. **Give up**, under
 **How this works**, ends the run without opening the line. Either can cost rating
 in Daily or end a streak; the counting rules are in **How this works**.

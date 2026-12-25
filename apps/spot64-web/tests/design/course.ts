@@ -13,7 +13,7 @@ export async function addExamplePack(page: Page, suffix: string): Promise<void> 
   const pack = JSON.parse(readFileSync(EXAMPLE_PACK, 'utf8')) as { id: string; title: string; lessons: object[] };
   const own = { ...pack, id: `${pack.id}-${suffix}`, lessons: pack.lessons.slice(0, 1) };
   const main = page.getByRole('main');
-  await main.getByRole('button', { name: 'Community lesson packs' }).click();
+  await main.getByRole('link', { name: 'Community lesson packs' }).click();
   await main.getByLabel('Add a lesson pack file').setInputFiles({ name: 'pack.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(own)) });
   // Only a checked (Ready) lesson has an Open button.
   await waitForPack(page, own.title, /^Open Finish with the queen/);
@@ -52,7 +52,7 @@ export function designCourse(id: string) {
     message and changes nothing, so a later window of the same player reuses the course the first one added. */
 export async function addDesignCourse(page: Page, id: string): Promise<void> {
   const main = page.getByRole('main');
-  await main.getByRole('button', { name: 'Community lesson packs' }).click();
+  await main.getByRole('link', { name: 'Community lesson packs' }).click();
   await main.getByLabel('Add a lesson pack file').setInputFiles({ name: 'course.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(designCourse(id))) });
   await waitForPack(page, 'First mates', /^Open Drive the king to the corner/);
 }

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { errorNotice } from './ErrorNotice';
 import { Chess } from 'chess.js';
 
-import { ApiClient, LessonAttemptLimitError } from '../api/client';
+import { ApiClient, getOrCreatePlayerId, LessonAttemptLimitError } from '../api/client';
 import type { LessonContext, LessonSpec, SafeOrBlunderChoice, TrainingMode, TrainingSessionRead, Visualization } from '../api/types';
 import { AppLink } from './AppLink';
 import { CoachBoard } from './CoachBoard';
@@ -68,6 +68,7 @@ function summary(outcomes: Outcome[]): string {
 
 export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void }> = ({ onNavigate }) => {
   const [mode, setMode] = useState<TrainingMode>('review');
+  const [hasGames, setHasGames] = useState(false);
   const [round, setRound] = useState(0);
   const [moveChoices, setMoveChoices] = useState<Record<string, SafeOrBlunderChoice[]>>({});
   const [contexts, setContexts] = useState<Record<string, LessonContext>>({});
@@ -113,6 +114,11 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
         if (session.lessons.some(
           lesson => typeof session.attempts_used[lesson.lesson_id] !== 'number',
         )) throw new Error('The server did not supply lesson attempt counts');
+        if (!session.lessons.length) {
+          const games = await ApiClient.getPlayerGames(getOrCreatePlayerId());
+          if (cancelled) return;
+          setHasGames(games.items.length > 0);
+        }
         setSessionId(session.session_id);
         setSessionLessons(session.lessons);
         setMoveChoices(session.move_choices);
@@ -171,10 +177,10 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
 
   if (loading) return renderScreen(<LoadingLine data-testid="loading-indicator">Loading your training…</LoadingLine>);
   if (error) return renderScreen(<div role="alert" data-testid="error-message">{error}</div>);
-  if (sessionLessons.length === 0) return renderScreen(<p data-testid="no-eligible-lessons">
-    {mode === 'safe_or_blunder' ? 'No safe-or-blunder drills yet.' : 'No lessons yet.'}{' '}
-    <AppLink className="study-link" path="/games" onNavigate={onNavigate}>Review a game</AppLink>
-  </p>);
+  if (sessionLessons.length === 0) return renderScreen(<div className="study-empty" data-testid="no-eligible-lessons">
+    <p>{mode === 'safe_or_blunder' ? 'No safe-or-blunder drills yet.' : 'No lessons yet.'}</p>
+    <Button variant="primary" onClick={() => onNavigate(hasGames ? '/games' : '/play')}>{hasGames ? 'Review a game' : 'Play a game'}</Button>
+  </div>);
   if (currentIndex >= sessionLessons.length) return renderScreen(<div data-testid="session-complete" className="training-result">
     <p>{summary(Object.values(outcomes))}</p>
     <Button variant="primary" onClick={() => loadSession(mode)}>Practise again</Button>

@@ -63,7 +63,7 @@ test.describe('without data', () => {
     await page.route('**/v1/puzzles/modes', route => route.fulfill({ json: { themes: [], streak: { current: 0, best: 0, reset_reason: null } } }));
     await page.route('**/v1/puzzles/opening*', route => route.fulfill({ json: { status: 'empty', run: null, preview: null, daily: null, streak: null, message: '' } }));
     await page.goto('/puzzles');
-    await shows(page, 'Get puzzles');
+    await expect(page.getByRole('link', { name: 'Get the desktop app' })).toBeVisible();
     await photograph(page, info, 'puzzles-empty');
   });
 });

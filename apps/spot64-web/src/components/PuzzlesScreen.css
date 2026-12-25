@@ -17,8 +17,9 @@
   gap: var(--space-3);
   min-width: 0;
 }
-.puzzles-library summary { min-height: var(--control); padding-block: var(--space-3); cursor: pointer; }
-.puzzles-library .puzzles-actions { align-items: center; }
+.puzzles-library { justify-items: start; }
+.puzzles-library > p { margin: 0; }
+.puzzles-library .puzzle-library-controls > .meta { flex: 0 1 auto; align-self: center; }
 .puzzles-setup > button, .puzzles-recovery > button { justify-self: start; }
 .puzzles-theme { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control); font-weight: 500; }
 .puzzles-mistake-list { margin: 0; padding: 0; list-style: none; }

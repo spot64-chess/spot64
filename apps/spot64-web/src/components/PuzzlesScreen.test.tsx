@@ -30,7 +30,7 @@ vi.mock('./CoachBoard', () => ({ CoachBoard: (props: NonNullable<typeof board.pr
 const puzzleImport = vi.hoisted(() => ({ desktop: false }));
 vi.mock('./PuzzleImport', async importOriginal => ({ ...await importOriginal<typeof PuzzleImportModule>(),
   usePuzzleImport: () => puzzleImport.desktop ? { desktop: true, state: { status: 'idle' } } : null,
-  PuzzleLibraryControls: () => <p>Desktop puzzle library</p> }));
+  PuzzleLibraryControls: ({ compact }: { compact: boolean }) => <button>{compact ? 'Get puzzles' : 'Download puzzles'}</button> }));
 vi.mock('../api/client', async importOriginal => {
   const actual = await importOriginal<typeof ClientModule>();
   return { ...actual, ApiClient: { ...actual.ApiClient,
@@ -90,15 +90,12 @@ describe('PuzzlesScreen server-authoritative practice', () => {
       status: 'empty', run: null, message: '', daily, streak,
     });
     render(<PuzzlesScreen onNavigate={vi.fn()} />);
-    const get = await screen.findByText('Get puzzles');
-    expect(get.closest('details')).not.toHaveAttribute('open');
-    fireEvent.click(get);
-    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', 'https://github.com/spot64-chess/spot64/releases/latest');
+    expect(await screen.findByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', 'https://github.com/spot64-chess/spot64/releases/latest');
     expect(screen.queryByText(/spot64-cli/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Puzzle workspace' })).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Daily' })).toBeChecked();
     expect(screen.queryByRole('button', { name: 'Start daily' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Check for puzzles' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Check for puzzles' })).not.toBeInTheDocument();
   });
   it('keeps mistakes from your games reachable without a puzzle library', async () => {
     vi.mocked(ApiClient.getPuzzleOpening).mockResolvedValue({ preview: null, status: 'empty', run: null, message: '', daily, streak });
@@ -116,14 +113,13 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(screen.queryByRole('button', { name: 'More mistakes' })).not.toBeInTheDocument();
     expect(screen.queryByText('Mistakes not shown')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Daily' }));
-    expect(screen.getByText('Get puzzles')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toBeVisible();
   });
   it('keeps Your mistakes reachable in the desktop app without a puzzle library', async () => {
     puzzleImport.desktop = true;
     vi.mocked(ApiClient.getPuzzleOpening).mockResolvedValue({ preview: null, status: 'empty', run: null, message: '', daily, streak });
     render(<PuzzlesScreen onNavigate={vi.fn()} />);
-    fireEvent.click(await screen.findByText('Get puzzles'));
-    expect(screen.getByText('Desktop puzzle library')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Get puzzles' })).toBeEnabled();
     expect(screen.getByRole('radio', { name: 'Your mistakes' })).toBeEnabled();
     expect(screen.queryByRole('link', { name: 'Get the desktop app' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Check for puzzles' })).not.toBeInTheDocument();
@@ -256,6 +252,8 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(board.props?.orientation).toBe('black');
     expect(screen.getByRole('heading', { name: 'Puzzle solved' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Next puzzle' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Review solution' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Practise again' })).not.toBeInTheDocument();
   });
 
   it('holds mistaken moves until retry and exhausts the three-attempt scored budget', async () => {
@@ -462,18 +460,15 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     render(<PuzzlesScreen onNavigate={vi.fn()} />);
     const announcement = screen.getByRole('status', { name: 'Puzzle progress' });
     expect(announcement).toBeEmptyDOMElement();
-    await waitFor(() => expect(announcement).toHaveTextContent('No new puzzles here.'));
+    const message = status === 'empty' ? 'No puzzles yet.' : 'No new puzzles here.';
+    await waitFor(() => expect(announcement).toHaveTextContent(message));
     expect(screen.queryByText(`Server says ${status}.`)).not.toBeInTheDocument();
-    expect(announcement).toHaveTextContent('No new puzzles here.');
-    expect(within(screen.getByRole('region', { name: 'Puzzle controls' })).getByText('No new puzzles here.')).toBeVisible();
-    if (status === 'empty') {
-      fireEvent.click(screen.getByText('Get puzzles'));
-      expect(screen.getByRole('link', { name: 'Get the desktop app' })).toBeVisible();
-    }
+    expect(within(screen.getByRole('region', { name: 'Puzzle controls' })).getByText(message)).toBeVisible();
+    if (status === 'empty') expect(screen.getByRole('link', { name: 'Get the desktop app' })).toBeVisible();
+    else expect(screen.getByRole('button', { name: 'Check for puzzles' })).toBeEnabled();
     expect(screen.queryByTestId('puzzle-board')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Puzzle workspace' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start daily' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Check for puzzles' })).toBeEnabled();
     expect(ApiClient.submitPuzzleMove).not.toHaveBeenCalled();
   });
   it('shows the rating and change from the terminal response', async () => {

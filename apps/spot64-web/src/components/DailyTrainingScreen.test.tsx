@@ -9,6 +9,7 @@ vi.mock('../api/client', async importOriginal => ({
   ...(await importOriginal<typeof ApiModule>()),
   ApiClient: {
     getTrainingSession: vi.fn(),
+    getPlayerGames: vi.fn(),
     recordLessonAttempt: vi.fn(),
   }
 }));
@@ -90,6 +91,7 @@ const mockLesson: LessonSpec = {
 
 describe('DailyTrainingScreen', () => {
   beforeEach(() => {
+    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [], next_cursor: null });
     const mockSession = [
       mockLesson,
       {
@@ -216,7 +218,11 @@ describe('DailyTrainingScreen', () => {
     expect(screen.getByTestId('submit-daily-move')).toHaveAttribute('data-orientation', 'white');
   });
 
-  it('shows an explicit no-eligible-lessons state', async () => {
+  it.each([false, true])('offers the next step when no lessons are eligible (saved games: %s)', async hasGames => {
+    vi.mocked(ApiClient.getPlayerGames).mockResolvedValueOnce({
+      items: hasGames ? [{ variant: 'chess', id: 'game-1', white: 'Ada', black: 'Bot', result: '*', date: '', created_at: '', diagnosis_count: 0 }] : [],
+      next_cursor: null,
+    });
     vi.spyOn(ApiClient, 'getTrainingSession').mockResolvedValueOnce({
       ...emptyExplanationEvidence,
       session_id: 'session-empty',
@@ -225,12 +231,11 @@ describe('DailyTrainingScreen', () => {
       lessons: [],
     });
 
-    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
-
-    expect(await screen.findByTestId('no-eligible-lessons')).toHaveTextContent(
-      'No lessons yet'
-    );
-    expect(screen.getByRole('link', { name: 'Review a game' })).toHaveAttribute('href', '/games');
+    const navigate = vi.fn();
+    render(<DailyTrainingScreen onNavigate={navigate} />);
+    expect(await screen.findByTestId('no-eligible-lessons')).toHaveTextContent('No lessons yet');
+    fireEvent.click(screen.getByRole('button', { name: hasGames ? 'Review a game' : 'Play a game' }));
+    expect(navigate).toHaveBeenCalledWith(hasGames ? '/games' : '/play');
   });
 
   it('says an unverified lesson is not checked', async () => {

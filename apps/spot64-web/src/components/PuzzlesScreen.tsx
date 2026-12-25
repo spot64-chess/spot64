@@ -290,7 +290,11 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
   const streak = run?.streak ?? catalog?.streak ?? modes?.streak;
   const libraryShown = !showRound && mode !== 'mistakes' && catalog?.status === 'empty';
   const exhaustedMode = !showRound && mode !== 'mistakes' && catalog?.status === 'exhausted';
-  const noPuzzlesMessage = libraryShown || exhaustedMode ? 'No new puzzles here.' : '';
+  const noPuzzlesMessage = libraryShown ? 'No puzzles yet.' : exhaustedMode ? 'No new puzzles here.' : '';
+  const imported = puzzleImport?.state.status === 'succeeded' && (puzzleImport.state.summary?.accepted ?? 0) > 0;
+  useEffect(() => {
+    if (imported && libraryShown) void start(undefined, false, mode);
+  }, [imported, libraryShown, mode, start]);
   const progress = typeof notice !== 'string'
     ? <p role="alert">{errorNotice(notice, 'update the puzzle', 'Check the board and try again.')}</p>
     : <>
@@ -301,7 +305,6 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
     <p>{error.content}</p>
     <Button disabled={pending} onClick={() => void error.retry()}>Retry</Button>
   </div> : null;
-  const importing = puzzleImport?.state.status === 'running' || puzzleImport?.state.status === 'cancelling';
   return <Column className="puzzles-screen" aria-labelledby="puzzles-title" aria-busy={pending}>
     <header className="puzzles-heading"><h1 id="puzzles-title">Puzzles</h1>
       {pending ? <LoadingLine>Loading puzzles…</LoadingLine> : null}
@@ -313,13 +316,8 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
       {recovery}
       {libraryShown ? <div className="puzzles-library">
         <p aria-hidden="true">{noPuzzlesMessage}</p>
-        <details open={importing || undefined}>
-          <summary>Get puzzles</summary>
-          {puzzleImport?.desktop ? <PuzzleLibraryControls /> : <div className="puzzles-actions">
-            <a href={browserUpdateStatus.downloadUrl}>Get the desktop app</a>
-            <Button disabled={pending} onClick={() => void start(undefined, false, mode)}>Check for puzzles</Button>
-          </div>}
-        </details>
+        {puzzleImport?.desktop ? <PuzzleLibraryControls compact />
+          : <a className="btn btn--primary" href={browserUpdateStatus.downloadUrl}>Get the desktop app</a>}
       </div> : <>
         {mode === 'theme' ? <label className="puzzles-theme">Theme
           <select value={theme} onChange={event => setTheme(event.target.value)} disabled={pending || !modes?.themes.length}>
