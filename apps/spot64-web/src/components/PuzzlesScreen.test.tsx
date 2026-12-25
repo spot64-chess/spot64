@@ -444,6 +444,16 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     await move();
     expect(screen.getByRole('heading', { name: 'Puzzle solved' }).parentElement).toHaveTextContent('Puzzle rating: 1216, +16');
   });
+  it.each([['daily', 'Not solved'], ['streak', 'Streak over']] as const)('moves focus to the result when the last wrong move ends a %s puzzle', async (mode, heading) => {
+    await mount(run({ mode, rated: mode === 'daily', wrong_attempts: 2, streak: { current: 3, best: 10, reset_reason: null } }));
+    vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({
+      mode, rated: mode === 'daily', state: 'failed', wrong_attempts: 3, revision: 1, streak: { current: 0, best: 10, reset_reason: null },
+    }));
+    await move();
+    const result = screen.getByRole('heading', { name: heading }).closest('section');
+    expect(result).toHaveFocus();
+    expect(result).toHaveTextContent(mode === 'daily' ? 'Puzzle rating: 1200, ±0' : 'Your streak ended at 3.');
+  });
   it('says that a hint ended the streak, also when the puzzle is solved', async () => {
     await mount(run({ mode: 'streak', rated: false }));
     vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({

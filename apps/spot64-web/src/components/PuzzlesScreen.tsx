@@ -329,9 +329,9 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
       <h2 ref={mistakeHeading} tabIndex={-1}>Your mistakes</h2>
       {mistakes ? <>
         {!mistakes.items.length ? <p>No mistakes to practise yet. <AppLink path="/games" onNavigate={onNavigate}>Review a game</AppLink></p> : <ul className="puzzles-mistake-list">{mistakes.items.map(item => <li key={item.lesson_id}>
-          <strong>{mistakeName(skillLabel(item.diagnosis, mistakes.skill_names), item.provisional)}</strong>
+          <strong id={`mistake-name-${item.lesson_id}`}>{mistakeName(skillLabel(item.diagnosis, mistakes.skill_names), item.provisional)}</strong>
           <span><AppLink path={`/games/${encodeURIComponent(item.game_id)}/analysis?ply=${item.ply}`} onNavigate={onNavigate}>Review move {Math.ceil(item.ply / 2)}</AppLink></span>
-          <Button disabled={pending || item.attempts_remaining === 0}
+          <Button disabled={pending || item.attempts_remaining === 0} aria-describedby={`mistake-name-${item.lesson_id}`}
             aria-expanded={mistake?.moment.lesson_id === item.lesson_id}
             aria-controls={openedMistakes.some(entry => entry.moment.lesson_id === item.lesson_id) ? `mistake-${item.lesson_id}` : undefined}
             onClick={event => { retryButton.current = event.currentTarget; void startMistake(item); }}>Retry move {Math.ceil(item.ply / 2)}</Button>
@@ -362,7 +362,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
     {libraryShown ? null : <>
     {daily ? <Panel className="puzzles-summary" aria-label="Daily puzzle practice">
       <h2>Daily puzzle practice</h2>
-        {!showRun ? <p>{daily.rated_count > 0 ? `Puzzle rating: ${Math.round(daily.rating)}${daily.provisional ? ` after ${daily.rated_count} ${daily.rated_count === 1 ? 'puzzle' : 'puzzles'}` : ''}` : 'No rated puzzles yet.'}</p> : null}
+        {!showRun ? <p>{daily.rated_count > 0 ? `Puzzle rating: ${Math.round(daily.rating)} after ${daily.rated_count} ${daily.rated_count === 1 ? 'puzzle' : 'puzzles'}` : 'No rated puzzles yet.'}</p> : null}
         {streakProgress}
       </Panel> : streak ? <Panel className="puzzles-summary" aria-label="Solve streak progress">{streakProgress}</Panel> : null}
     <Rules>

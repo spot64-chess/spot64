@@ -33,11 +33,12 @@ export interface RoundBaseline { rating: number; streak: number }
 function outcome(run: PuzzleRunRead, baseline: RoundBaseline | null): string | null {
   // Unhinted solves add one, so a solved round that leaves the streak at 0 used a hint.
   if (run.mode === 'streak' && run.state === 'solved' && run.streak.current === 0) return 'You used a hint, so your streak starts again.';
+  if (run.mode === 'streak' && run.state === 'failed' && baseline?.streak) return `Your streak ended at ${baseline.streak}.`;
   if (!run.rated) return null;
   const rating = Math.round(run.daily.rating);
   if (!baseline) return `Puzzle rating: ${rating}`;
   const change = rating - Math.round(baseline.rating);
-  return `Puzzle rating: ${rating}, ${change >= 0 ? '+' : '−'}${Math.abs(change)}`;
+  return `Puzzle rating: ${rating}, ${change > 0 ? '+' : change < 0 ? '−' : '±'}${Math.abs(change)}`;
 }
 
 function replayLine(fen: string, moves: string[]): Replay {
@@ -97,10 +98,16 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
   useEffect(() => {
     if (feedbackKey && feedbackKey !== shownFeedback.current) {
       feedback.current?.scrollIntoView?.({ block: 'nearest' });
-      if (!feedbackKey.startsWith('attempt:')) feedback.current?.focus();
     }
     shownFeedback.current = feedbackKey;
   }, [feedbackKey]);
+  // The board stops taking moves when the round ends, also after a last wrong move that is still shown.
+  const outcomePanel = useRef<HTMLElement>(null);
+  const shownState = useRef(run.state);
+  useEffect(() => {
+    if (shownState.current === 'active' && run.state !== 'active') outcomePanel.current?.focus({ preventScroll: true });
+    shownState.current = run.state;
+  }, [run.state]);
 
   const active = run.state === 'active';
   const terminal = run.state === 'solved' || run.state === 'failed';
@@ -135,7 +142,7 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
       if (!game.isCheckmate() && cursor < review.solution.length) game.move(last = review.solution[cursor++]);
       const complete = game.isCheckmate() || cursor >= review.solution.length;
       flushSync(() => setPractice({ fen: game.fen(), cursor, complete, last }));
-      setMessage(complete ? 'Solved in practice. Your recorded result is unchanged.' : 'Correct. Keep going.');
+      setMessage(complete ? 'Solved in practice.' : 'Correct. Keep going.');
       return;
     }
     if (!active) return;
@@ -217,10 +224,10 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
         disabled={blocked || !!attempt || !!replay || (practice ? practice.complete : !active)}
         resetAfterAttempt showMoves={!!replay} testId="puzzle-board" onMove={play} visualizations={annotations} />
   }>
-    {run.state === 'solved' ? <section ref={attempt ? undefined : feedback} tabIndex={-1} className="puzzle-result puzzle-result--solved felt on-wood" role="status">
+    {run.state === 'solved' ? <section ref={element => { outcomePanel.current = element; if (!attempt) feedback.current = element; }} tabIndex={-1} className="puzzle-result puzzle-result--solved felt on-wood" role="status">
       <span className="puzzle-result__mark" aria-hidden="true">✓</span>
       <div><h2>Puzzle solved</h2>{result ? <p>{result}</p> : null}</div>
-    </section> : run.state === 'failed' || run.state === 'abandoned' ? <section ref={attempt ? undefined : feedback} tabIndex={-1} className="puzzle-result" role="status">
+    </section> : run.state === 'failed' || run.state === 'abandoned' ? <section ref={element => { outcomePanel.current = element; if (!attempt) feedback.current = element; }} tabIndex={-1} className="puzzle-result" role="status">
       <h2>{run.mode === 'streak' ? 'Streak over' : run.state === 'abandoned' ? 'You gave up' : 'Not solved'}</h2>
       {result ? <p>{result}</p> : null}
     </section> : null}
