@@ -9,7 +9,7 @@ import { MistakeCountLimit, OtherSkills } from './MistakeCounts';
 import { MistakeRates } from './MistakeRates';
 import { PatternCard } from './PatternCard';
 import { PatternRecurrencePanel, usePatternRecurrence } from './PatternRecurrencePanel';
-import { Button, LoadingLine, Panel, SegmentedControl } from './Primitives';
+import { Button, EmptyState, LoadingLine, Panel, SegmentedControl } from './Primitives';
 import { BotResults, PuzzleRatingHistory } from './StrengthSummary';
 import { MeterTable, Rules } from './Study';
 import { WhatYouKnow } from './WhatYouKnow';
@@ -110,6 +110,12 @@ async function loadProgress(playerId: string): Promise<ProgressReports> {
     patterns: patterns.status === 'fulfilled' ? patterns.value : null, errors };
 }
 
+function hasFigures({ insights, strength, patterns }: ProgressReports): boolean {
+  return Boolean(strength?.puzzle_rated_count || strength?.bot_cohorts.length || patterns?.recurring_diagnoses.length ||
+    insights && (insights.overall.accuracy !== null || insights.time_pressure.share !== null ||
+      ACCURACY_VIEWS.some(({ value }) => insights[value].some(figure => figure.accuracy !== null))));
+}
+
 export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => void } = {}) {
   const playerId = getActivePlayerId();
   const [reports, setReports] = useState<ProgressReports | null>(null);
@@ -123,9 +129,12 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
   useEffect(() => {
     if (reports && window.location.hash === '#recurring-pattern') document.getElementById('recurring-pattern')?.scrollIntoView?.();
   }, [reports]);
+  const empty = reports && !reports.errors.length && !hasFigures(reports);
   return <Column className="profile-screen" data-testid="profile-screen">
-    <header><h1>Your progress</h1><AppLink path="/" onNavigate={onNavigate}>Today</AppLink></header>
-    {!reports ? <LoadingLine>Loading your progress…</LoadingLine> : <section className="progress-overview" aria-label="Progress summary">
+    <header><h1>Your progress</h1>{reports && !empty ? <AppLink path="/" onNavigate={onNavigate}>Today</AppLink> : null}</header>
+    {!reports ? <LoadingLine>Loading your progress…</LoadingLine> : empty
+      ? <EmptyState title="Not enough games yet" action={<AppLink className="btn btn--primary progress-play" path="/play" onNavigate={onNavigate}>Play a game</AppLink>}>{null}</EmptyState>
+      : <section className="progress-overview" aria-label="Progress summary">
       {reports.errors.length ? <div role="alert">{reports.errors.map((error, index) => <p key={index}>{error}</p>)}
         <Button onClick={() => setRequest(value => value + 1)}>Try again</Button></div> : null}
       {reports.insights || reports.strength ? <dl className="progress-figures">

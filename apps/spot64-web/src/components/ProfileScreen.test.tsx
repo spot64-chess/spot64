@@ -14,6 +14,11 @@ vi.mock('../api/client', async importOriginal => {
   } };
 });
 
+const noAccuracy = {
+  ...insightsFixture, overall: { label: 'Overall', accuracy: null, scored_moves: 0, eligible_moves: 0 }, phases: [], colours: [], openings: [],
+  time_pressure: { share: null, pressure_moves: 0, valid_clock_moves: 0, eligible_moves: 0 },
+};
+
 const sparse: PatternsReport = {
   player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 0, recent_game_count: 0, provisional: [], recent_mistakes: [],
   status: 'insufficient_data', recurring_diagnoses: [], study_units: {}, skill_moves: {},
@@ -43,17 +48,25 @@ describe('Your progress', () => {
     expect(screen.queryByRole('heading', { name: 'Your skills' })).not.toBeInTheDocument();
   });
 
-  it('names missing figures and never shows the default puzzle rating', async () => {
-    vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue({ ...insightsFixture,
-      overall: { label: 'Overall', accuracy: null, scored_moves: 0, eligible_moves: 0 }, phases: [], colours: [], openings: [],
-    });
-    vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue({ ...strengthFixture, puzzle_rated_count: 0, puzzle_rating: 1200, bot_cohorts: [] });
+  it('offers only a game when no progress figure exists', async () => {
+    vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(noAccuracy);
+    vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue({ ...strengthFixture, puzzle_rated_count: 0, puzzle_rating: 1200, puzzle_events: [], bot_cohorts: [] });
+    render(<ProfileScreen />);
+    expect(await screen.findByRole('heading', { name: 'Not enough games yet' })).toBeVisible();
+    const play = screen.getByRole('link', { name: 'Play a game' });
+    expect(play).toHaveAttribute('href', '/play');
+    expect(screen.getAllByRole('link')).toEqual([play]);
+    expect(screen.queryByRole('region', { name: 'Progress summary' })).not.toBeInTheDocument();
+  });
+
+  it('shows the report as soon as a puzzle rating exists, without inventing an accuracy', async () => {
+    vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(noAccuracy);
+    vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue({ ...strengthFixture, puzzle_rated_count: 1, bot_cohorts: [] });
     render(<ProfileScreen />);
     const overview = await screen.findByRole('region', { name: 'Progress summary' });
-    expect(within(overview).getAllByText(/Not enough games yet/)).toHaveLength(4);
-    expect(within(overview).getByText('Not enough puzzles yet')).toBeVisible();
-    expect(within(overview).queryByText(/^(1200(?:$| after)|0%)/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Practise' })).not.toBeInTheDocument();
+    expect(within(overview).getByText('1216 after 1 puzzle')).toBeVisible();
+    expect(within(overview).getByText('Accuracy').nextElementSibling).toHaveTextContent('Not enough games yet');
+    expect(screen.queryByRole('link', { name: 'Play a game' })).not.toBeInTheDocument();
   });
 
   it('opens practice for the most frequent mistake', async () => {

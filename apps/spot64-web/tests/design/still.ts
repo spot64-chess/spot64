@@ -128,7 +128,7 @@ const PAGES: { name: string; path: (data: Seed) => string; shown: string; empty?
   { name: 'Today with games', path: () => '/', shown: '.today-first-action[href^="/games/"]' },
   { name: 'Today without games', path: () => '/', shown: '.today-first-action[href="/play"]', empty: true },
   { name: 'Your progress with games', path: () => '/profile', shown: '.progress-overview .meter-table' },
-  { name: 'Your progress without games', path: () => '/profile', shown: '.progress-overview .progress-figures', empty: true },
+  { name: 'Your progress without games', path: () => '/profile', shown: '.progress-play', empty: true },
   { name: 'play', path: () => '/play', shown: '[data-testid="start-btn"]' },
   { name: 'train', path: () => '/training', shown: 'cg-board' },
   { name: 'puzzles', path: () => '/puzzles', shown: '[data-testid="puzzle-board"]' },

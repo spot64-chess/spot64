@@ -130,7 +130,7 @@ Play starts at level 1 unless you have already chosen a level. Select **Change l
 
 ## Read your progress
 
-From **Today**, open **Your progress**. Compare accuracy by **Phase**, **Colour** or **Opening**, see your puzzle rating and bot results, or select **Practise** beside your most frequent mistake. **How this works** explains the figures. **More progress** holds your skills, daily goal, tracked patterns and puzzle rating history. Bot results count finished games from the normal starting position, without coach mode or hints. Coach shows ratings for students who share their progress.
+From **Today**, select **See more** on **Your progress**. If you have no figures yet, choose **Play a game**. Otherwise, compare accuracy by **Phase**, **Colour** or **Opening**, see your puzzle rating and bot results, or select **Practise** beside your most frequent mistake. **How this works** explains the figures. **More progress** holds your skills, daily goal, tracked patterns and puzzle rating history. Bot results count finished games from the normal starting position, without coach mode or hints. Coach shows ratings for students who share their progress.
 
 
 ## Keyboard, touch and screen readers

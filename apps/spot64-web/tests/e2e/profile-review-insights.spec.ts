@@ -1,9 +1,27 @@
 import { expect, test } from '@playwright/test';
 import { makeGameReview } from '../../src/components/review.test-fixtures';
+import { insightsFixture } from '../../src/components/profile.test-fixtures';
+import { strengthFixture } from '../../src/components/strength.test-fixtures';
 import { prepareToday } from './today';
 import { reviewBoardStatus } from './game-analysis';
 
 test.beforeEach(async ({ page }) => { await prepareToday(page); });
+
+test('progress without figures offers just one action', async ({ page }) => {
+  await page.route('**/v1/players/*/insights', route => route.fulfill({ json: { ...insightsFixture,
+    overall: { label: 'Overall', accuracy: null, scored_moves: 0, eligible_moves: 0 }, phases: [], colours: [], openings: [],
+    time_pressure: { share: null, pressure_moves: 0, valid_clock_moves: 0, eligible_moves: 0 },
+  } }));
+  await page.route('**/v1/players/*/strength', route => route.fulfill({ json: {
+    ...strengthFixture, puzzle_rated_count: 0, puzzle_events: [], bot_cohorts: [],
+  } }));
+  await page.goto('/profile');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'Not enough games yet' })).toBeVisible();
+  await expect(main.getByRole('link')).toHaveCount(1);
+  await main.getByRole('link', { name: 'Play a game' }).click();
+  await expect(page).toHaveURL('/play');
+});
 
 test('Profile shows accuracy in plain words and never loads the evidence list', async ({ page }) => {
   let evidenceRequests = 0;

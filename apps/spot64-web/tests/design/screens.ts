@@ -46,7 +46,7 @@ test.describe('without data', () => {
     ['today-empty', '/', 'Play your first game'],
     ['games-empty', '/games', 'No games yet'],
     ['training-empty', '/training', 'No lessons yet'],
-    ['profile-empty', '/profile', 'Accuracy in your games'],
+    ['profile-empty', '/profile', 'Play a game'],
     ['coach-empty', '/coach', 'Your coach code'],
     ['not-found', '/no-such-page', 'Page not found'],
   ] as const) {
