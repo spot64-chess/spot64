@@ -6,6 +6,10 @@ use std::{
     net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -72,6 +76,48 @@ fn classify_exit(log: &Path, offset: u64) -> FailureKind {
     }
 }
 
+pub struct ServerState {
+    pub server: Mutex<Server>,
+    exiting: Arc<AtomicBool>,
+}
+
+impl ServerState {
+    pub fn new(server: Server) -> Self {
+        Self {
+            exiting: server.exiting.clone(),
+            server: Mutex::new(server),
+        }
+    }
+
+    pub fn start_in_background(self: &Arc<Self>) -> std::io::Result<thread::JoinHandle<()>> {
+        let state = self.clone();
+        thread::Builder::new()
+            .name("spot64-server".into())
+            .spawn(move || {
+                if let Ok(mut server) = state.server.lock() {
+                    // The connection command reads the same process or startup failure.
+                    let _ = server.connection();
+                }
+                if state.exiting.load(Ordering::Acquire) {
+                    state.stop_if_idle();
+                }
+            })
+    }
+
+    pub fn stop_on_exit(&self) {
+        self.exiting.store(true, Ordering::Release);
+        self.stop_if_idle();
+    }
+
+    pub fn stop_if_idle(&self) {
+        // Never wait for startup or restart on the GUI thread. An in-progress
+        // start observes the flag; process exit also closes the watchdog pipe.
+        if let Ok(mut server) = self.server.try_lock() {
+            server.stop();
+        }
+    }
+}
+
 pub struct Server {
     child: Option<Child>,
     connection: Option<Connection>,
@@ -81,6 +127,9 @@ pub struct Server {
     pub log_path: PathBuf,
     app_version: String,
     updating: bool,
+    exiting: Arc<AtomicBool>,
+    #[cfg(test)]
+    fixture_command: Option<fn() -> Command>,
 }
 
 impl Server {
@@ -95,6 +144,9 @@ impl Server {
             log_path,
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
             updating: false,
+            exiting: Arc::new(AtomicBool::new(false)),
+            #[cfg(test)]
+            fixture_command: None,
         }
     }
 
@@ -104,6 +156,7 @@ impl Server {
     }
 
     pub fn connection(&mut self) -> Result<Connection, ServerFailure> {
+        self.check_exiting()?;
         if self.updating {
             return Err(self.error(
                 FailureKind::Stopped,
@@ -133,6 +186,7 @@ impl Server {
     }
 
     pub fn restart(&mut self) -> Result<Connection, ServerFailure> {
+        self.check_exiting()?;
         if self.updating {
             return Err(self.error(
                 FailureKind::Stopped,
@@ -153,9 +207,17 @@ impl Server {
         }
     }
 
+    fn check_exiting(&self) -> Result<(), ServerFailure> {
+        if self.exiting.load(Ordering::Acquire) {
+            return Err(self.error(FailureKind::Stopped, "Spot64 is quitting"));
+        }
+        Ok(())
+    }
+
     fn start(&mut self) -> Result<Connection, ServerFailure> {
         let result = self.start_inner();
         if let Err(error) = &result {
+            self.stop();
             self.failure = Some(error.clone());
         }
         result
@@ -174,6 +236,7 @@ impl Server {
         // Retry early bind races, not failed migrations or unrelated exits.
         let deadline = Instant::now() + Duration::from_secs(30);
         for _ in 0..=3 {
+            self.check_exiting()?;
             let port = free_port().map_err(|error| {
                 self.error(
                     PortInUse,
@@ -247,6 +310,7 @@ impl Server {
                 use std::os::windows::process::CommandExt;
                 command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
             }
+            self.check_exiting()?;
             self.child = Some(command.spawn().map_err(|error| {
                 self.error(
                     CouldNotLaunch,
@@ -254,6 +318,7 @@ impl Server {
                 )
             })?);
             while Instant::now() < deadline {
+                self.check_exiting()?;
                 let exited = self
                     .child
                     .as_mut()
@@ -273,6 +338,7 @@ impl Server {
                     );
                 }
                 if healthy(port) {
+                    self.check_exiting()?;
                     let connection = Connection {
                         port,
                         token,
@@ -285,10 +351,9 @@ impl Server {
                     self.connection = Some(connection.clone());
                     return Ok(connection);
                 }
-                thread::sleep(Duration::from_millis(100));
+                thread::sleep(Duration::from_millis(15));
             }
             if self.child.is_some() {
-                self.stop();
                 return Err(self.error(
                     TimedOut,
                     "The server did not become ready within 30 seconds",
@@ -299,6 +364,10 @@ impl Server {
     }
 
     fn command(&self) -> Result<Command, ServerFailure> {
+        #[cfg(test)]
+        if let Some(command) = self.fixture_command {
+            return Ok(command());
+        }
         // Debug-only source-server override. Release builds never execute an env-selected program.
         if cfg!(debug_assertions) {
             if let Some(value) = env::var_os("SPOT64_SERVER_COMMAND") {

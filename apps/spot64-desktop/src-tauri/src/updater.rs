@@ -360,7 +360,7 @@ async fn perform_check(app: AppHandle, preview: bool) -> Result<UpdateStatus, St
         // BEFORE ShellExecute, even when the installer cannot launch. Keep our
         // child-exit cleanup, but let successful process exit release UI resources
         // so a failed installer launch can recover the still-live application.
-        builder.map(|builder| builder.on_before_exit(move || crate::stop_on_exit(server.as_ref())))
+        builder.map(|builder| builder.on_before_exit(move || server.stop_if_idle()))
     };
     let result = match builder.and_then(|builder| builder.build()) {
         Ok(updater) => updater.check().await,
@@ -546,6 +546,7 @@ pub async fn restart_to_update(app: AppHandle) -> Result<UpdateStatus, String> {
     let install_server = server.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         install_server
+            .server
             .lock()
             .map_err(|_| "Server state unavailable".to_owned())?
             .stop_for_update()?;
@@ -558,6 +559,7 @@ pub async fn restart_to_update(app: AppHandle) -> Result<UpdateStatus, String> {
     if result.is_err() {
         let recovery = tauri::async_runtime::spawn_blocking(move || {
             let mut server = server
+                .server
                 .lock()
                 .map_err(|_| "Server state unavailable".to_owned())?;
             server.recover_after_update()

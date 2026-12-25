@@ -9,7 +9,7 @@ mod release_links;
 mod server;
 mod updater;
 
-use server::{Connection, FailureKind, Server, ServerFailure};
+use server::{Connection, FailureKind, Server, ServerFailure, ServerState};
 use std::{
     env, fs,
     io::{self, Write},
@@ -141,7 +141,7 @@ async fn save_coach_packet(
     .map_err(str::to_owned)
 }
 
-type SharedServer = Arc<Mutex<Server>>;
+type SharedServer = Arc<ServerState>;
 
 #[tauri::command]
 async fn desktop_connection(
@@ -150,6 +150,7 @@ async fn desktop_connection(
     let server = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut guard = server
+            .server
             .lock()
             .map_err(|_| startup_task_failure("Server state unavailable"))?;
         guard.connection()
@@ -165,6 +166,7 @@ async fn restart_server(
     let server = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut guard = server
+            .server
             .lock()
             .map_err(|_| startup_task_failure("Server state unavailable"))?;
         guard.restart()
@@ -207,6 +209,7 @@ async fn show_server_log(state: tauri::State<'_, SharedServer>) -> Result<(), St
     let server = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let path = server
+            .server
             .lock()
             .map_err(|_| "Server state unavailable")?
             .log_path
@@ -277,6 +280,7 @@ fn smoke_complete(
         return Err("Smoke requires a successful /v1 request from the shell origin".to_owned());
     }
     let mut server = state
+        .server
         .lock()
         .map_err(|_| "Server state unavailable".to_owned())?;
     let connection = server.connection()?;
@@ -308,7 +312,10 @@ fn smoke_failed(
     reason: String,
 ) -> Result<(), String> {
     let file = server::smoke_file().ok_or("Smoke mode is disabled")?;
-    let mut server = state.lock().map_err(|_| "Server state unavailable")?;
+    let mut server = state
+        .server
+        .lock()
+        .map_err(|_| "Server state unavailable")?;
     let connection = server.connection()?;
     let reason = reason.replace(&connection.token, "[redacted]");
     let record = serde_json::json!({ "origin": origin, "reason": reason });
@@ -339,18 +346,17 @@ pub(crate) fn allow_update() -> Result<(), String> {
 
 /// A debug build is another app to the OS: its own data, page storage and single instance.
 fn context() -> tauri::Context {
-    #[allow(unused_mut)]
     let mut context = tauri::generate_context!();
+    // Tauri creates automatic windows before setup. Build ours there instead
+    // so the child can start before any WebView loads the page.
+    for window in &mut context.config_mut().app.windows {
+        if window.label == "main" {
+            window.create = false;
+        }
+    }
     #[cfg(debug_assertions)]
     {
         context.config_mut().identifier += ".debug";
-        // Build the Mac window with its own WebKit store before it loads a page.
-        #[cfg(target_os = "macos")]
-        for window in &mut context.config_mut().app.windows {
-            if window.label == "main" {
-                window.create = false;
-            }
-        }
         // Another data folder is another player, so it gets its own page storage too.
         if let Some(folder) = env::var_os("SPOT64_DATA_DIR") {
             use std::hash::{DefaultHasher, Hash, Hasher};
@@ -372,10 +378,9 @@ fn debug_store_id(data_dir: &std::path::Path) -> io::Result<[u8; 16]> {
     Ok(id)
 }
 
-#[cfg(all(debug_assertions, target_os = "macos"))]
-fn build_debug_mac_window(
+fn build_main_window(
     app: &tauri::App,
-    data_dir: &std::path::Path,
+    _data_dir: &std::path::Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let config = app
         .config()
@@ -385,29 +390,23 @@ fn build_debug_mac_window(
         .find(|config| config.label == "main")
         .ok_or("Main window configuration is unavailable")?;
     let builder = tauri::WebviewWindowBuilder::from_config(app, config)?;
-    let store = if objc2::available!(macos = 14.0) {
-        server::private_directory(data_dir)
-            .and_then(|()| debug_store_id(data_dir))
-            .ok()
-    } else {
-        None
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    let builder = {
+        let store = if objc2::available!(macos = 14.0) {
+            server::private_directory(_data_dir)
+                .and_then(|()| debug_store_id(_data_dir))
+                .ok()
+        } else {
+            None
+        };
+        // A private session also lets the server show recovery for an unusable folder.
+        match store {
+            Some(id) => builder.data_store_identifier(id),
+            None => builder.incognito(true),
+        }
     };
-    // A private session also lets the server show recovery for an unusable folder.
-    match store {
-        Some(id) => builder.data_store_identifier(id),
-        None => builder.incognito(true),
-    }
-    .build()?;
+    builder.build()?;
     Ok(())
-}
-
-fn stop_on_exit(state: &Mutex<Server>) {
-    // Startup/restart may hold this lock for the readiness deadline. Never block
-    // the GUI's exit on that worker: process exit closes stdin, and the server's
-    // independent EOF watchdog bounds shutdown even while startup is stuck.
-    if let Ok(mut server) = state.try_lock() {
-        server.stop();
-    }
 }
 
 #[cfg(debug_assertions)]
@@ -488,16 +487,15 @@ fn main() {
                 None
             }
             .unwrap_or(app.path().app_data_dir()?);
-            #[cfg(all(debug_assertions, target_os = "macos"))]
-            build_debug_mac_window(app, &data_dir)?;
-            #[cfg(debug_assertions)]
-            let control_dir = data_dir.clone();
-            let updates = updater::Controller::new(app.handle(), &data_dir);
-            app.manage(Arc::new(Mutex::new(
-                Server::new(data_dir, app.path().resource_dir()?)
+            let server = Arc::new(ServerState::new(
+                Server::new(data_dir.clone(), app.path().resource_dir()?)
                     .with_app_version(app.package_info().version.to_string()),
-            )));
+            ));
+            app.manage(server.clone());
+            server.start_in_background()?;
+            let updates = updater::Controller::new(app.handle(), &data_dir);
             app.manage(Arc::new(Mutex::new(updates)));
+            build_main_window(app, &data_dir)?;
             let quit = PredefinedMenuItem::quit(app, Some("Quit Spot64"))?;
             let check = MenuItem::with_id(
                 app,
@@ -559,7 +557,7 @@ fn main() {
             }
             #[cfg(debug_assertions)]
             {
-                app.manage(ControlDir(control_dir));
+                app.manage(ControlDir(data_dir));
                 control::title(app.handle());
                 if env::var_os("SPOT64_CONTROL").is_some_and(|value| value == "1") {
                     toggle_control(app.handle());
@@ -585,7 +583,7 @@ fn main() {
             #[cfg(debug_assertions)]
             control::turn_off(app);
             if let Some(state) = app.try_state::<SharedServer>() {
-                stop_on_exit(state.inner());
+                state.stop_on_exit();
             }
             // Same order as Tauri's restart: release the single-instance name first.
             #[cfg(target_os = "linux")]
@@ -630,12 +628,15 @@ mod tests {
 
     #[test]
     fn quit_does_not_wait_for_an_in_progress_server_operation() {
-        let state = Arc::new(Mutex::new(Server::new("data".into(), "resources".into())));
-        let startup = state.lock().unwrap();
+        let state = Arc::new(ServerState::new(Server::new(
+            "data".into(),
+            "resources".into(),
+        )));
+        let startup = state.server.lock().unwrap();
         let worker_state = state.clone();
         let (sent, received) = mpsc::channel();
         let worker = thread::spawn(move || {
-            stop_on_exit(&worker_state);
+            worker_state.stop_on_exit();
             sent.send(()).unwrap();
         });
         let result = received.recv_timeout(Duration::from_millis(500));
