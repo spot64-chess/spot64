@@ -110,6 +110,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The board keeps its wood while the menus, buttons and panels around it use plain colours in light and dark mode.
 - Spot64 no longer keeps foreign reviews, and `POST /v1/players/{player_id}/training-record/foreign-review-log` is gone. Upgrading deletes the foreign reviews Previews 0.3.12 and 0.3.13 stored; they never moved a schedule, a competency or a statistic. Player archives become `archive_version` 5 and training records `format_version` 2; a version 4 archive or a version 1 training record still imports, without its `foreign_reviews` ([player archive](docs/player-archive.md#versions), [training record](docs/training-record.md#versions)).
 - For contributors, the online lookup limit forgets old starts in start order instead of scanning every recent player, and lesson sentences build score premises through one helper that mypy enforces.
+- The clock shows its last seconds in steady warning text. Controls and board effects move briefly, or not at all with reduced motion.
 - For contributors, a test keeps the concept graph's puzzle theme tags equal to the web client's theme table, and CI runs it when only that table changes.
 - Rebuilding a release from its source with the same tools now gives the same app files, byte for byte, in any folder, so anyone can check that a release holds what its source builds ([Rebuild a release](docs/release-testing.md#rebuild-a-release)).
 - Today, Profile, Coach and Settings use shorter labels and keep counting rules out of the way.
