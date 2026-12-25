@@ -41,7 +41,7 @@
 .play-moves__san[aria-current] { color: var(--ink); background: var(--accent-soft); font-weight: 600; }
 .play-moves:empty::before { content: 'No moves yet.'; grid-column: 1 / -1; padding: var(--space-4) var(--space-3); color: var(--muted); font-size: var(--type-note); }
 .play-dock { order: 3; }
-.play-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.play-controls { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .play-controls > button, .play-hint-trigger > button { width: 100%; padding-inline: var(--space-2); }
 .play-move-navigation { display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-1); border-block-start: 1px solid var(--line); }
 .play-steps { display: flex; min-width: 0; gap: var(--space-1); flex: 1; align-items: center; }
@@ -100,6 +100,8 @@
 
 .play-screen:has(> :is(.play-game, .play-review)) > h1 { font-size: var(--type-heading); }
 .play-question { display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
+/* The question receives focus for announcement; its controls keep their own focus rings. */
+.play-question:focus { outline: none; }
 
 /* Setup uses the same board column as an active game. It has no Chessground to size it. */
 .play-setup { --board-available-height: calc(100svh - 2 * var(--page-padding) - var(--control) - var(--space-6)); --board-column-rest: 0px; }
@@ -149,7 +151,6 @@
   .play-score { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   .play-side > .play-strips > .play-strip[data-place='bottom'] { grid-row: 3; }
   .play-side > .play-dock { grid-row: 4; }
-  .play-side .play-controls { flex: 1; }
   .play-score > .play-sheet[inert] { visibility: hidden; }
   .play-score > .play-tools:not([hidden]) { position: absolute; inset: 0; overflow: auto; background: var(--surface); }
   .play-game .play-moves { max-height: none; }
