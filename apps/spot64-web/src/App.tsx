@@ -410,7 +410,7 @@ function App() {
         <section className="library-screen working-screen">
           <header><h1>Library</h1></header>
           <div className="library-links study-cards" role="group" aria-label="Choose a study path">
-            <Button className="study-card" variant="primary" aria-label="Opening Explorer" aria-describedby="library-explorer" onClick={() => navigate('/explorer')}>
+            <Button className="study-card" aria-label="Opening Explorer" aria-describedby="library-explorer" onClick={() => navigate('/explorer')}>
               <strong>Opening Explorer</strong><span id="library-explorer">Learn the ideas behind the first moves</span></Button>
             <Button className="study-card" aria-label="Your repertoires" aria-describedby="library-repertoires" onClick={() => navigate('/repertoires')}>
               <strong>Your repertoires</strong><span id="library-repertoires">Practise the openings you play</span></Button>

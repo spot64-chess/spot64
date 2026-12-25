@@ -93,7 +93,7 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
       {error ? (
         <>
           <div className="study-cards" role="group" aria-label="Choose your next step">
-            <Button className="study-card" variant="primary" onClick={() => onNavigate('/play')}><strong>Play</strong></Button>
+            <Button className="study-card" onClick={() => onNavigate('/play')}><strong>Play</strong></Button>
             <Button className="study-card" onClick={() => onNavigate('/training')}><strong>Train</strong></Button>
             <Button className="study-card" onClick={() => onNavigate('/games')}><strong>Review</strong></Button>
           </div>
@@ -108,7 +108,7 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
             ? <OnboardingCard initialRecord={data.onboarding} onNavigate={onNavigate} onChange={updateOnboarding} /> : null}
           <Panel title="Your next step" className="today-next" data-span="row">
             {onboardingNotice ? <p role="status">{onboardingNotice}</p> : null}
-            <Button ref={nextStepButton} className="study-card" variant="primary" onClick={() => onNavigate(nextStep.path)}>
+            <Button ref={nextStepButton} className="study-card" onClick={() => onNavigate(nextStep.path)}>
               <strong>{nextStep.label}</strong>
             </Button>
             {data.onboardingError ? <div role="alert">

@@ -33,7 +33,7 @@ const APPEARANCE_OPTIONS = [
 
 const PIECE_SETS = PIECE_SET_OPTIONS.map((option) => ({
   ...option,
-  preview: <span className="piece-swatch" aria-hidden="true">{['K', 'p'].map((code) => <img key={code} alt="" loading="lazy" src={pieceImage(option.value, code)} />)}</span>,
+  preview: <span className="piece-swatch" aria-hidden="true">{['K', 'p'].map((code) => <img key={code} alt="" src={pieceImage(option.value, code)} />)}</span>,
 }));
 const BOARD_THEMES = BOARD_THEME_OPTIONS.map((option) => ({
   ...option,

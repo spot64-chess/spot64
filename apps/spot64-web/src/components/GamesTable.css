@@ -29,7 +29,7 @@
 .games-table__variant { width: 140px; }
 .games-table__lessons { width: 170px; }
 .games-table td:is(.games-table__number, .games-table__date, .games-table__variant, .games-table__lessons) { color: var(--muted); font-size: var(--type-body); }
-.games-table td.games-table__lessons[data-found] { color: var(--success); font-weight: 600; }
+.games-table td.games-table__lessons[data-found] { color: var(--ink); font-weight: 650; }
 .games-table td.games-table__black { font-weight: 600; }
 /* The name is a real button; a click anywhere else on the row opens the game too (GamesListScreen). */
 .games-table tbody button { display: block; width: 100%; min-height: 24px; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; background: none; border: 0; border-radius: 0; box-shadow: none; font-weight: 600; text-align: start; transform: none !important; }

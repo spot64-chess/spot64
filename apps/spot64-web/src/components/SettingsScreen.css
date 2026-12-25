@@ -12,7 +12,7 @@
 /* The index stays beside the panels. */
 .settings-index { background: var(--surface); position: sticky; inset-block-start: var(--page-padding); align-self: start; padding: var(--space-4) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); }
 .settings-index > div + div { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); }
-.settings-index p { margin: 0 0 var(--space-1); padding-inline: var(--space-3); color: var(--accent); font-size: var(--type-note); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.settings-index p { margin: 0 0 var(--space-1); padding-inline: var(--space-3); color: var(--muted); font-size: var(--type-note); font-weight: 650; }
 .settings-index ul { margin: 0; padding: 0; list-style: none; }
 .settings-index a { display: flex; align-items: center; min-height: 40px; padding: var(--space-1) var(--space-3); border-radius: var(--radius); text-decoration: none; }
 .settings-index a:hover { background: var(--line); }
@@ -27,7 +27,7 @@
 :is(.settings-piece-sets, .settings-board-themes) .ui-segmented__options input[type='radio'] { width: 100%; height: 100%; }
 .settings-board-appearance .ui-segmented__options > label > :is(.piece-swatch, .board-swatch) { align-self: stretch; padding: 0; pointer-events: none; }
 .piece-swatch { grid-template-columns: 1fr 1fr; }
-.piece-swatch img { width: 100%; height: auto; }
+.piece-swatch img { width: 100%; aspect-ratio: 1; object-fit: contain; }
 .piece-swatch img:first-child { background: var(--board-dark); }
 .piece-swatch img:last-child { background: var(--board-light); }
 .board-swatch { background: var(--board-checkerboard) 0 0 / 100% 100%; }
