@@ -2,7 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(resolve(process.cwd(), 'src/tokens.css'), 'utf8');
+const source = resolve(process.cwd(), 'src');
+const contents = (name: string) => readFileSync(resolve(source, name), 'utf8');
+const files = readdirSync(source, { recursive: true, encoding: 'utf8' });
+const stylesheets = files.filter(name => name.endsWith('.css'));
+const css = contents('tokens.css');
 
 function block(selector: string): Record<string, string> {
   const start = css.indexOf(`${selector} {`);
@@ -28,28 +32,12 @@ const root = block(':root');
 const darkRoles = block(":root[data-appearance='dark']");
 
 /** [foreground, backgrounds, minimum]: 4.5 for text, 3 for controls and marks (WCAG AA). */
+const SURFACES = ['--ground', '--surface', '--surface-2', '--accent-soft'];
 const PAIRS: [string, string[], number][] = [
-  ['--ink', ['--ground', '--ground-2', '--surface', '--surface-2', '--field', '--button-top', '--button-bottom'], 4.5],
-  ['--muted', ['--ground', '--ground-2', '--surface', '--surface-2'], 4.5],
-  ['--primary-ink', ['--primary', '--primary-top', '--primary-bottom'], 4.5],
-  ['--selected-ink', ['--selected'], 4.5],
-  ['--success', ['--ground', '--surface', '--surface-2'], 4.5],
-  ['--danger', ['--ground', '--surface', '--surface-2', '--field'], 4.5],
-  ['--variation', ['--field', '--surface', '--surface-2'], 4.5],
-  ['--comment', ['--field', '--surface', '--surface-2'], 4.5],
-  ['--border', ['--ground', '--surface', '--field'], 3],
-  ['--focus', ['--ground', '--surface', '--surface-2'], 3],
-  ['--wood-ink', ['--walnut', '--walnut-2', '--walnut-3', '--mahogany', '--felt', '--felt-2', '--felt-3'], 4.5],
-  ['--wood-muted', ['--walnut', '--walnut-2', '--walnut-3', '--felt', '--felt-2', '--felt-3'], 4.5],
-  ['--mark-ink', ['--maple', '--maple-2', '--accent'], 4.5],
-  ['--brass-2', ['--walnut', '--walnut-2'], 3],
-  ['--brass-2', ['--felt', '--felt-2', '--felt-3'], 4.5],
-  ['--meter-good', ['--surface'], 4.5],
-  ['--meter-fair', ['--surface'], 4.5],
-  ['--meter-low', ['--surface'], 4.5],
-  ['--meter-good', ['--meter-unlit'], 3],
-  ['--meter-fair', ['--meter-unlit'], 3],
-  ['--meter-low', ['--meter-unlit'], 3],
+  ...['--ink', '--muted', '--warning', '--success'].map((name): [string, string[], number] => [name, SURFACES, 4.5]),
+  ['--accent-ink', ['--accent'], 4.5],
+  ['--border', SURFACES, 3],
+  ['--accent', SURFACES, 3],
 ];
 
 for (const [theme, tokens] of [['light', root], ['dark', { ...root, ...darkRoles }]] as const) {
@@ -74,9 +62,8 @@ describe('text sizes', () => {
 
   // The player sets the notation size, so moves follow it instead.
   const allowed = /var\(--(?:type-(?:title|heading|body|note)|notation-size)\)|^inherit$/;
-  const files = readdirSync(resolve(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.css'));
-  it.each(files)('%s sets no other', name => {
-    const styles = readFileSync(resolve(process.cwd(), 'src', name), 'utf8').replace(/@font-face \{[^}]*\}/g, '');
+  it.each(stylesheets)('%s sets no other', name => {
+    const styles = contents(name).replace(/@font-face \{[^}]*\}/g, '');
     const others = [...styles.matchAll(/(?<![-\w])font(?:-size)?:\s*([^;}]+)/g)].map(([, value]) => value.trim()).filter(value => !allowed.test(value));
     expect(others).toEqual([]);
   });
@@ -86,9 +73,109 @@ it('the device dark theme and the chosen dark theme are the same', () => {
   expect(block(":root:not([data-appearance='light']):not([data-appearance='dark'])")).toEqual(darkRoles);
 });
 
+it('the window frame has the page’s colour in light and dark', () => {
+  const page = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
+  for (const [scheme, tokens] of [['light', root], ['dark', darkRoles]] as const) {
+    expect(page).toContain(`<meta name="theme-color" content="${tokens['--ground']}" media="(prefers-color-scheme: ${scheme})" />`);
+  }
+});
+
 it('the number, mark and star inside the selected move have the foreground of the selected move', () => {
   const pane = readFileSync(resolve(process.cwd(), 'src/components/NotationPane.css'), 'utf8');
   const selected = [...pane.matchAll(/^([^\n{}]*\[aria-current='step'\][^\n{}]*) \{[^}]*?(?<![-\w])color: var\((--[\w-]+)\)/gm)];
   expect(selected.some(([, selector]) => selector.includes('.notation-number'))).toBe(true);
-  expect(new Set(selected.map(([, , color]) => color))).toEqual(new Set(['--mark-ink']));
+  expect(new Set(selected.map(([, , color]) => color))).toEqual(new Set(['--ink']));
+});
+
+
+const boardStyles = new Set(['pieces.css', 'components/Board.css', 'components/BoardPicture.css', 'components/boardMaterials.generated.css']);
+const boardShadows = new Set([
+  '.coach-board > .coach-board__frame', '.coach-board cg-container',
+  '.coach-board cg-board square.last-move', '.coach-board cg-board square.selected',
+  ".app-shell[data-viewport='phone'] .board-workspace .coach-board__frame",
+  ".app-shell[data-viewport='phone'] .board-workspace .cg-wrap cg-container",
+  '.board-picture', '.board-picture__squares',
+]);
+const fittedSpacing = new Set([
+  '.visually-hidden', '.board-picture', '.coach-board > .coach-board__frame',
+  ".app-shell[data-viewport='phone'] .board-workspace .cg-wrap coords.ranks coord",
+  ".app-shell[data-viewport='phone'] .board-workspace .cg-wrap coords.files coord",
+  '.figurine', '.evaluation-graph__cursor[data-selected]',
+  '.analysis-screen .evaluation-graph__point', '.analysis-screen .evaluation-graph__point[data-unscored]',
+  ".evaluation-graph__point[data-unscored][aria-pressed='true']",
+  '.replay-rail__slider::-webkit-slider-thumb',
+]);
+const spacingToken = /^var\(--(?:space-[123468]|page-padding|layout-gap)\)$/;
+const fittedSpace = /^(?:var\(--line-playback-room, 0\)|env\(safe-area-inset-bottom\))$/;
+
+function spacingParts(value: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < value.length; i++) {
+    const character = value[i];
+    if (character === '(') depth++;
+    if (character === ')') depth--;
+    if (/\s/.test(character) && depth === 0) {
+      if (i > start) parts.push(value.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(value.slice(start));
+  return parts;
+}
+
+function allowedSpacing(part: string): boolean {
+  if (part === '0' || part === 'auto' || spacingToken.test(part) || fittedSpace.test(part)) return true;
+  if (!/^(?:calc|max)\(/.test(part) || !part.includes('var(--')) return false;
+  const arithmetic = part
+    .replace(/var\(--(?:space-[123468]|page-padding|shell-clearance|notation-size|bar)\)|env\(safe-area-inset-bottom\)/g, '0')
+    .replace(/\b(?:calc|max)\(/g, '(');
+  return /^[\d.\s,()+*/%-]+$/.test(arithmetic);
+}
+const colourLiteral = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
+const colourProbe = document.createElement('span').style;
+// CanvasText follows the user's forced-colours palette; it isn't a fixed colour.
+const colourKeyword = /^(?:none|currentcolor|canvastext|transparent|inherit|initial|unset|revert|auto)$/i;
+
+function hasNamedColour(value: string): boolean {
+  const plain = value.replace(/var\(--[\w-]+/g, '').replace(/url\([^)]*\)|'[^']*'|"[^"]*"/g, '');
+  for (const [, word] of plain.matchAll(/(?<![\w.-])([a-z]+)(?![\w.-])/gi)) {
+    if (colourKeyword.test(word)) continue;
+    colourProbe.color = '';
+    colourProbe.color = word;
+    if (colourProbe.color !== '') return true;
+  }
+  return false;
+}
+
+it.each(stylesheets)('%s keeps colour, materials, shadow and spacing in their roles', name => {
+  const board = boardStyles.has(name);
+  const violations: string[] = [];
+  const source = contents(name).replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [, selectorText, declarations] of source.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
+    const selector = selectorText.trim();
+    for (const [, property, raw] of declarations.matchAll(/(?:^|;)\s*([\w-]+):\s*([^;]+)/g)) {
+      const value = raw.trim().replace(/\s*!important$/, '');
+      const figurine = name === 'components/Figurine.css' && property === '--figurine' && /^url\('\/pieces\/figurines\/[KQRBNP]\.svg'\)$/.test(value);
+      const checkMask = /^(-webkit-)?mask(?:-image)?$/.test(property) && /^url\('\/textures\/mark-check\.svg'\)$/.test(value);
+      const colour = colourLiteral.test(value) || (property !== 'grid-area' && hasNamedColour(value));
+      if ((!board && name !== 'tokens.css' && colour)
+        || (!board && name !== 'tokens.css' && !figurine && !checkMask && /(?:gradient|url)\(/.test(value))
+        || (property === 'box-shadow' && value !== 'none' && value !== 'var(--shadow)' && !(board && boardShadows.has(selector)))
+        || (/^(?:margin|padding|(?:row-|column-)?gap)(?:-|$)/.test(property) && !fittedSpacing.has(selector)
+          && spacingParts(value).some(part => !allowedSpacing(part)))) {
+        violations.push(selector + ' { ' + property + ': ' + value + ' }');
+      }
+    }
+  }
+  expect(violations).toEqual([]);
+});
+
+it('each shared token has a use outside the style guide', () => {
+  const runtime = files.filter(name => /\.(?:ts|tsx|css)$/.test(name) && !/\.test\.|StyleGuideScreen/.test(name));
+  const defined = new Set([...css.matchAll(/(--[\w-]+):/g)].map(([, token]) => token));
+  const used = new Set(runtime.flatMap(name => [...contents(name).matchAll(/var\((--[\w-]+)|\.setProperty\(['"](--[\w-]+)/g)]
+    .map(([, variable, property]) => variable ?? property)));
+  expect([...defined].filter(token => !used.has(token))).toEqual([]);
 });
