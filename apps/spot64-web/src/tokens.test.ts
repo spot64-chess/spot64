@@ -158,10 +158,9 @@ it.each(stylesheets)('%s keeps colour, materials, shadow and spacing in their ro
     for (const [, property, raw] of declarations.matchAll(/(?:^|;)\s*([\w-]+):\s*([^;]+)/g)) {
       const value = raw.trim().replace(/\s*!important$/, '');
       const figurine = name === 'components/Figurine.css' && property === '--figurine' && /^url\('\/pieces\/figurines\/[KQRBNP]\.svg'\)$/.test(value);
-      const checkMask = /^(-webkit-)?mask(?:-image)?$/.test(property) && /^url\('\/textures\/mark-check\.svg'\)$/.test(value);
       const colour = colourLiteral.test(value) || (property !== 'grid-area' && hasNamedColour(value));
       if ((!board && name !== 'tokens.css' && colour)
-        || (!board && name !== 'tokens.css' && !figurine && !checkMask && /(?:gradient|url)\(/.test(value))
+        || (!board && name !== 'tokens.css' && !figurine && /(?:gradient|url)\(/.test(value))
         || (property === 'box-shadow' && value !== 'none' && value !== 'var(--shadow)' && !(board && boardShadows.has(selector)))
         || (/^(?:margin|padding|(?:row-|column-)?gap)(?:-|$)/.test(property) && !fittedSpacing.has(selector)
           && spacingParts(value).some(part => !allowedSpacing(part)))) {
@@ -170,6 +169,13 @@ it.each(stylesheets)('%s keeps colour, materials, shadow and spacing in their ro
     }
   }
   expect(violations).toEqual([]);
+});
+
+it('every variable a style reads is defined somewhere', () => {
+  const sources = files.filter(name => /\.(?:ts|tsx|css)$/.test(name) && !/\.test\./.test(name)).map(contents);
+  const defined = new Set(sources.flatMap(source => [...source.matchAll(/(--[\w-]+)['"]?\]?\s*(?::|,)/g)].map(([, name]) => name)));
+  const read = new Set(sources.flatMap(source => [...source.matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name)));
+  expect([...read].filter(name => !defined.has(name))).toEqual([]);
 });
 
 it('each shared token has a use outside the style guide', () => {
