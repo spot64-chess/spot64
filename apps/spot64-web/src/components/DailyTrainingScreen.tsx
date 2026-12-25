@@ -99,7 +99,9 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
   }, [currentIndex]);
   // On the phone the panel is under the board: bring a move's feedback and the next step into view.
   useEffect(() => {
-    if (feedback !== null) (resultBlock.current ?? feedbackBlock.current)?.scrollIntoView?.({ block: 'nearest' });
+    if (feedback === null) return;
+    (resultBlock.current ?? feedbackBlock.current)?.scrollIntoView?.({ block: 'nearest' });
+    if (resultBlock.current) feedbackBlock.current?.focus({ preventScroll: true });
   }, [feedback]);
 
   useEffect(() => {
@@ -302,7 +304,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
         {choice.san}{choiceLabel(choice) ? <> <small>{choiceLabel(choice)}</small></> : null}
       </Button>)}
     </div>}
-    <div ref={feedbackBlock} className="study-feedback">
+    <div ref={feedbackBlock} tabIndex={finished ? -1 : undefined} className="study-feedback">
       <div role="status" aria-atomic="true">{feedback !== null && <p data-testid="lesson-feedback">{feedback}</p>}</div>
       {held ? <Button variant="primary" onClick={tryAgain}>Try again</Button> : null}
     </div>

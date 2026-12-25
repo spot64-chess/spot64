@@ -79,6 +79,8 @@ export function PuzzleRound({ position, run, baseline, pending, needsRefresh, ne
   const working = useRef(false);
   const frame = useRef<HTMLDivElement>(null);
   const feedback = useRef<HTMLElement>(null);
+  const outcomePanel = useRef<HTMLElement>(null);
+  const practicePanel = useRef<HTMLElement>(null);
   const cursor = run?.cursor ?? 0;
   const latestCursor = useRef(cursor);
   latestCursor.current = cursor;
@@ -100,22 +102,17 @@ export function PuzzleRound({ position, run, baseline, pending, needsRefresh, ne
     setAttempt(null); setReplay(null); setError('');
     setMessage('The puzzle position changed. Choose a move from the latest position.');
   }, [storedAttempt, attempt, cursor]);
-  // On the phone the panel is under the board: bring a move's feedback or the result into view.
-  const feedbackKey = attempt ? `attempt:${attempt.move}` : run?.state === 'active' ? '' : run?.state ?? '';
-  const shownFeedback = useRef(feedbackKey);
+  // The last wrong move stays visible, but the result takes focus when the board stops taking moves.
+  const ended = Boolean(run && run.state !== 'active');
+  const shownEnd = useRef(ended);
   useEffect(() => {
-    if (feedbackKey && feedbackKey !== shownFeedback.current) {
-      feedback.current?.scrollIntoView?.({ block: 'nearest' });
-    }
-    shownFeedback.current = feedbackKey;
-  }, [feedbackKey]);
-  // The board stops taking moves when the round ends, also after a last wrong move that is still shown.
-  const outcomePanel = useRef<HTMLElement>(null);
-  const shownState = useRef(run.state);
+    if (ended && !shownEnd.current) outcomePanel.current?.focus();
+    else if (!ended && attempt) feedback.current?.scrollIntoView?.({ block: 'nearest' });
+    shownEnd.current = ended;
+  }, [attempt, ended]);
   useEffect(() => {
-    if (shownState.current === 'active' && run.state !== 'active') outcomePanel.current?.focus({ preventScroll: true });
-    shownState.current = run.state;
-  }, [run.state]);
+    if (practice?.complete) practicePanel.current?.focus();
+  }, [practice?.complete]);
 
   const active = !run || run.state === 'active';
   const terminal = !active;
@@ -232,14 +229,14 @@ export function PuzzleRound({ position, run, baseline, pending, needsRefresh, ne
         disabled={blocked || !!attempt || !!replay || (practice ? practice.complete : !active)}
         resetAfterAttempt showMoves={!!replay} testId="puzzle-board" onMove={play} visualizations={annotations} />
   }>
-    {run?.state === 'solved' ? <section ref={element => { outcomePanel.current = element; if (!attempt) feedback.current = element; }} tabIndex={-1} className="puzzle-result puzzle-result--solved" role="status">
+    {run?.state === 'solved' ? <section ref={outcomePanel} tabIndex={-1} className="puzzle-result puzzle-result--solved" role="status">
       <span className="puzzle-result__mark" aria-hidden="true">✓</span>
       <div><h2>Puzzle solved</h2>{result ? <p>{result}</p> : null}</div>
-    </section> : run?.state === 'failed' || run?.state === 'abandoned' ? <section ref={element => { outcomePanel.current = element; if (!attempt) feedback.current = element; }} tabIndex={-1} className="puzzle-result" role="status">
+    </section> : run?.state === 'failed' || run?.state === 'abandoned' ? <section ref={outcomePanel} tabIndex={-1} className="puzzle-result" role="status">
       <h2>{run.mode === 'streak' ? 'Streak over' : run.state === 'abandoned' ? 'You gave up' : 'Not solved'}</h2>
       {result ? <p>{result}</p> : null}
     </section> : null}
-    {practice ? <section className="puzzle-feedback" aria-label="Practice">
+    {practice ? <section ref={practicePanel} tabIndex={-1} className="puzzle-feedback" aria-label="Practice">
       <h3>{practice.complete ? 'Solved in practice' : 'Practice'}</h3>
     </section> : null}
     {attempt ? <section ref={feedback} className="puzzle-feedback puzzle-feedback--attempt" aria-label="Move feedback">

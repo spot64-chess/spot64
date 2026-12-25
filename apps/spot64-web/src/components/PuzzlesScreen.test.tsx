@@ -471,14 +471,14 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(screen.queryByRole('button', { name: 'Start daily' })).not.toBeInTheDocument();
     expect(ApiClient.submitPuzzleMove).not.toHaveBeenCalled();
   });
-  it('shows the rating and change from the terminal response', async () => {
+  it.each([[1216, '+16'], [1200, '±0']] as const)('shows the rating %i and change %s', async (rating, change) => {
     await mount();
     vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({
       state: 'solved', revision: 1,
-      daily: { ...daily, rating: 1216, rated_count: 6, completed: 1, remaining: 9 },
+      daily: { ...daily, rating, rated_count: 6, completed: 1, remaining: 9 },
     }));
     await move();
-    expect(screen.getByRole('heading', { name: 'Puzzle solved' }).parentElement).toHaveTextContent('Puzzle rating: 1216 after 6 puzzles, +16');
+    expect(screen.getByRole('heading', { name: 'Puzzle solved' }).parentElement).toHaveTextContent(`Puzzle rating: ${rating} after 6 puzzles, ${change}`);
   });
   it.each([['daily', 'Not solved'], ['streak', 'Streak over']] as const)('moves focus to the result when the last wrong move ends a %s puzzle', async (mode, heading) => {
     await mount(run({ mode, rated: mode === 'daily', wrong_attempts: 2, streak: { current: 3, best: 10, reset_reason: null } }));
@@ -858,7 +858,10 @@ describe('interactive puzzle review', () => {
     vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({ mode: 'streak', rated: false, wrong_attempts: 3, revision: 1, state: 'failed',
       streak: { current: 0, best: 3, reset_reason: 'failed' } }));
     await move('a7a6');
-    expect(screen.getByRole('heading', { name: 'Streak over' })).toBeVisible();
+    const result = screen.getByRole('heading', { name: 'Streak over' }).parentElement;
+    expect(result).toHaveTextContent('Your streak ended at 3.');
+    expect(result).toHaveFocus();
+    expect(screen.getByRole('region', { name: 'Move feedback' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Start a new streak' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Next puzzle' })).not.toBeInTheDocument();
   });
