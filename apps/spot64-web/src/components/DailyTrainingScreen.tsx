@@ -176,7 +176,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
   if (error) return renderScreen(<div role="alert" data-testid="error-message">{error}</div>);
   if (sessionLessons.length === 0) return renderScreen(<div data-testid="no-eligible-lessons">
     <EmptyState title={mode === 'safe_or_blunder' ? 'No safe-or-blunder drills yet' : 'No lessons yet'}
-      action={<AppLink className="study-link" path="/games" onNavigate={onNavigate}>Open your games</AppLink>}>{null}</EmptyState>
+      action={<AppLink className="study-link" path="/games" onNavigate={onNavigate}>Open your games</AppLink>} />
   </div>);
   if (currentIndex >= sessionLessons.length) return renderScreen(<div data-testid="session-complete"><Panel>
     <h2>{Object.values(outcomes).includes('solved') ? 'Well done' : 'These lessons will come back'}</h2>
