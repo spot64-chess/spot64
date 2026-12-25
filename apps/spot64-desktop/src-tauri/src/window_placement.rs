@@ -54,9 +54,8 @@ impl Frame {
         }
     }
 
-    fn exceeds(self, screen: &Monitor) -> bool {
-        let area = screen.work_area().size;
-        self.size.width > area.width || self.size.height > area.height
+    fn exceeds(self, screen: Self) -> bool {
+        self.size.width > screen.size.width || self.size.height > screen.size.height
     }
 
     fn overlap(self, other: Self) -> u64 {
@@ -149,7 +148,7 @@ pub(crate) fn restore(window: &WebviewWindow, minimum: LogicalSize<f64>) -> taur
     if let Some(screen) = best_screen(frame, screens.iter(), primary.as_ref().or(screens.first())) {
         // A window without a saved place is centred already; touch it only if the
         // screen is too small for it.
-        if saved.is_some() || frame.exceeds(screen) {
+        if saved.is_some() || frame.exceeds(Frame::work_area(screen)) {
             fit_window(window, frame, screen, minimum)?;
         }
     }
@@ -258,6 +257,18 @@ mod tests {
         assert_eq!(
             saved.fit(screen, PhysicalSize::new(960, 560)),
             frame(90, 24, 1100, 700)
+        );
+    }
+
+    #[test]
+    fn only_a_screen_too_small_for_the_first_window_moves_it() {
+        let first = frame(83, 0, 1200, 820);
+        let laptop = frame(0, 0, 1366, 728);
+        assert!(!first.exceeds(frame(0, 24, 1440, 820)));
+        assert!(first.exceeds(laptop));
+        assert_eq!(
+            first.fit(laptop, PhysicalSize::new(960, 560)),
+            frame(83, 0, 1200, 728)
         );
     }
 
