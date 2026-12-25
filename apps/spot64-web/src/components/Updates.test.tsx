@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as platform from '../platform';
 import type { UpdateStatus } from '../platform';
-import { UpdatesPanel, UpdatesProvider } from './Updates';
+import { UpdatesPanel, UpdatesProvider, useUpdateAvailable } from './Updates';
 
 vi.mock('../platform', async (original) => ({
   ...await original<typeof platform>(),
@@ -56,6 +56,15 @@ describe('Updates', () => {
     expect(screen.getByText(`Version ${base.installedVersion}`, { exact: true })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute('href', base.releaseNotesUrl);
   });
+  it('marks an update that waits for the player, until the app is up to date', async () => {
+    const Mark = () => <p>{useUpdateAvailable() ? 'Update waits' : 'Nothing waits'}</p>;
+    initialStatus = { ...base, state: 'ready' };
+    render(<UpdatesProvider><Mark /></UpdatesProvider>);
+    expect(await screen.findByText('Update waits')).toBeVisible();
+    act(() => pushStatus({ ...base, state: 'upToDate', revision: 9 }));
+    expect(screen.getByText('Nothing waits')).toBeVisible();
+  });
+
   it('uses the persisted automatic check preference and sends changes to the shell', async () => {
     initialStatus = { ...base, checkAutomatically: false };
     renderUpdates();

@@ -59,6 +59,12 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
   return <UpdatesContext.Provider value={updater}>{children}</UpdatesContext.Provider>;
 }
 
+/** An update is on its way or waits for a restart: Settings carries a dot until it is dealt with. */
+export function useUpdateAvailable() {
+  const state = useContext(UpdatesContext)?.status?.state;
+  return state === 'available' || state === 'downloading' || state === 'ready';
+}
+
 function statusText(status: UpdateStatus): string {
   switch (status.state) {
     case 'idle': return 'Ready to check for updates.';

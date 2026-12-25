@@ -1,9 +1,9 @@
 import { Icon, type IconName } from './components/Icon';
 import { errorNotice } from './components/ErrorNotice';
 import { PuzzleImportProvider } from './components/PuzzleImport';
-import { UpdatesProvider } from './components/Updates';
+import { UpdatesProvider, useUpdateAvailable } from './components/Updates';
 import { AppLink } from './components/AppLink';
-import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import './App.css';
 import type { PlaySessionRead } from './api/types';
 import { clearActivePlayerId, ensureActivePlayer, getStoredPlayerId, isSavedPlayerUnavailable } from './api/client';
@@ -89,6 +89,11 @@ const sidebarPreferenceKey = 'spot64_sidebar_expanded';
 function sidebarViewport(): SidebarViewport {
   return window.innerWidth < 768 && !isDesktop() ? 'phone' : window.innerWidth < 1200 ? 'compact' : 'wide';
 }
+function SettingsNavigationButton(props: ComponentProps<typeof Button>) {
+  const update = useUpdateAvailable();
+  return <Button {...props} aria-label={update ? 'Settings, update available' : 'Settings'} title={update ? 'Settings, update available' : 'Settings'} data-update-available={update || undefined} />;
+}
+
 function App() {
   useState(initializeAppearance);
   const [puzzleLibraryRevision, setPuzzleLibraryRevision] = useState(0);
@@ -462,11 +467,14 @@ function App() {
           </Button>
         </header>
       <nav id="main-navigation" className="app-nav" aria-label="Main navigation">
-        {navigation.map(([label, path]) => <Button key={path}
-          aria-current={(parentPath ?? pathname) === path ? 'page' : undefined}
-          aria-label={label} title={label} onClick={() => navigate(path)}>
-          <Icon name={label} /><span>{label}</span>
-        </Button>)}
+        {navigation.map(([label, path]) => {
+          const NavButton = path === '/settings' ? SettingsNavigationButton : Button;
+          return <NavButton key={path}
+            aria-current={(parentPath ?? pathname) === path ? 'page' : undefined}
+            aria-label={label} title={label} onClick={() => navigate(path)}>
+            <Icon name={label} /><span>{label}</span>
+          </NavButton>;
+        })}
       </nav>
       </aside>
       </div>

@@ -29,6 +29,7 @@ vi.mock('./components/PuzzleImport', () => ({
 }));
 vi.mock('./components/Updates', () => ({
   UpdatesProvider: ({ children }: { children: ReactNode }) => children,
+  useUpdateAvailable: () => false,
 }));
 
 const originalWidth = window.innerWidth;
