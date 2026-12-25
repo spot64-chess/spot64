@@ -30,7 +30,7 @@ import { BoardWithPanel } from './Layout';
 import { gameMoves, KeyboardHelp, PlayerStrips, SetupBoard } from './PlayTable';
 import { playMoveSound } from '../boardSounds';
 import { CoachQuestions, PlaySetup } from './PlaySetup';
-import { PlayGame, PlayGameControls } from './PlayGame';
+import { PlayBoardLayout, PlayGame, PlayGameControls } from './PlayGame';
 import { PlayResult } from './PlayResult';
 import { PlayGuardWarning, PlayMoveChecks, PlayTools, type AssistanceSource, type AssistanceState } from './PlayTools';
 
@@ -223,7 +223,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
   const previousSession = useRef(currentSessionId);
   const previousInterruption = useRef<CriticalInterruptionRead | null>(null);
   useEffect(() => {
-    if (criticalInterruption && criticalInterruption !== previousInterruption.current) interruptionPanel.current?.focus();
+    if (criticalInterruption && criticalInterruption !== previousInterruption.current) interruptionPanel.current?.focus({ preventScroll: true });
     else if (currentSessionId !== previousSession.current || (!criticalInterruption && previousInterruption.current)) heading.current?.focus();
     previousSession.current = currentSessionId;
     previousInterruption.current = criticalInterruption;
@@ -1440,6 +1440,12 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
 
   const toolsButton = <Button ref={toolsToggle} className="play-tools-toggle" aria-expanded={toolsOpen}
     aria-controls={toolsId} onClick={() => showTools(!toolsOpen)}>Tools</Button>;
+  const players = session ? <PlayerStrips bottom={playerSide} player={playerSide} active={active}
+    bot={bots.find(bot => String(bot.level) === session.opponent_config.bot_level)}
+    thinking={active && !criticalInterruption && (opponentPending || movePending)}
+    moves={moves} fen={boardPosition.fen} turn={chessRef.current.turn()}
+    clock={session.clock} snapshotAt={clockSnapshotAt} onDeadline={onClockDeadline}
+    botAction={beside && active && !criticalInterruption ? toolsButton : undefined} /> : null;
 
   return (
     <div className="play-screen working-screen" data-testid="play-screen">
@@ -1448,12 +1454,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
       {resuming ? <LoadingLine data-testid="resuming-game">Opening your saved game…</LoadingLine> : null}
       {session ? <PlayGame status={session.status} currentPly={currentPly} moves={moves} showPly={showPly}
         flipped={flipped} flip={() => setFlipped(value => !value)} beside={beside} dock={dock}
-        players={<PlayerStrips bottom={playerSide} player={playerSide} active={active}
-          bot={bots.find(bot => String(bot.level) === session.opponent_config.bot_level)}
-          thinking={active && (opponentPending || movePending)}
-          moves={moves} fen={boardPosition.fen} turn={chessRef.current.turn()}
-          clock={session.clock} snapshotAt={clockSnapshotAt} onDeadline={onClockDeadline}
-          botAction={beside && active ? toolsButton : undefined} />}
+        hidden={!!criticalInterruption} players={criticalInterruption ? null : players}
         board={<CoachBoard
         fen={boardPosition.fen} pgn={boardPosition.pgn} frameRef={boardFrame}
         showMoves={false}
@@ -1483,7 +1484,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
             {toolsButton}
           </div> : null} beforeMoves={<>
           {beside && active && session.sparring ? <p>Win this position.</p> : null}
-          {recovery}
+          {!criticalInterruption && recovery}
           {botTurnPending && !movePending && <div className="play-sheet__wait" role="status">
         <Button type="button" onClick={() => void resumeBotTurn()}
           disabled={resigning || takingBack || !online || criticalInterruption !== null}>
@@ -1511,7 +1512,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         onNavigate={onNavigate} canStartNewGame={canStartNewGame} newGame={newGame}
         playAgain={() => void startGame(session)} starting={startingGame} />}
       </>} toolsOpen={active && toolsOpen}
-        tools={active ? <PlayTools id={toolsId} open={toolsOpen} onClose={() => { showTools(false); toolsToggle.current?.focus(); }}>
+        tools={active && !criticalInterruption ? <PlayTools id={toolsId} open={toolsOpen} onClose={() => { showTools(false); toolsToggle.current?.focus(); }}>
             <PlayMoveChecks guardToggle={guardToggle} guardEnabled={guardEnabled} setGuardEnabled={chooseGuard}
               movePending={movePending} resigning={resigning} takingBack={takingBack} clearAssistance={clearAssistance}
               browsing={browsing} assistanceBlocked={assistanceBlocked} assistance={assistance}
@@ -1534,14 +1535,22 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
           {recovery}
         </BoardWithPanel> : recovery}
       {criticalInterruption ? (
-        <div className="play-review" ref={interruptionPanel} tabIndex={-1} role="region" aria-label="Coach review">
-        <CriticalMomentReview
-          lesson={criticalInterruption.lesson}
-          evidence={criticalInterruption}
-          opportunityId={criticalInterruption.opportunity_id}
-          sessionId={criticalInterruption.study_session_id}
-          onComplete={resumeAfterCriticalReview}
-        />
+        <div className="play-review" role="region" aria-label="Coach review">
+          <CriticalMomentReview
+            lesson={criticalInterruption.lesson}
+            evidence={criticalInterruption}
+            opportunityId={criticalInterruption.opportunity_id}
+            sessionId={criticalInterruption.study_session_id}
+            onComplete={resumeAfterCriticalReview}
+            inGame={{ orientation: bottomSide, promptUnderBoard: !beside, renderTable: (board, question) => (
+              <PlayBoardLayout board={board} players={players} beside={beside} panelLabel="Retry controls">
+                <div className="play-question critical-moment-review" data-testid="critical-moment-review" ref={interruptionPanel} tabIndex={-1}>
+                  {question}
+                  {recovery}
+                </div>
+              </PlayBoardLayout>
+            ) }}
+          />
         </div>
       ) : null}
     </div>

@@ -98,9 +98,8 @@
 .play-keys label { display: block; margin-block-start: var(--space-2); }
 .play-offline { color: var(--muted); font-size: var(--type-note); }
 
-.play-screen:has(> .play-game) > h1 { font-size: var(--type-heading); }
-.play-review { order: -1; }
-.play-screen:has(> .play-review) > h1 { order: -2; }
+.play-screen:has(> :is(.play-game, .play-review)) > h1 { font-size: var(--type-heading); }
+.play-question { display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
 
 /* Setup uses the same board column as an active game. It has no Chessground to size it. */
 .play-setup { --board-available-height: calc(100svh - 2 * var(--page-padding) - var(--control) - var(--space-6)); --board-column-rest: 0px; }
@@ -115,6 +114,7 @@
 .app-shell[data-viewport='phone'] .player-setup__launch { grid-template-columns: minmax(0, 1fr) auto; }
 .play-more > section { padding: var(--space-2); }
 
+.play-game[hidden] { display: none; }
 .play-game .board-workspace__board { display: flex; flex-direction: column; gap: var(--space-1); }
 .play-game .board-workspace__board > .coach-board { display: contents; }
 .play-game .board-workspace__board > .coach-board > .coach-board__frame { order: 1; width: 100%; margin-block: 0; }
@@ -125,7 +125,7 @@
 .play-moves { max-height: min(15rem, 32vh); }
 
 @media (min-width: 960px) {
-  .play-screen:has(> .play-game) > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .play-screen:has(> :is(.play-game, .play-review)) > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* Reserve the single status row. Opening board help or showing a hint doesn't shrink the board. */
   .app-canvas .board-workspace.play-game {
     --shell-clearance: 0px;
@@ -142,6 +142,7 @@
   .play-side { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
   .play-side > .play-strips > .play-strip[data-place='top'] { grid-row: 1; gap: var(--space-2); }
   .play-tools-toggle { flex: none; padding-inline: var(--space-2); }
+  .play-question { grid-row: 2; overflow: auto; }
   .play-center { grid-row: 2; display: flex; flex-direction: column; min-height: 0; }
   .play-messages { flex: 0 1 auto; max-block-size: 55%; min-height: 0; overflow: auto; scrollbar-width: thin; }
   .play-messages > :not([hidden], .hint-panel) + :not([hidden], .hint-panel) { margin-block-start: var(--space-2); }
@@ -161,7 +162,7 @@
   .play-moves__number { width: auto; padding-inline: var(--space-2) 0; border: 0; }
   .play-moves__san { min-height: var(--control); padding-inline: var(--space-2); }
 }
-.app-shell[data-viewport='phone'] .play-screen:has(> .play-game) > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app-shell[data-viewport='phone'] .play-screen:has(> :is(.play-game, .play-review)) > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .app-shell[data-viewport='phone'] .play-game .board-workspace__board > .coach-board > .coach-board__frame { width: calc(100% + 2 * var(--page-padding)); }
 .app-shell[data-viewport='phone'] :is(.play-strip, .play-sheet) { border-radius: 0; }
 .app-shell[data-viewport='phone'] .play-clock { font-size: var(--type-heading); min-width: 88px; }
@@ -173,6 +174,7 @@
 }
 @media (max-width: 959px) {
   .play-center, .play-messages, .play-score { display: contents; }
+  .play-question > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .play-settings-link { justify-self: start; border-color: transparent; background: var(--transparent); }
 }
 .play-game .board-annotation-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
