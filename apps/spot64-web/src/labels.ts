@@ -1,7 +1,7 @@
 // The one place that turns codes into words. Components call these instead of
 // formatting codes themselves; the spot64-ui/no-code-words lint rule enforces it.
 
-import type { GameMoveReviewRead } from './api/types';
+import type { GameMoveReviewRead, ReviewBand } from './api/types';
 
 /** Earlier versions persisted a placeholder for players who gave no name. */
 export function playerDisplayName(name: string | null | undefined): string | null {
@@ -46,6 +46,12 @@ export function numberedMove(fen: string, san: string, offset = 0): string {
   const fields = fen.split(' ');
   const halfMove = offset + (fields[1] === 'b' ? 1 : 0);
   return `${Number(fields[5]) + Math.floor(halfMove / 2)}${halfMove % 2 ? '...' : '.'} ${san}`;
+}
+
+const GRADES = { inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' } as const;
+
+export function reviewGrade(band: ReviewBand | null | undefined) {
+  return band === 'inaccuracy' || band === 'mistake' || band === 'blunder' ? GRADES[band] : undefined;
 }
 
 /** The task of a retry: the move to beat, and what the lesson asks of a better one ("one that does not allow checkmate"). */

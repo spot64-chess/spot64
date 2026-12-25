@@ -9,12 +9,18 @@ export function useDeskHeight(desk: RefObject<HTMLElement | null>): void {
     const measure = () => element.style.setProperty('--desk-height', `${frame.offsetHeight}px`);
     // Before the first paint, so that the panes open at their height.
     measure();
-    const observer = new ResizeObserver(() => {
-      // The next frame, so that the panes' own resize is not part of this one.
-      cancelAnimationFrame(update);
-      update = requestAnimationFrame(measure);
-    });
     let update = 0;
+    let opened = false;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(update);
+      // The sidebar can close as the desk opens, and the board grows before its first paint.
+      if (!opened) measure();
+      // Afterwards the next frame, so that the panes' own resize is not part of this one.
+      update = requestAnimationFrame(() => {
+        opened = true;
+        measure();
+      });
+    });
     observer.observe(frame);
     return () => {
       observer.disconnect();

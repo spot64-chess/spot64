@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { Chess } from 'chess.js';
 import { attachScreenshot } from './screenshot';
 import { prepareToday } from './today';
+import { checkFen } from './game-analysis';
 import { makeGameReview } from '../../src/components/review.test-fixtures';
 
 test.use({ hasTouch: true });
@@ -58,6 +59,10 @@ test('keyboard-only analysis entry, errors, all promotions and direct board posi
   await expect(page.getByRole('list', { name: 'Pieces by square' })).toContainText('e4: White pawn');
   const fen = page.getByPlaceholder('Paste FEN here');
   for (const piece of ['queen', 'rook', 'bishop', 'knight']) {
+    await tabTo(page, page.getByRole('button', { name: 'Analysis tools' }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'Load position' })).toBeFocused();
+    await page.keyboard.press('Enter');
     await tabTo(page, fen);
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.insertText('8/4P3/8/8/8/8/8/k6K w - - 0 1');
@@ -230,7 +235,9 @@ test.describe('touch move entry without dragging', () => {
     const box = (await board.boundingBox())!;
     await page.touchscreen.tap(box.x + box.width * 4.5 / 8, box.y + box.height * 6.5 / 8);
     await page.touchscreen.tap(box.x + box.width * 4.5 / 8, box.y + box.height * 4.5 / 8);
-    await expect(page.getByPlaceholder('Paste FEN here')).toHaveValue(/4P3/);
+    const game = new Chess();
+    game.move('e4');
+    await checkFen(page, game.fen());
     await reflow(page);
     await attachScreenshot(page, testInfo, 'white-touch-landscape', { fullPage: true });
   });

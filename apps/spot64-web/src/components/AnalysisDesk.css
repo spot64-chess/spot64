@@ -1,132 +1,54 @@
-/* Review and analysis: the panel, the board with its bars, and the notation with the engine. */
+/* The board and its controls set the height of the desk. Only panes that contain more moves scroll. */
 .app-canvas .analysis-desk.board-workspace {
   --bar: 18px;
   --under-board: calc(2 * var(--control) + var(--space-2));
-  --desk-panes: max(480px, calc(var(--desk-height, 600px) + 50px));
+  --desk-panes: calc(var(--desk-height, 520px) + var(--under-board));
   gap: var(--space-4);
 }
-.analysis-desk__table { display: contents; }
 .analysis-desk .board-workspace__board { position: relative; padding-inline-start: calc(var(--bar) + var(--space-2)); }
-.analysis-desk__panel { position: relative; display: grid; align-content: start; gap: var(--space-4); min-width: 0; }
-.analysis-desk__tools { display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
-.analysis-desk__tools > p { margin: 0; }
+.analysis-screen .analysis-desk > .board-workspace__side.ui-panel { display: block; min-width: 0; padding: var(--space-2); }
+.analysis-desk .analysis-table { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.analysis-desk .analysis-table > * { flex: none; min-width: 0; margin: 0; }
+.analysis-desk .analysis-table > .analysis-notation { flex: 1 1 0; min-height: 0; }
+.analysis-desk .analysis-table > .analysis-engine { flex: 0 1 auto; max-height: 56%; min-height: 0; }
+.analysis-desk .evaluation-graph { padding: var(--space-1) var(--space-2) var(--space-2); }
+.analysis-desk .evaluation-graph__plot { height: calc(var(--control) + var(--space-4)); }
 
-/* The table panes end with the controls below the board. */
-.analysis-desk .analysis-table.ui-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  height: var(--desk-panes);
-  padding: var(--space-2);
-  background: var(--surface);
-  border-color: var(--line);
-  border-radius: var(--radius);
-
-}
-.analysis-table > * { flex: none; margin: 0; }
-.analysis-table > .analysis-notation { flex: 1 1 0; min-height: 190px; }
-.analysis-table > .analysis-engine { flex: 0 1 auto; max-height: 52%; min-height: 0; }
-
-.analysis-desk .analysis-health.ui-panel { padding: var(--space-3) var(--space-4); }
-.analysis-health > .working-controls__section { padding: 0; border: 0; gap: var(--space-1); }
-.analysis-health h3 { margin: 0; }
-.analysis-health .position-health__table col.position-health__name { width: 8.6em; }
-.analysis-health p { margin: 0; }
-.analysis-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.analysis-fen { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-1) var(--space-2); }
-.analysis-fen > :is(h3, p) { grid-column: 1 / -1; margin: 0; }
-.analysis-fen input { font-family: var(--mono); font-size: var(--type-note); }
-
-.key-help dl { display: grid; gap: var(--space-1); margin: 0; }
-.key-help dl > div { display: grid; grid-template-columns: 8rem 1fr; }
-.key-help dd { margin: 0; }
-.key-help kbd { display: inline-block; min-width: 24px; padding: 0 var(--space-1); color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font: 600 var(--type-note)/20px var(--sans); text-align: center; }
-@media (hover: none) and (pointer: coarse) { .key-help { display: none; } }
-
-.key-help label { font-size: var(--type-note); }
-/* Board first, on two columns. The panel follows below in one column, with the position's actions
-   in a row above Position health, so neither ends in empty space. */
 @media (min-width: 960px) {
-  .app-canvas .analysis-desk.board-workspace { grid-template-columns: minmax(0, calc(max(380px, min(var(--board-max), calc(var(--board-available-height, 800px) - var(--under-board)))) + var(--bar) + var(--space-2))) minmax(340px, 1fr); }
-  .analysis-desk__panel { grid-column: 1 / -1; }
-  .analysis-desk:not([data-panel='beside']) > .analysis-desk__panel { grid-template-columns: minmax(0, 1fr); }
-  .analysis-desk:not([data-panel='beside']) > .analysis-desk__panel > .analysis-health { order: 1; }
-  /* Beside the board, Position health and the tools stack: side by side, the tools end far above it. */
-  .analysis-desk[data-panel='beside'] .analysis-desk__panel:has(> .analysis-health) { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .app-canvas .analysis-desk.board-workspace {
+    grid-template-columns: minmax(0, min(calc(100% - 344px), calc(max(380px, min(var(--board-max), calc(var(--board-available-height, 800px) - var(--under-board)))) + var(--bar) + var(--space-2)))) minmax(0, 1fr);
+  }
+  .analysis-desk > .board-workspace__side { height: var(--desk-panes); }
+  .analysis-desk .analysis-table { height: 100%; }
+  .analysis-desk .analysis-notation:has(.analysis-annotate[open]) { min-height: 200px; }
+  .analysis-desk .analysis-notation > .notation-body { min-height: var(--control); }
 }
-/* The Analysis Board keeps two columns at every desktop width: its panel is short, so it follows the
-   panes beside the board, and the board takes the height of the window. Nothing scrolls on its own;
-   an opened panel lengthens the page. */
-@media (min-width: 960px) {
-  .analysis-desk[data-panel='beside'] .board-workspace__side { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: var(--desk-panes); }
-  .analysis-desk[data-panel='beside'] .analysis-table.ui-panel { flex: 1 0 auto; height: auto; }
-  /* All three engine lines stay in sight, and an explanation scrolls inside the engine pane. */
-  .analysis-desk[data-panel='beside'] .analysis-table > .analysis-engine { flex: 0 0 auto; max-height: 360px; }
-  /* The moves always keep about five rows of their own, more while Annotate is open: a long
-     game scrolls inside them, and a panel that does not fit lengthens the page instead. */
-  .analysis-desk[data-panel='beside'] .analysis-table > .analysis-notation { min-height: 240px; }
-  .analysis-desk[data-panel='beside'] .analysis-table > .analysis-notation:has(.analysis-annotate[open]) { min-height: 320px; }
-  .analysis-desk[data-panel='beside'] .evaluation-graph { padding: var(--space-1) var(--space-2) var(--space-2); }
-  .analysis-desk[data-panel='beside'] .evaluation-graph__plot { height: var(--control); }
-  .analysis-desk[data-panel='beside'] .analysis-desk__panel { flex: none; gap: var(--space-3); }
-}
-/* Three columns: nothing on the desk needs the page to scroll. The panel has its own scroll. */
-@media (min-width: 1280px) {
-  .app-canvas .analysis-desk.board-workspace:not([data-panel='beside'], :has([data-board-anchor]:not([hidden]))) { grid-template-columns: minmax(248px, 1fr) minmax(0, calc(max(380px, min(var(--board-max), calc(var(--board-available-height, 800px) - var(--under-board)), calc(100vw - 840px))) + var(--bar) + var(--space-2))) minmax(344px, 1.5fr); }
-  .analysis-desk:not([data-panel='beside'], :has([data-board-anchor]:not([hidden]))) > .analysis-desk__panel { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); max-height: var(--desk-panes); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); padding-inline-end: var(--space-1); }
-  .analysis-desk > .analysis-desk__panel > * { min-width: 0; }
-  .analysis-desk:not([data-panel='beside'], :has([data-board-anchor]:not([hidden]))) > .analysis-desk__panel > .analysis-health { order: 0; }
-  .analysis-screen:has(.analysis-desk) > .analysis-header { min-height: var(--control); }
-  .analysis-screen:has(.analysis-desk) > .analysis-header > .analysis-header__title { flex: 0 1 auto; }
-}
+
 @media (max-width: 959px) {
-  .app-canvas .analysis-desk.board-workspace { display: block; }
-  .analysis-desk__table { display: flex; flex-direction: column; gap: var(--space-2); }
-  .analysis-desk :is(.board-workspace__board, .board-workspace__side, .owned-review-board, .analysis-table.ui-panel, .owned-review-board > .coach-board, .board-workspace__board > .coach-board) { display: contents; }
+  .app-canvas .analysis-desk.board-workspace { display: flex; flex-direction: column; gap: var(--space-2); }
+  .analysis-desk :is(.board-workspace__board, .analysis-desk__position, .analysis-desk__position > .coach-board, .analysis-table) { display: contents; }
+  .analysis-screen .analysis-desk > .board-workspace__side.ui-panel { display: contents; }
   .analysis-desk .coach-board__frame { order: 1; margin: 0; align-self: center; max-width: min(var(--board-max), calc(100svh - var(--shell-clearance, 0px) - var(--space-8))); }
   .analysis-desk .evaluation-bar { order: 2; align-self: center; }
-  .analysis-desk .replay-rail { order: 3; }
-  .analysis-desk .analysis-table > * { order: 4; }
-  .analysis-desk .coach-board > :not(.coach-board__frame, .replay-rail) { order: 5; }
-  .analysis-desk .analysis-notation { max-height: none; }
-  .analysis-desk__panel { margin-top: var(--space-4); }
-  .analysis-desk[data-panel='beside'] .analysis-desk__panel { order: 6; }
-  /* The line that says where the analysis is and who is better follows the board. */
-  .analysis-desk[data-panel='beside'] .coach-board > .coach-board__foot { order: 2; }
+  .analysis-desk .coach-board__foot { order: 3; align-self: stretch; }
+  .analysis-desk .replay-rail { order: 4; }
+  .analysis-desk .analysis-table > * { order: 5; align-self: stretch; }
+  .analysis-desk .analysis-table > .analysis-notation { flex: none; min-height: 0; }
+  .analysis-desk .analysis-notation .notation-body { max-height: 220px; }
 }
 
-/* Phone: the board, then the moves as running text. The bar under the board is the toolbar at the foot of the window. */
-.app-shell[data-viewport='phone'] .analysis-desk .replay-rail { position: fixed; inset: auto 0 var(--phone-navigation); z-index: 5; justify-content: space-around; min-height: var(--phone-board-controls); padding: 0 var(--space-2); border: 0; border-top: 1px solid var(--accent); border-radius: 0; }
-/* Buttons share the width; the minimum fits the seven of Review and Analysis Board on a 320 px phone. */
+.app-shell[data-viewport='phone'] .analysis-desk { gap: 0; }
+.app-shell[data-viewport='phone'] .analysis-desk .replay-rail { position: fixed; inset: auto 0 var(--phone-navigation); z-index: 5; justify-content: space-around; min-height: var(--phone-board-controls); padding: 0 calc(var(--space-8) + var(--space-3) + var(--space-2)) 0 var(--space-2); border: 0; border-top: 1px solid var(--accent); border-radius: 0; }
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > button { flex: 1 1 0; min-height: 55px; min-width: 36px; }
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > :is([data-step='First'], [data-step='Last'], .replay-rail__slider) { display: none; }
-.app-shell[data-viewport='phone'] .analysis-desk .replay-rail > .replay-rail__phone { display: grid; }
-.app-shell[data-viewport='phone'] .analysis-desk__table { gap: 0; }
-.app-shell[data-viewport='phone'] .analysis-screen > .analysis-header .analysis-header__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.app-shell[data-viewport='phone'] .analysis-screen:has(.analysis-desk) { gap: 0; }
 .app-shell[data-viewport='phone'] .analysis-desk .evaluation-bar { height: 12px; border-radius: 0; margin-inline: calc(-1 * var(--page-padding)); width: calc(100% + 2 * var(--page-padding)); max-width: 100vw; align-self: auto; }
 .app-shell[data-viewport='phone'] .analysis-desk .evaluation-bar__score { font-size: var(--type-note); }
-.app-shell[data-viewport='phone'] .analysis-screen .analysis-desk .analysis-table > * { flex: none; max-width: none; max-height: none; margin-inline: calc(-1 * var(--page-padding)); border-inline: 0; border-radius: 0; box-shadow: none; }
-.app-shell[data-viewport='phone'] .analysis-desk .analysis-engine:has([role='switch'][aria-checked='false']) { display: none; }
+.app-shell[data-viewport='phone'] .analysis-desk .analysis-table > * { max-width: none; margin-inline: calc(-1 * var(--page-padding)); border-inline: 0; border-radius: 0; box-shadow: none; }
 .app-shell[data-viewport='phone'] .analysis-desk .analysis-notation { border-block: 0; background: var(--surface); }
 .app-shell[data-viewport='phone'] .analysis-desk .evaluation-graph { padding-inline: var(--page-padding); border-bottom: 0; }
-.app-shell[data-viewport='phone'] .analysis-desk .coach-board__foot { padding-block: var(--space-1); }
+.app-shell[data-viewport='phone'] .analysis-desk .coach-board__foot { padding-block: var(--space-1); min-height: calc(var(--control) + 2 * var(--space-1)); }
+.app-shell[data-viewport='phone'] [data-testid='standard-analysis'] .analysis-desk .coach-board__foot > [role='status'] { align-self: stretch; padding-block-start: var(--space-1); }
 .app-shell[data-viewport='phone'] .analysis-desk .coach-board__entry:is([data-open], :focus-within) { position: fixed; inset: auto 0 var(--shell-clearance); z-index: 6; border-radius: 0; }
-/* The choice of a variant and the refresh are not part of the game, so they follow it. */
-.app-shell[data-viewport='phone'] .analysis-screen:has(.analysis-desk) > .analysis-header { order: 2; margin-top: var(--space-4); }
-/* More: the tools of the position, over the toolbar. */
-.app-shell[data-viewport='phone'] .analysis-desk__tools { display: none; }
-.app-shell[data-viewport='phone'] .analysis-desk[data-more] .analysis-desk__tools { display: grid; position: fixed; inset: auto 0 var(--shell-clearance); z-index: 4; max-height: 70svh; overflow-y: auto; padding: var(--space-4); background: var(--surface); border-top: 1px solid var(--line); box-shadow: var(--shadow); }
-.app-shell[data-viewport='phone'] .analysis-desk__panel .ui-panel { padding: var(--space-3) 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
-@media (min-height: 640px) {
+@media (min-height: 600px) {
   .app-shell[data-viewport='phone'][data-board] .analysis-desk .coach-board__frame { position: sticky; top: 48px; z-index: 2; }
-}
-@media (min-width: 1280px) {
-  .analysis-desk__tools .analysis-tools > button, .analysis-fen > button { padding-inline: var(--space-2); font-size: var(--type-note); }
-  .analysis-desk__panel .review-summary { gap: var(--space-1) var(--space-4); }
-  .analysis-desk__panel .review-band-counts { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
-  .analysis-desk__panel h3 { font-size: var(--type-heading); }
-  .analysis-desk__panel .ui-panel { padding: var(--space-3); }
-  .analysis-desk__panel :is(.review-key-moments, .review-good) p { font-size: var(--type-body); line-height: 1.5; }
 }

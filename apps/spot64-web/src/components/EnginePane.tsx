@@ -1,5 +1,5 @@
 import { numberedMove } from '../labels';
-import { useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Chess } from 'chess.js';
 import type { PositionExplanationClaim, SentenceEvidence, Visualization } from '../api/types';
 import type { Engine } from './useEngine';
@@ -12,6 +12,7 @@ import './EnginePane.css';
 
 interface Props {
   engine: Engine;
+  title?: ReactNode;
   /** The position the lines start from: it numbers their moves. */
   fen: string;
   onPlay: (moves: string[]) => void;
@@ -59,7 +60,7 @@ function moveAlong(event: KeyboardEvent<HTMLElement>) {
 }
 
 /** One row per line: the score, then the moves. A row opens to show a long line. */
-export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinnedSentence, board }: Props) {
+export function EnginePane({ engine, title, fen, onPlay, onPreview, selectedClaim, pinnedSentence, board }: Props) {
   const { evaluation, explanation } = engine;
   const [hovered, setHovered] = useState<PositionExplanationClaim | null>(null);
   const [opened, setOpened] = useState<{ of: unknown; lines: number[] } | null>(null);
@@ -91,12 +92,15 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinn
 
   return <section className="analysis-engine" data-testid="multipv-lines" aria-label="Engine evaluation" aria-busy={evaluation.state === 'loading'}>
     <header className="analysis-engine__header">
-      <h3>Engine<span className="visually-hidden"> evaluation</span></h3>
-      <p className="meta">{depth ? `Depth ${depth}` : evaluation.state === 'loading' ? 'Thinking…' : ''}</p>
+      {title ?? <h3>Engine<span className="visually-hidden"> evaluation</span></h3>}
+      {title === undefined && <p className="meta">{depth ? `Depth ${depth}` : evaluation.state === 'loading' ? 'Thinking…' : ''}</p>}
       {lines.length > 0 && <Button onClick={() => { onPreview(null); void engine.explain(); }} disabled={explanation.state === 'loading'}>
         {explanation.state === 'ready' ? 'Explain lines again' : 'Explain lines'}
       </Button>}
-      <Button type="button" className="engine-switch" role="switch" aria-checked={on} aria-label="Engine" onClick={() => { onPreview(null); engine.toggle(); }} />
+      <div className="engine-switch-group">
+        {title !== undefined && <span>Engine</span>}
+        <Button type="button" className="engine-switch" role="switch" aria-checked={on} aria-label="Engine" onClick={() => { onPreview(null); engine.toggle(); }} />
+      </div>
     </header>
     <p className="visually-hidden">White perspective: positive favours White; negative favours Black. M means mate.</p>
     <p id={keysHint} className="visually-hidden">The left and right arrow keys move along a line.</p>

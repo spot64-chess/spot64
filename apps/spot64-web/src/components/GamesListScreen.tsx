@@ -177,10 +177,12 @@ export function GamesListScreen({ onOpenGame, onAnalysePosition, onImportGames, 
 
   return (
     <section className="working-screen games-screen" data-testid="games-list-screen">
-      <header className="place-heading">
+      <header className="games-heading">
         <h1>Your games</h1>
-        <AppLink path="/analysis" onNavigate={onAnalysePosition}>Analyse a position</AppLink>
-        <AppLink path="/import" onNavigate={onImportGames}>Import games</AppLink>
+        <div>
+          <AppLink className="btn" path="/analysis" onNavigate={onAnalysePosition}>Analyse a position</AppLink>
+          <AppLink className="btn" path="/import" onNavigate={onImportGames}>Import games</AppLink>
+        </div>
       </header>
       {loading && games.length === 0 && <LoadingLine>Loading games…</LoadingLine>}
       {error && <div className="error" role="alert"><p>{error}</p>{games.length > 0 && nextCursor ? <Button onClick={() => void loadGames(nextCursor)}>Retry</Button> : null}</div>}

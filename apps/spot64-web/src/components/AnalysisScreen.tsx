@@ -14,13 +14,15 @@ import { readHealthPanel } from '../healthPanel';
 import { ANNOTATION_SYMBOLS, analysisMoveLabel, analysisReplay, annotateMove, commitAnalysisMoves, createAnalysisTree, deleteMove, exportAnalysisPgn, promoteVariation, type AnalysisTree } from './analysisTree';
 import { loadAnalysis, saveAnalysis } from './analysisStorage';
 import { AnalysisDesk } from './AnalysisDesk';
+import { AnalysisKeyboard, useAnalysisControls } from './AnalysisKeyboard';
+import { downloadGame } from './analysisFiles';
 import { EnginePane } from './EnginePane';
 import { EvaluationGraph } from './EvaluationGraph';
 import { NotationFrame, NotationPane } from './NotationPane';
 import { evaluationLabel, evaluationVerdict, finishedProbability, lineProbability } from './evaluation';
 import { evaluationError, useEngine, type Evaluation } from './useEngine';
 import { useLineKeys } from './useLineKeys';
-import { Button, Field, LoadingLine, Panel } from './Primitives';
+import { Button, Dialog, Field, LoadingLine, Menu } from './Primitives';
 import './WorkingScreens.css';
 import './AnalysisScreen.css';
 
@@ -68,6 +70,7 @@ export function AnalysisScreen({ gameId, initialPly, onPlayFromHere, onGameDelet
 function FreeAnalysis({ onPlayFromHere }: Pick<AnalysisScreenProps, 'onPlayFromHere'>) {
   const [variant, setVariant] = useState<VariantName>('chess');
   const [pending, setPending] = useState<VariantName>('chess');
+  const [variantsOpen, setVariantsOpen] = useState(false);
   // Opening a board disables its button; focus goes to the board opened, not the page.
   const title = useRef<HTMLHeadingElement>(null);
   const boardHeading = useRef<HTMLHeadingElement>(null);
@@ -77,27 +80,35 @@ function FreeAnalysis({ onPlayFromHere }: Pick<AnalysisScreenProps, 'onPlayFromH
     shown.current = variant;
     (variant === 'chess' ? title : boardHeading).current?.focus();
   }, [variant]);
+  const openVariants = () => { setPending(variant); setVariantsOpen(true); };
   return <div className="analysis-screen working-screen">
-    <header className="analysis-header">
-      <div className="analysis-header__title">
-        <h2 ref={title} tabIndex={-1}>Analysis board</h2>
-        {variant !== 'chess' && <h3 ref={boardHeading} tabIndex={-1}>{VARIANT_NAMES[variant]} board</h3>}
-      </div>
-      <form className="analysis-header__variant" aria-label="Choose a variant" onSubmit={event => { event.preventDefault(); setVariant(pending); }}>
-        <label htmlFor="analysis-variant">Variant</label>
-        <select id="analysis-variant" aria-describedby="analysis-variant-note" value={pending} onChange={event => setPending(event.target.value as VariantName)}>
+    <FreeAnalysisBoard onPlayFromHere={onPlayFromHere} hidden={variant !== 'chess'} openVariants={openVariants} title={title} />
+    {variant !== 'chess' && <>
+      <header className="analysis-header">
+        <div className="analysis-header__title"><h2 ref={boardHeading} tabIndex={-1}>{VARIANT_NAMES[variant]} board</h2></div>
+        <Menu label="Analysis tools" actions={[{ label: 'Choose variant', onSelect: openVariants }]} />
+      </header>
+      <VariantAnalysisBoard key={variant} variant={variant} />
+    </>}
+    {variantsOpen && <Dialog open title="Choose variant" onClose={() => setVariantsOpen(false)}>
+      <form className="analysis-tool-form" onSubmit={event => {
+        event.preventDefault(); setVariantsOpen(false); setVariant(pending);
+      }}>
+        <label htmlFor="analysis-board-variant">Variant</label>
+        <select id="analysis-board-variant" value={pending} onChange={event => setPending(event.target.value as VariantName)}>
           {(Object.keys(VARIANT_NAMES) as VariantName[]).map(name => <option key={name} value={name}>{VARIANT_NAMES[name]}</option>)}
         </select>
-        <Button type="submit" disabled={pending === variant}>Open {VARIANT_NAMES[pending]} board</Button>
-        <p id="analysis-variant-note" className="meta" data-quiet={pending === variant ? 'true' : undefined}>Your moves stay on the Standard board. Other boards start again when you reopen them.</p>
+        <Button variant="primary" type="submit" disabled={pending === variant}>Open {VARIANT_NAMES[pending]} board</Button>
       </form>
-    </header>
-    <FreeAnalysisBoard onPlayFromHere={onPlayFromHere} hidden={variant !== 'chess'} />
-    {variant !== 'chess' && <VariantAnalysisBoard key={variant} variant={variant} />}
+    </Dialog>}
   </div>;
 }
 
-function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps, 'onPlayFromHere'> & { hidden: boolean }) {
+function FreeAnalysisBoard({ onPlayFromHere, hidden, openVariants, title }: Pick<AnalysisScreenProps, 'onPlayFromHere'> & {
+  hidden: boolean;
+  openVariants: () => void;
+  title: React.RefObject<HTMLHeadingElement | null>;
+}) {
   const fenField = useRef<HTMLInputElement>(null);
   const boardFrame = useRef<HTMLDivElement>(null);
   const revision = useRef(0);
@@ -110,6 +121,8 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
   const fen = tree.nodes[selected].fen;
   const replay = useMemo(() => analysisReplay(tree, selected), [tree, selected]);
   const [status, setStatus] = useState<'loaded' | 'copied' | null>(null);
+  const [tool, setTool] = useState<'position' | 'health' | 'keyboard' | null>(null);
+  const [showGraph, setShowGraph] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
   const [lineError, setLineError] = useState<ReactNode>(null);
@@ -176,10 +189,12 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
     const candidateFen = nextTree.nodes[0].fen;
     setError(null);
     setStatus(null);
+    setTool(null);
     const accept = (result: Extract<Evaluation, { state: 'ready' | 'error' }>) => {
       selectPosition(nextTree, 0);
       engine.accept(revision.current, result);
       setStatus('loaded');
+      setTool(null);
     };
     try {
       const playerId = await ensurePlayerAuthorization(getOrCreatePlayerId());
@@ -197,12 +212,13 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
         // A busy engine: load the position and let the board ask the engine again, as after a move.
         selectPosition(nextTree, 0);
         setStatus('loaded');
+        setTool(null);
       } else {
         setStatus(null);
         setError(caught instanceof ApiRequestError && caught.status === 422
           ? errorNotice(caught, 'check this FEN', 'Invalid FEN.')
           : errorNotice(caught, 'check this FEN'));
-        fenField.current?.focus();
+        setTool('position');
       }
     }
   };
@@ -219,6 +235,8 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
     } finally { setLoading(false); }
   };
 
+  const controls = useAnalysisControls(() => { setPreview(null); engine.toggle(); }, hidden);
+  const openTool = (next: typeof tool) => { setError(null); setTool(next); };
   const node = tree.nodes[selected];
   const board = shownLine ?? replay;
   const probability = ended ?? (best ? lineProbability(best) : chances[fen] ?? null);
@@ -226,13 +244,30 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
   const points = replay.path.map(id => ({
     id, label: analysisMoveLabel(tree, id), probability: finishedProbability(tree.nodes[id].fen) ?? chances[tree.nodes[id].fen] ?? null,
   }));
+  const canGraph = points.filter(point => point.probability !== null).length > 1;
   // `display: contents` keeps the board's parts direct children of the screen's grid.
   return <div data-testid="standard-analysis" style={{ display: hidden ? 'none' : 'contents' }}>
-    {lineError && <p role="alert">{lineError}</p>}
-    <AnalysisDesk title="Analysis board" hidden={hidden} probability={probability} score={score} panesLabel="Analysis controls" panelBeside
+    <header className="analysis-header">
+      <div className="analysis-header__title"><h2 ref={title} tabIndex={-1}>Analysis board</h2></div>
+      <Menu label="Analysis tools" actions={[
+        { label: 'Load position', onSelect: () => openTool('position') },
+        { label: 'Copy position (FEN)', onSelect: () => {
+          void navigator.clipboard.writeText(fen).then(() => setStatus('copied'))
+            .catch(cause => setError(errorNotice(cause, 'copy this position')));
+        } },
+        { label: 'Download game (PGN)', onSelect: () => downloadGame(exportAnalysisPgn(tree)) },
+        { label: 'Choose variant', onSelect: openVariants },
+        ...(readHealthPanel() ? [{ label: 'Position health', onSelect: () => openTool('health') }] : []),
+        { label: 'Play from here', disabled: loading || !onPlayFromHere, onSelect: () => void playFromHere() },
+        { label: showGraph ? 'Hide win graph' : 'Show win graph', disabled: !canGraph && !showGraph, onSelect: () => setShowGraph(show => !show) },
+        { label: 'Keyboard', onSelect: () => openTool('keyboard') },
+      ]} />
+    </header>
+    {(lineError || (error && tool !== 'position')) && <div className="analysis-tool-error" role="alert">{lineError || error}</div>}
+    <AnalysisDesk chromeTitle="Analysis board" hidden={hidden} probability={probability} score={score} panesLabel="Analysis controls"
+      desk={controls.desk} flipped={controls.flipped} onFlip={controls.flip}
       replayLabel="Replay navigation" tree={tree} selected={selected} onSelect={id => selectPosition(tree, id)}
-      engineOn={evaluation.state !== 'off'} onEngine={() => { setPreview(null); engine.toggle(); }}
-      board={(bar, flipped) => <CoachBoard controls={bar} flipped={flipped} editableReplay fen={tree.nodes[0].fen} pgn={board.pgn} preview={shownLine !== null}
+      board={bar => <CoachBoard controls={bar} flipped={controls.flipped} editableReplay fen={tree.nodes[0].fen} pgn={board.pgn} preview={shownLine !== null}
         selectedPly={board.selectedPly} onSelectedPlyChange={ply => selectPosition(tree, replay.path[ply])}
         positionLabel={selected === 0 ? 'Start position.' : `After ${analysisMoveLabel(tree, selected)}.`}
         verdict={ended === null && best ? evaluationVerdict(best) : null}
@@ -269,41 +304,25 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
             <NotationPane tree={tree} selected={selected} onSelect={id => selectPosition(tree, id)} initial aria-label="Retained variations" />
           </NotationFrame>
         </section>
-        {/* One scored position draws no line: the graph waits for a second. */}
-        {points.filter(point => point.probability !== null).length > 1 && <EvaluationGraph title="White win probability" testId="analysis-graph-ply"
+        {showGraph && canGraph && <EvaluationGraph title="White win probability" testId="analysis-graph-ply"
           selected={selected} onSelect={id => selectPosition(tree, id)} points={points} />}
-      </>}
-      panel={readHealthPanel() && <Panel className="analysis-health">
-        <PositionHealthPanel summary fen={fen} previousFen={node.parent === null ? null : tree.nodes[node.parent].fen} />
-      </Panel>}
-      tools={<>
-        <section className="analysis-tools" aria-label="Use this position">
-          <Button variant="primary" onClick={playFromHere} disabled={loading || !onPlayFromHere} data-testid="play-from-here">{loading ? 'Starting...' : 'Play from here'}</Button>
-          <Button onClick={() => {
-            const url = URL.createObjectURL(new Blob([exportAnalysisPgn(tree)], { type: 'text/plain' }));
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = 'analysis.pgn';
-            link.click();
-            URL.revokeObjectURL(url);
-          }}>Download PGN</Button>
-          <Button onClick={() => {
-            void navigator.clipboard.writeText(fen)
-              .then(() => setStatus('copied'))
-              .catch(() => setError('Could not copy FEN.'));
-          }}>Copy FEN</Button>
-        </section>
-        <section className="analysis-fen" aria-label="FEN setup">
-          <Field ref={fenField} label="FEN" id="analysis-fen" type="text" value={fenInput} onChange={event => setFenInput(event.target.value)} placeholder="Paste FEN here"
-            aria-describedby="analysis-fen-note" />
-          <Button onClick={handleLoadFen} disabled={loading}>Load FEN</Button>
-          <p id="analysis-fen-note" className="analysis-fen__note">Loading a position replaces these moves.</p>
-        </section>
-        {error && <p role="alert">{error}</p>}
-        <p role="status" className={status === 'copied' ? 'analysis-status' : 'visually-hidden'}>
-          {status === 'loaded' ? `New position. ${fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move.` : status === 'copied' ? 'FEN copied.' : null}
-        </p>
-        {loading && <LoadingLine>Loading position…</LoadingLine>}
       </>} />
+    {tool === 'health' && <Dialog open title="Position health" onClose={() => openTool(null)}>
+      <PositionHealthPanel summary fen={fen} previousFen={node.parent === null ? null : tree.nodes[node.parent].fen} />
+    </Dialog>}
+    {tool === 'keyboard' && <AnalysisKeyboard onClose={() => openTool(null)} enabled={controls.enabled} onChange={controls.change} />}
+    {tool === 'position' && <Dialog open title="Load position" onClose={() => {
+      loadGeneration.current += 1; setLoading(false); openTool(null);
+    }} description="Loading a position replaces these moves.">
+      <form className="analysis-tool-form" onSubmit={event => { event.preventDefault(); void handleLoadFen(); }}>
+        <Field ref={fenField} autoFocus label="FEN" id="analysis-fen" type="text" value={fenInput} onChange={event => setFenInput(event.target.value)} placeholder="Paste FEN here" />
+        {error && <div role="alert">{error}</div>}
+        <Button variant="primary" type="submit" disabled={loading}>Load FEN</Button>
+        {loading && <LoadingLine>Loading position…</LoadingLine>}
+      </form>
+    </Dialog>}
+    <p role="status" className="visually-hidden">
+      {status === 'loaded' ? `New position. ${fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move.` : status === 'copied' ? 'Position copied.' : null}
+    </p>
   </div>;
 }

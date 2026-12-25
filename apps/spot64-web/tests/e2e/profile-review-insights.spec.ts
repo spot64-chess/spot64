@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { makeGameReview } from '../../src/components/review.test-fixtures';
 import { prepareToday } from './today';
+import { reviewBoardStatus } from './game-analysis';
 
 test.beforeEach(async ({ page }) => { await prepareToday(page); });
 
@@ -24,14 +25,15 @@ test('Good moment selects the actual board while mistake retries remain availabl
   await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: review }));
   await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
   await page.goto(`/games/${gameId}/analysis`);
-  await page.getByRole('button', { name: '4. Qxf7#', exact: true }).click();
+  await page.getByTestId('review-move-7').click();
   await expect(page.getByTestId('review-move-7')).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByTestId('review-selected-position')).toContainText('4. Qxf7#');
+  await expect(reviewBoardStatus(page)).toContainText('4. Qxf7#');
   const board = page.getByTestId('review-board');
   await expect.poll(() => board.locator('piece.white.queen').evaluateAll(pieces =>
     pieces.some(piece => (piece as HTMLElement & { cgKey?: string }).cgKey === 'f7'),
   )).toBe(true);
+  await expect(page.getByRole('region', { name: 'Your mistakes' })).toContainText('The stored source analysis proves mate.');
+  await page.getByRole('radio', { name: /^2[.] Bc4/ }).check();
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '2. Bc4', exact: true }).click();
   await expect(page.getByTestId('review-move-3')).toHaveAttribute('aria-current', 'step');
 });

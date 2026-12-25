@@ -45,6 +45,9 @@ for (const outcome of ['legal', 'illegal', 'cancelled'] as const) {
   });
 }
 
+import { reviewBoardStatus } from './game-analysis';
+
+
 test('Analysis and Review drawing and flip preserve the readable selected position', async ({ page }) => {
   await prepareToday(page);
   await page.goto('/analysis');
@@ -66,7 +69,7 @@ test('Analysis and Review drawing and flip preserve the readable selected positi
   const orientation = await board.getAttribute('class');
   await page.getByRole('button', { name: 'Flip board' }).click();
   await expect(board).not.toHaveAttribute('class', orientation!);
-  await expect(page.getByTestId('review-selected-position')).toContainText('Initial position');
+  await expect(reviewBoardStatus(page)).toContainText('Start of the game.');
   await page.getByRole('button', { name: 'Board help' }).click();
   await page.getByText('Read board position', { exact: true }).click();
   await expect(page.getByRole('list', { name: 'Pieces by square' })).toContainText('e2: White pawn');
@@ -87,9 +90,8 @@ test('Review uses the move list layout and size saved in Settings', async ({ pag
   await expect(moves.getByTestId('review-move-1')).toHaveCSS('font-size', '22px');
   await expect(moves.locator('.notation-head')).toHaveCount(0);
   await moves.getByTestId('review-move-3').click();
-  const note = moves.locator('.review-move-note p');
-  await expect(note).toContainText('Your move');
-  expect(await note.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(moves.getByTestId('review-move-3')).toHaveAccessibleName(/Your move · inaccuracy/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test('Puzzle drawings and flip do not submit attempts or enable premoves', async ({ page }) => {

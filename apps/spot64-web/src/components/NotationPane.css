@@ -60,6 +60,7 @@
 .material-line > strong { margin-inline-start: auto; color: var(--ink); font-variant-numeric: tabular-nums; }
 :root[data-notation='letters'] .material-line__pieces { font-size: var(--type-note); letter-spacing: 0; }
 .notation-symbol { font-weight: 650; }
+.notation-symbol[data-checking] { display: inline-block; min-width: 2ch; }
 .notation-symbol:is([data-symbol='!!'], [data-symbol='!'], [data-symbol='!?']) { color: var(--success); }
 .notation-symbol:is([data-symbol='?!'], [data-symbol='?'], [data-symbol='??']) { color: var(--warning); }
 

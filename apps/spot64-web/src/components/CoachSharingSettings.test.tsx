@@ -230,7 +230,7 @@ describe('Coach sharing settings', () => {
     localStorage.removeItem('spot64_player_id');
     const read = vi.spyOn(ApiClient, 'getSharedCoaches');
     render(<CoachSharingSettings />);
-    expect(screen.getByText('No player is open.')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('No player is open.');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(read).not.toHaveBeenCalled();
   });

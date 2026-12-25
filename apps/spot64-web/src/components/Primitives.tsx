@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentPropsWithRef, ComponentPropsWithoutRef, HTMLAttributes, ReactNode } from 'react';
 import { Icon } from './Icon';
 import './Primitives.css';
@@ -10,6 +10,64 @@ export type ButtonProps = ComponentPropsWithRef<'button'> & {
 
 export function Button({ variant = 'secondary', iconOnly = false, className = '', type = 'button', title, ...props }: ButtonProps) {
   return <button {...props} type={type} title={title ?? (iconOnly ? props['aria-label'] : undefined)} className={`btn btn--${variant}${iconOnly ? ' btn--icon' : ''}${className ? ` ${className}` : ''}`} />;
+}
+
+export interface MenuAction {
+  label: string;
+  onSelect: () => void;
+  disabled?: boolean;
+}
+
+export function Menu({ label, actions }: { label: string; actions: readonly MenuAction[] }) {
+  const id = useId();
+  const anchor = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [initial, openAt] = useState<number | null>(null);
+  const close = (returnFocus: boolean) => {
+    openAt(null);
+    if (returnFocus) trigger.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (initial === null) return;
+    list.current?.querySelector<HTMLButtonElement>(initial === -1 ? 'button:last-child' : 'button')?.focus({ preventScroll: true });
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !anchor.current?.contains(event.target)) openAt(null);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [initial]);
+  return <div ref={anchor} className="ui-menu" onBlur={event => {
+    if (initial !== null && !event.currentTarget.contains(event.relatedTarget)) close(false);
+  }}>
+    <Button ref={trigger} className="ui-menu__toggle" iconOnly aria-label={label} aria-haspopup="menu" aria-controls={initial !== null ? id : undefined}
+      aria-expanded={initial !== null} onClick={() => initial === null ? openAt(0) : close(true)}
+      onKeyDown={event => {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        event.preventDefault();
+        if (initial === null) openAt(event.key === 'ArrowUp' ? -1 : 0);
+        else list.current?.querySelector<HTMLButtonElement>(event.key === 'ArrowUp' ? 'button:last-child' : 'button')?.focus();
+      }}><span aria-hidden="true">⋯</span></Button>
+    {initial !== null && <div ref={list} id={id} className="ui-menu__items" role="menu" aria-label={label} onKeyDown={event => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return; }
+      const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+      const at = items.findIndex(item => item === event.target);
+      const last = items.length - 1;
+      const next = event.key === 'ArrowDown' ? (at + 1) % items.length
+        : event.key === 'ArrowUp' ? (at <= 0 ? last : at - 1)
+        : event.key === 'Home' ? 0 : event.key === 'End' ? last : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      items[next]?.focus();
+    }}>
+      {actions.map(action => <button key={action.label} type="button" role="menuitem" tabIndex={-1}
+        aria-disabled={action.disabled || undefined} onClick={() => {
+          if (action.disabled) return;
+          close(true);
+          action.onSelect();
+        }}>{action.label}</button>)}
+    </div>}
+  </div>;
 }
 
 export type PanelProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {

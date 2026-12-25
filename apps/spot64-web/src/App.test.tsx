@@ -16,6 +16,12 @@ const studyPlaySession = (gameId: string): PlaySessionRead => ({
   clock: null, clock_config: null, opponent_move: null, pgn: '', result: null, sparring: null,
 });
 
+async function playFromReview() {
+  await screen.findByTestId('review-board');
+  fireEvent.click(screen.getByRole('button', { name: 'Review tools' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Play from here' }));
+}
+
 vi.mock('./api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/client')>();
   return {
@@ -301,8 +307,7 @@ describe('App', () => {
     vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...playSession, status: 'completed', result: '0-1' });
     window.history.replaceState({}, '', `/games/${gameId}/analysis`);
     render(<App />);
-    await waitFor(() => expect(screen.getByTestId('play-from-here')).toBeEnabled());
-    fireEvent.click(screen.getByTestId('play-from-here'));
+    await playFromReview();
     await screen.findByRole('button', { name: 'Resign' });
     fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
     fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
@@ -332,8 +337,7 @@ describe('App', () => {
     vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...playSession, status: 'completed', result: '0-1' });
     window.history.replaceState({}, '', `/games/${gameId}/analysis`);
     render(<App />);
-    await waitFor(() => expect(screen.getByTestId('play-from-here')).toBeEnabled());
-    fireEvent.click(screen.getByTestId('play-from-here'));
+    await playFromReview();
     await screen.findByRole('button', { name: 'Resign' });
     fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
     fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
