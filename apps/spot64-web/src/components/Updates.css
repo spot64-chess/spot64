@@ -1,11 +1,3 @@
-/* Update status below the sidebar links. */
-.updates-foot { margin-top: var(--space-2); padding: var(--space-3); color: var(--ink); background: var(--surface-2); border: 1px solid var(--accent); border-radius: var(--radius); font-size: var(--type-note); overflow-wrap: anywhere; }
-.updates-foot p { margin-block: 0 var(--space-2); }
-.app-nav .updates-foot-details > button { justify-content: center; width: 100%; color: var(--ink); background: var(--surface-2); border-color: var(--line); font-weight: 600; }
-.app-nav .updates-indicator { display: none; }
-.app-shell[data-sidebar-expanded='false'] .updates-foot { padding: 0; }
-.app-shell[data-sidebar-expanded='false'] .updates-foot-details { display: none; }
-.app-shell[data-sidebar-expanded='false'] .updates-indicator { display: flex; justify-content: center; min-height: var(--control); }
 /* Puzzle import, in Settings and on the Puzzles screen. */
 .puzzle-library-controls { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .puzzle-library-controls > :not(button) { flex: 1 0 100%; max-width: 100%; margin: 0; }

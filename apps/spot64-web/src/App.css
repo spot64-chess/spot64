@@ -64,10 +64,6 @@
   .app-canvas:has(> .page-parent) > * > :is(header, h1),
   .app-canvas:has(> .page-parent) .analysis-header { padding-inline-end: calc(var(--space-8) * 3); }
 }
-.place-heading, .working-screen > .place-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
-.place-heading > a { display: inline-flex; align-items: center; min-height: var(--space-6); }
-.app-shell[data-viewport='phone'] .place-heading > a { min-height: var(--control); }
-.library-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 /* The column follows the same innerWidth breakpoint that shows the labels: WebKit media
    queries exclude a classic scrollbar, which left expanded labels in the compact column.
    The phone frame follows data-viewport for the same reason. */
