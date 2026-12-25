@@ -203,7 +203,7 @@ describe('Updates', () => {
     fireEvent.click(check);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't check for updates.");
-    expect(within(screen.getByRole('region', { name: 'Updates' })).getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Try again' })]);
+    expect(within(screen.getByRole('group', { name: 'Updates' })).getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Try again' })]);
   });
   it('names a failed setting save as a setting, not as an update', async () => {
     vi.mocked(platform.setPreviewUpdates).mockRejectedValueOnce(new Error('Cannot save the update preference'));
