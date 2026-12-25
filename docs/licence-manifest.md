@@ -45,6 +45,7 @@ Each engine is a separate program that Spot64 starts. Its source archive and lic
 |---|---|---|---|---|
 | `apps/spot64-web/public/lucide-LICENSE.txt` | Lucide interface icons, drawn inside the web client's code | ISC, and MIT for the icons from Feather | Keep the copyright and licence notices | [Licence](../apps/spot64-web/public/lucide-LICENSE.txt) |
 | `apps/spot64-web/public/favicon.svg`, `apps/spot64-web/public/logo.svg`, `apps/spot64-web/public/apple-touch-icon.png`, `apps/spot64-web/public/pwa-*.png`, `apps/spot64-desktop/src-tauri/icons/*.*`, `apps/spot64-desktop/src-tauri/icons/source/*` | The Spot64 logo and app icons | GPL-3.0-or-later | As for Spot64. The licence covers the drawing, not the use of the logo as a name for your own build | [LICENSE](../LICENSE) |
+| `apps/spot64-web/public/first-paint.js` | The script that sets the colours before the first frame | GPL-3.0-or-later | Keep the licence with it | [LICENSE](../LICENSE) |
 | `apps/spot64-web/public/licenses.html` | The licences page of the app | GPL-3.0-or-later | Keep the page with the files it describes | [LICENSE](../LICENSE) |
 
 ## Piece artwork

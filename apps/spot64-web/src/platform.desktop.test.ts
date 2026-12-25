@@ -12,6 +12,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.doUnmock('@tauri-apps/api/core');
+  localStorage.clear();
 });
 
 describe('desktop platform', () => {
@@ -26,13 +27,42 @@ describe('desktop platform', () => {
     await expect(choosePuzzleFile()).rejects.toThrow('Puzzle file is not readable');
   });
 
-  it('requires the shell connection before constructing an API URL', async () => {
+  it('sends early API requests and streams once the shared shell connection is ready', async () => {
     const platform = await import('./platform');
-    expect(platform.isDesktop()).toBe(true);
-    expect(() => platform.apiBase()).toThrow('not connected');
-    await platform.initializeDesktop();
+    const pending = Promise.withResolvers<typeof server>();
+    invoke.mockReturnValueOnce(pending.promise);
+    const response = new Response();
+    const fetch = vi.fn().mockResolvedValue(response);
+    vi.stubGlobal('fetch', fetch);
+    const board = platform.apiFetch(`${platform.apiBase()}/play-sessions`);
+    const stream = platform.apiFetch(`${platform.apiBase()}/analysis-jobs/job/events`);
+    const start = platform.initializeDesktop();
+    expect(fetch).not.toHaveBeenCalled();
     expect(invoke).toHaveBeenCalledExactlyOnceWith('desktop_connection');
-    expect(platform.apiBase()).toBe('http://127.0.0.1:43123/v1');
+    pending.resolve(server);
+    await expect(Promise.all([board, stream, start])).resolves.toEqual([response, response, undefined]);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      'http://127.0.0.1:43123/v1/play-sessions',
+      'http://127.0.0.1:43123/v1/analysis-jobs/job/events',
+    ]);
+    for (const [, options] of fetch.mock.calls) {
+      expect(new Headers(options.headers).get('X-Spot64-Shell-Token')).toBe(server.token);
+      expect(options.redirect).toBe('error');
+    }
+  });
+
+  it('does not send an early request that was cancelled while waiting', async () => {
+    const platform = await import('./platform');
+    const pending = Promise.withResolvers<typeof server>();
+    invoke.mockReturnValueOnce(pending.promise);
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const controller = new AbortController();
+    const request = platform.apiFetch('/v1/analysis-jobs/job/events', { signal: controller.signal });
+    controller.abort();
+    pending.resolve(server);
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('adds the shell header without replacing player authorization or mutating caller headers', async () => {
@@ -46,7 +76,7 @@ describe('desktop platform', () => {
     const url = `${platform.apiBase()}/games`;
     expect(await platform.apiFetch(url, { method: 'POST', headers, body: '{}', signal })).toBe(response);
     const options = fetch.mock.calls[0][1] as RequestInit;
-    expect(fetch.mock.calls[0][0]).toBe(url);
+    expect(fetch.mock.calls[0][0]).toBe(`http://127.0.0.1:${server.port}${url}`);
     expect(options).toMatchObject({ method: 'POST', body: '{}', signal });
     expect(new Headers(options.headers).get('Authorization')).toBe('Bearer player-secret');
     expect(new Headers(options.headers).get('X-Spot64-Shell-Token')).toBe(server.token);
@@ -58,8 +88,8 @@ describe('desktop platform', () => {
     await platform.initializeDesktop();
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    for (const url of ['https://example.com/v1/bots', 'http://127.0.0.1:43124/v1/bots', 'http://127.0.0.1:43123/v10/bots']) {
-      expect(() => platform.apiFetch(url)).toThrow('connected loopback server');
+    for (const url of ['https://example.com/v1/bots', '//example.com/v1/bots', 'http://127.0.0.1:43124/v1/bots', '/v10/bots', '/v1/%2e%2e/health']) {
+      await expect(platform.apiFetch(url)).rejects.toThrow('connected loopback server');
     }
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -69,13 +99,17 @@ describe('desktop platform', () => {
     await platform.initializeDesktop();
     const origin = window.location.origin;
     localStorage.setItem('spot64_player_id', 'existing-player');
-    invoke.mockResolvedValueOnce({ ...server, port: 43210, token: 'replacement-secret' });
-    await platform.restartDesktopServer();
+    const pending = Promise.withResolvers<typeof server>();
+    invoke.mockReturnValueOnce(pending.promise);
+    const restart = platform.restartDesktopServer();
     expect(invoke).toHaveBeenLastCalledWith('restart_server');
-    expect(platform.apiBase()).toBe('http://127.0.0.1:43210/v1');
     const fetch = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal('fetch', fetch);
-    await platform.apiFetch(`${platform.apiBase()}/bots`);
+    const request = platform.apiFetch(`${platform.apiBase()}/bots`);
+    expect(fetch).not.toHaveBeenCalled();
+    pending.resolve({ ...server, port: 43210, token: 'replacement-secret' });
+    await Promise.all([restart, request]);
+    expect(fetch.mock.calls[0][0]).toBe('http://127.0.0.1:43210/v1/bots');
     expect(new Headers(fetch.mock.calls[0][1].headers).get('X-Spot64-Shell-Token')).toBe('replacement-secret');
     expect(window.location.origin).toBe(origin);
     expect(localStorage.getItem('spot64_player_id')).toBe('existing-player');
@@ -87,10 +121,11 @@ describe('desktop platform', () => {
     const failure = { kind: 'stopped', message: 'Server exited', logPath: '/tmp/spot64/server.log' };
     invoke.mockRejectedValueOnce(failure);
     await expect(platform.initializeDesktop()).rejects.toBe(failure);
-    await platform.initializeDesktop();
+    await expect(platform.apiFetch('/v1/bots')).rejects.toBe(failure);
+    await platform.restartDesktopServer();
     invoke.mockRejectedValueOnce(failure);
     await expect(platform.refreshDesktopConnection()).rejects.toBe(failure);
-    expect(() => platform.apiBase()).toThrow('not connected');
+    await expect(platform.apiFetch('/v1/bots')).rejects.toBe(failure);
   });
 
   it('reveals only the shell-owned log without accepting a client-supplied path', async () => {
@@ -117,30 +152,46 @@ describe('desktop platform', () => {
     expect(invoke).toHaveBeenLastCalledWith('smoke_complete', { origin: 'tauri://localhost', path: '/v1/players', status: 200 });
   });
 
-  it('prepares the ordinary board route only in explicit board-smoke mode', async () => {
+  it('opens the ordinary analysis board with only the fresh smoke player', async () => {
     const platform = await import('./platform');
+    const { getPlayerAuthorizationHeader, getStoredPlayerId } = await import('./api/client');
     invoke.mockResolvedValueOnce({ ...server, smoke: true, smoke_board: true });
-    const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
+    const originPath = window.location.pathname + window.location.search;
     const fetch = vi.fn().mockResolvedValue({
       ok: true, status: 200,
       json: async () => ({ id: 'board-smoke-player', access_token: 'player-secret' }),
     });
     vi.stubGlobal('fetch', fetch);
+    localStorage.setItem('spot64_player_id', 'previous-player');
+    const previous = { Authorization: 'Bearer previous-secret' };
+    const early = expect(platform.apiFetch('/v1/players/previous-player/games', { headers: previous }))
+      .rejects.toMatchObject({ name: 'AbortError' });
+    const frame = document.createElement('div');
+    frame.dataset.testid = 'free-analysis-board';
     const board = document.createElement('cg-board');
+    frame.append(board);
     vi.spyOn(board, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 456, 456));
     try {
-      await platform.initializeDesktop(() => document.body.append(board));
-      expect(fetch).toHaveBeenCalledTimes(2);
-      expect(replaceState).toHaveBeenCalledWith({}, '', '/analysis');
-      expect(localStorage.getItem('spot64_player_id')).not.toBeNull();
+      const open = vi.fn(() => { document.body.append(frame); });
+      await platform.initializeDesktop(open);
+      await early;
+      expect(open).toHaveBeenCalledExactlyOnceWith(true);
+      expect(window.location.pathname).toBe('/analysis');
+      expect(getStoredPlayerId()).toBe('board-smoke-player');
+      await expect(platform.apiFetch('/v1/players/previous-player/games', { headers: previous }))
+        .rejects.toMatchObject({ name: 'AbortError' });
+      await platform.apiFetch('/v1/players/board-smoke-player/games', { headers: getPlayerAuthorizationHeader('board-smoke-player') });
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+        'http://127.0.0.1:43123/v1/players',
+        'http://127.0.0.1:43123/v1/players/board-smoke-player/games',
+      ]);
       expect(invoke).toHaveBeenLastCalledWith('smoke_complete', {
         origin: `${window.location.protocol}//${window.location.host}`,
         path: '/v1/players', status: 200,
       });
     } finally {
-      replaceState.mockRestore();
-      board.remove();
-      localStorage.clear();
+      window.history.replaceState({}, '', originPath);
+      frame.remove();
     }
   });
 

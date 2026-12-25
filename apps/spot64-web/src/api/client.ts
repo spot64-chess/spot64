@@ -274,7 +274,7 @@ async function registerPlayer(data: PlayerCreate): Promise<PlayerRegistration> {
   if (typeof json.access_token !== 'string') {
     throw new Error('Player creation response did not include an access token');
   }
-  localStorage.setItem(`${PLAYER_TOKEN_STORAGE_PREFIX}${json.id}`, json.access_token);
+  rememberPlayerAuthorization(json.id, json.access_token);
   return {
     player: { id: json.id, preferences: json.preferences },
     issuedToken: true,
@@ -325,6 +325,10 @@ export function setActivePlayerId(playerId: string): void {
   localStorage.setItem(PLAYER_ID_STORAGE_KEY, playerId);
 }
 
+
+export function rememberPlayerAuthorization(playerId: string, accessToken: string): void {
+  localStorage.setItem(`${PLAYER_TOKEN_STORAGE_PREFIX}${playerId}`, accessToken);
+}
 
 export function getPlayerAuthorizationHeader(playerId: string): Record<string, string> {
   const token = localStorage.getItem(`${PLAYER_TOKEN_STORAGE_PREFIX}${playerId}`);
