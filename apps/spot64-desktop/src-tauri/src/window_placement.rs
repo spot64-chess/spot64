@@ -54,6 +54,11 @@ impl Frame {
         }
     }
 
+    fn exceeds(self, screen: &Monitor) -> bool {
+        let area = screen.work_area().size;
+        self.size.width > area.width || self.size.height > area.height
+    }
+
     fn overlap(self, other: Self) -> u64 {
         fn length(a: i32, a_len: u32, b: i32, b_len: u32) -> u64 {
             let start = i64::from(a.max(b));
@@ -131,13 +136,21 @@ pub(crate) fn restore(window: &WebviewWindow, minimum: LogicalSize<f64>) -> taur
     window.restore_state(StateFlags::DECORATIONS)?;
     // The plugin persists the normal content size. Read it before asking the OS to
     // resize: a queued macOS resize has not changed the reported frame yet.
-    if let Some(saved) = SavedFrame::load(window)? {
-        let screens = window.available_monitors()?;
-        let primary = window.primary_monitor()?;
-        if let Some(screen) =
-            best_screen(saved, screens.iter(), primary.as_ref().or(screens.first()))
-        {
-            fit_window(window, saved, screen, minimum)?;
+    let saved = SavedFrame::load(window)?;
+    let frame = match saved {
+        Some(saved) => saved,
+        None => Frame {
+            position: window.outer_position()?,
+            size: window.inner_size()?,
+        },
+    };
+    let screens = window.available_monitors()?;
+    let primary = window.primary_monitor()?;
+    if let Some(screen) = best_screen(frame, screens.iter(), primary.as_ref().or(screens.first())) {
+        // A window without a saved place is centred already; touch it only if the
+        // screen is too small for it.
+        if saved.is_some() || frame.exceeds(screen) {
+            fit_window(window, frame, screen, minimum)?;
         }
     }
     window.restore_state(StateFlags::MAXIMIZED | StateFlags::FULLSCREEN)
