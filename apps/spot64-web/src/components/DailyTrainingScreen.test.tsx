@@ -452,7 +452,7 @@ describe('DailyTrainingScreen', () => {
     expect(screen.getByTestId('lesson-hint')).toHaveTextContent('Look at the centre.');
     fireEvent.click(hint);
     expect(screen.getByTestId('lesson-hint')).toHaveTextContent('Play e4.');
-    expect(screen.queryByTestId('lesson-trust')).not.toBeInTheDocument();
+    expect(screen.getByTestId('lesson-trust')).toHaveTextContent('Checked by an engine.');
     fireEvent.click(screen.getByTestId('next-lesson-button'));
     expect(screen.getByTestId('lesson-trust')).toHaveTextContent('You can replay this line, but the answers are not checked.');
   });

@@ -57,7 +57,7 @@ describe('CriticalMomentReview', () => {
     expect(screen.getByTestId('lesson-trust')).toHaveTextContent('The answers are not checked.');
     expect(screen.getByTestId('submit-lesson-move')).toHaveAttribute('data-orientation', 'black');
     rerender(<CriticalMomentReview lesson={mockLesson} opportunityId="o" sessionId="s" />);
-    expect(screen.queryByTestId('lesson-trust')).not.toBeInTheDocument();
+    expect(screen.getByTestId('lesson-trust')).toHaveTextContent('Checked by an engine.');
     expect(screen.getByTestId('submit-lesson-move')).toHaveAttribute('data-orientation', 'white');
   });
 
