@@ -6,7 +6,7 @@ import { defineConfig } from '@playwright/test';
 // writes whole-page pictures and measurements.json to docs/design/screens/<name>/;
 //   pnpm exec playwright test -c tests/design/playwright.config.ts [--project layout]
 // runs the access checks (access.ts) and the UI standard's layout checks (layout.ts). CI runs all three
-// (scripts/check.sh ui and ui-access).
+// (scripts/check.sh ui and ui-access). still.ts runs with the layout checks.
 // Each run uses a real server with a fresh database in the system temporary folder.
 const port = Number(process.env.SCREENS_PORT ?? 8064);
 const desktop = { width: 1440, height: 900 };
@@ -35,7 +35,7 @@ export default defineConfig({
       { name: `${colorScheme}-phone`, testMatch: photos ? 'screens.ts' : ['access.ts', 'examples.ts'], use: { colorScheme, viewport: phone, hasTouch: true } },
     ]),
     // Each check opens its own window per size (layout.ts), so one project covers desktop, wide and phone sizes.
-    ...(photos ? [] : [{ name: 'layout', testMatch: 'layout.ts', use: { colorScheme: 'light' as const, viewport: desktop } }]),
+    ...(photos ? [] : [{ name: 'layout', testMatch: ['layout.ts', 'still.ts'], use: { colorScheme: 'light' as const, viewport: desktop } }]),
   ],
   webServer: {
     command: `bash serve.sh ${port}`,

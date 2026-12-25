@@ -165,11 +165,11 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
         onClick={() => loadSession('safe_or_blunder')}>Safe or blunder</Button>
     </div>
     {content}
-    <div className="study-cards">
+    {loading ? null : <div className="study-cards">
       <AppLink className="btn btn--secondary study-card" path={FOUNDATIONS_ROUTE} onNavigate={onNavigate} aria-label={FOUNDATIONS_TITLE} aria-describedby="train-foundations">
         <PieceMark piece="bishop" /><strong>{FOUNDATIONS_TITLE}</strong><span id="train-foundations">{FOUNDATIONS_DESCRIPTION}</span>
       </AppLink>
-    </div>
+    </div>}
   </div>;
 
   if (loading) return renderScreen(<LoadingLine data-testid="loading-indicator">Loading your training…</LoadingLine>);

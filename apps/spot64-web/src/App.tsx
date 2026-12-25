@@ -118,7 +118,11 @@ function App() {
   const sidebarToggleRef = useRef<HTMLButtonElement>(null);
   const drawerWasOpen = useRef(false);
   const drawerFocus = useRef<'toggle' | 'main'>('toggle');
-  const [chrome, setChrome] = useState<BoardChrome | null>(null);
+  const gameAnalysisMatch = /^\/games\/([^/]+)\/analysis$/.exec(pathname);
+  const gameAnalysisId = gameAnalysisMatch ? decodeRouteSegment(gameAnalysisMatch[1]) : null;
+  const [screenChrome, setScreenChrome] = useState<BoardChrome | null>(null);
+  // A game's address says that its board follows, so the frame is right before the screen's code or the game arrives.
+  const chrome = screenChrome ?? (gameAnalysisId === null ? null : { title: 'Game review', desk: true });
   // Three columns need the width, so the sidebar starts folded beside them.
   const [deskExpanded, setDeskExpanded] = useState(false);
   const deskMode = chrome?.desk === true && window.innerWidth < 1600;
@@ -304,8 +308,6 @@ function App() {
     if (pathname === '/settings' && !drawerVisible) focusRequestedSettingsPanel();
     else navigate('/settings');
   };
-  const gameAnalysisMatch = /^\/games\/([^/]+)\/analysis$/.exec(pathname);
-  const gameAnalysisId = gameAnalysisMatch ? decodeRouteSegment(gameAnalysisMatch[1]) : null;
   let screen = <EmptyState title={<span data-testid="not-found">Page not found</span>} action={<Button variant="primary" onClick={() => navigate('/')}>Back to Today</Button>}>
     <p>There is no screen at this address. Your games and progress are safe.</p>
   </EmptyState>;
@@ -462,7 +464,7 @@ function App() {
   </>;
 
   return (
-    <BoardChromeContext value={setChrome}>
+    <BoardChromeContext value={setScreenChrome}>
     <UpdatesProvider>
     <PuzzleImportProvider onStartPuzzles={() => { setPuzzleLibraryRevision(value => value + 1); navigate('/puzzles'); }}>
     <div className="app-shell" data-viewport={viewport} data-sidebar-expanded={sidebarExpanded} data-drawer-open={drawerVisible} data-native={isDesktop()} data-board={boardBar || undefined}>
