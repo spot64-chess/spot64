@@ -44,8 +44,8 @@ test('under-promotes on the shared board, then resigns and opens game review', a
   await page.getByRole('button', { name: 'Resign', exact: true }).click();
   await page.getByRole('button', { name: 'Resign game', exact: true }).click();
   await expect(page.getByTestId('game-result')).toContainText('You resign. The bot wins.');
-  await expect(page.getByRole('link', { name: 'Review game' })).toHaveAttribute('href', `/games/${gameId}/analysis`);
-  await page.getByRole('link', { name: 'Review game' }).click();
+  await expect(page.getByRole('link', { name: 'Review this game' })).toHaveAttribute('href', `/games/${gameId}/analysis`);
+  await page.getByRole('link', { name: 'Review this game' }).click();
   await expect(page).toHaveURL(new RegExp(`/games/${gameId}/analysis$`));
   await expect(page.getByTestId('start-analysis')).toBeVisible();
 });

@@ -240,3 +240,27 @@ for (const [size, viewport] of stillViewports) {
     });
   }
 }
+
+for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
+  test(`play board stays still when Tools opens on a ${size}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport, reducedMotion: 'reduce' });
+    try {
+      const page = await context.newPage();
+      await signIn(page, data.player);
+      await page.goto('/play');
+      await page.getByTestId('start-btn').click();
+      const board = page.getByTestId('chessground-board');
+      await expect(board).toHaveAttribute('aria-busy', 'false');
+      const geometry = () => board.evaluate(element => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, y: y + window.scrollY, width, height };
+      });
+      const before = await geometry();
+      await page.getByRole('button', { name: 'Tools', exact: true }).click();
+      await expect(page.getByRole('checkbox', { name: 'Blunder guard' })).toBeVisible();
+      await expect.poll(geometry).toEqual(before);
+    } finally {
+      await context.close();
+    }
+  });
+}

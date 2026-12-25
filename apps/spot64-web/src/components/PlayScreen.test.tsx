@@ -230,6 +230,11 @@ const blunderVerdict: PlayAssistanceRead = {
 };
 
 describe('PlayScreen', () => {
+  const openTools = () => {
+    const tools = screen.getByRole('button', { name: 'Tools' });
+    if (tools.getAttribute('aria-expanded') === 'false') fireEvent.click(tools);
+  };
+
   beforeEach(() => {
     window.history.replaceState(null, '', '/play');
     vi.resetAllMocks();
@@ -336,6 +341,31 @@ describe('PlayScreen', () => {
       clock_config: { initial_seconds: 180, increment_seconds: 2 },
     }));
     expect(screen.getByTestId('takeback-btn')).toBeDisabled();
+  });
+
+  it('remembers the settings of the last successful start, not of a failed start', async () => {
+    localStorage.setItem('spot64_player_id', 'test-player');
+    const session = { ...assistanceSession, id: 'first-game', player_color: 'black' as const };
+    vi.mocked(ApiClient.createPlaySession).mockResolvedValueOnce(session).mockRejectedValueOnce(new Error('Could not start'));
+    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...session, status: 'completed' });
+    const { unmount } = render(<PlayScreen />);
+    await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
+    fireEvent.change(screen.getByTestId('player-color-select'), { target: { value: 'black' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Time control' }), { target: { value: '2' } });
+    fireEvent.click(screen.getByTestId('start-btn'));
+    await screen.findByTestId('session-info');
+    fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Change game settings' }));
+    fireEvent.change(screen.getByTestId('player-color-select'), { target: { value: 'random' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Time control' }), { target: { value: '0' } });
+    fireEvent.click(screen.getByTestId('start-btn'));
+    await screen.findByRole('alert');
+    unmount();
+    render(<PlayScreen />);
+    await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
+    expect(screen.getByTestId('player-color-select')).toHaveValue('black');
+    expect(screen.getByRole('combobox', { name: 'Time control' })).toHaveValue('2');
   });
 
   it('does not ask an existing player for a name or register them again when starting a game', async () => {
@@ -880,6 +910,7 @@ describe('PlayScreen', () => {
       vi.mocked(ApiClient.positionHealth).mockClear();
       vi.mocked(ApiClient.recordHealthHint).mockResolvedValue(hint);
       render(<PlayScreen initialSession={{ ...assistanceSession, player_color: 'black', opponent_move: 'e2e4' }} />);
+      openTools();
       const live = new Chess(); live.move('e4');
       await waitFor(() => expect(ApiClient.recordHealthHint).toHaveBeenCalledTimes(1));
       fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
@@ -900,6 +931,7 @@ describe('PlayScreen', () => {
       vi.mocked(ApiClient.gradePlayMoves).mockResolvedValue({ ...blunderVerdict, generation: 2, mode: 'candidates',
         assistance_modes: ['hint', 'candidates'], grades: [{ ...blunderVerdict.grades[0], band: 'sound' }] });
       render(<PlayScreen initialSession={assistanceSession} />);
+      openTools();
       await waitFor(() => expect(ApiClient.recordHealthHint).toHaveBeenCalledTimes(1));
       fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
@@ -917,6 +949,7 @@ describe('PlayScreen', () => {
         assistance_modes: ['candidates'], grades: [{ ...blunderVerdict.grades[0], band: 'sound' }] });
       vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
       render(<PlayScreen initialSession={assistanceSession} />);
+      openTools();
       fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
       await screen.findByRole('button', { name: 'Play e4' });
@@ -933,6 +966,7 @@ describe('PlayScreen', () => {
       vi.mocked(ApiClient.recordHealthHint).mockRejectedValue(new ApiRequestError('PlaySession position changed', 409));
       vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
       render(<PlayScreen initialSession={assistanceSession} />);
+      openTools();
       const failure = await screen.findByTestId('position-health-error');
       expect(failure).toHaveTextContent('The meters stay hidden because this position could not be counted as a hint. Refresh to get the latest information before trying again.');
       expect(screen.getByText(/PlaySession position changed/)).not.toBeVisible();
@@ -954,6 +988,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active', clock: after.clock }));
     render(<PlayScreen initialSession={timedSession} />);
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
+    openTools();
     fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Play e4' }));
@@ -981,6 +1016,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.makePlaySessionMove).mockReturnValue(committed.promise);
     render(<PlayScreen initialSession={initial} />);
     await act(async () => {});
+    openTools();
     fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Check moves' })); });
     fireEvent.click(screen.getByRole('button', { name: 'Play e4' }));
@@ -1025,6 +1061,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen initialSession={coach} />);
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
     if (protectedMove) {
+      openTools();
       fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Play e4' }));
@@ -1072,6 +1109,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen initialSession={coach} />);
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
     if (protectedMove) {
+      openTools();
       fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Play e4' }));
@@ -1114,6 +1152,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen initialSession={coach} />);
     await act(async () => {});
     if (protectedMove) {
+      openTools();
       fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Play e4' }));
@@ -1184,6 +1223,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.makePlaySessionMove).mockRejectedValue(new ApiRequestError('Clock expired', 409));
     render(<PlayScreen initialSession={timedSession} />);
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => { await getRegisteredMoveHandler()('e2', 'e4'); });
     fireEvent.click(await screen.findByRole('button', { name: 'Play anyway' }));
@@ -1354,7 +1394,7 @@ describe('PlayScreen', () => {
         expect(within(result).queryByRole('button', { name: 'Retry position' })).not.toBeInTheDocument();
       }
       expect(screen.getByTestId('session-info')).toHaveTextContent('Status: completed');
-      expect(screen.getByRole('link', { name: 'Review game' })).toHaveAttribute('href', '/games/custom-terminal/analysis');
+      expect(screen.getByRole('link', { name: 'Review this game' })).toHaveAttribute('href', '/games/custom-terminal/analysis');
       expect(screen.queryByTestId('start-btn')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument();
       expect(ApiClient.getPlaySession).toHaveBeenCalledWith(completed.id);
@@ -1422,6 +1462,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.gradePlayMoves).mockReturnValueOnce(grading.promise);
     vi.mocked(ApiClient.makePlaySessionMove).mockReturnValueOnce(commit.promise);
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     const choose = screen.getByRole('combobox', { name: 'Add candidate move' });
     for (const move of ['e2e4', 'd2d4', 'g1f3']) fireEvent.change(choose, { target: { value: move } });
     expect(choose).toBeDisabled();
@@ -1479,6 +1520,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.gradePlayMoves).mockResolvedValue(blunderVerdict);
     vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     expect(screen.getByRole('alertdialog', { name: 'Blunder warning' })).toHaveTextContent('e4 is a blunder');
@@ -1505,6 +1547,7 @@ describe('PlayScreen', () => {
     });
     vi.mocked(ApiClient.makePlaySessionMove).mockReturnValueOnce(commit.promise);
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledExactlyOnceWith('assisted-game', { move: 'e2e4', expected_generation: 9 });
@@ -1519,6 +1562,7 @@ describe('PlayScreen', () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     vi.mocked(ApiClient.gradePlayMoves).mockRejectedValue(new ApiRequestError('Check rejected', status));
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     expect(screen.getByRole('alert')).toHaveTextContent(status === 503 ? 'Your move could not be checked' : 'Your move stays unplayed');
@@ -1535,6 +1579,7 @@ describe('PlayScreen', () => {
     const newer = Promise.withResolvers<PlayAssistanceRead>();
     vi.mocked(ApiClient.gradePlayMoves).mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel check' }));
@@ -1563,6 +1608,7 @@ describe('PlayScreen', () => {
       id: 'game-123', pgn: '1. e4 e5 *', white: 'human', black: 'bot', result: '*',
     });
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     fireEvent.click(screen.getByRole('button', { name: 'Play anyway' }));
@@ -1586,6 +1632,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.gradePlayMoves).mockReturnValueOnce(grading.promise);
     vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel check' }));
@@ -1610,6 +1657,7 @@ describe('PlayScreen', () => {
     const reply = Promise.withResolvers<PlayMoveResponse>();
     vi.mocked(ApiClient.resumePlaySession).mockReturnValueOnce(reply.promise);
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     fireEvent.click(screen.getByRole('button', { name: 'Play anyway' }));
@@ -1633,6 +1681,7 @@ describe('PlayScreen', () => {
     const grading = Promise.withResolvers<PlayAssistanceRead>();
     vi.mocked(ApiClient.gradePlayMoves).mockReturnValueOnce(grading.promise);
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     localStorage.setItem('spot64_player_id', 'other-player');
@@ -1650,6 +1699,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.makePlaySessionMove).mockReturnValueOnce(commit.promise);
     try {
       render(<PlayScreen initialSession={assistanceSession} />);
+      openTools();
       fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
       await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
       fireEvent.click(screen.getByRole('button', { name: 'Play anyway' }));
@@ -1670,6 +1720,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.gradePlayMoves).mockResolvedValue(blunderVerdict);
     vi.mocked(ApiClient.makePlaySessionMove).mockRejectedValue(new ApiRequestError('Position generation changed', 409));
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     fireEvent.click(screen.getByRole('button', { name: 'Play anyway' }));
@@ -1696,6 +1747,7 @@ describe('PlayScreen', () => {
     const showsRepeated = () => expect(chessgroundMock.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: repeated.fen() }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     await waitFor(showsRepeated);
+    openTools();
     fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'g1f3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel check' }));
@@ -1728,6 +1780,7 @@ describe('PlayScreen', () => {
     const pending = Promise.withResolvers<PlayAssistanceRead>();
     vi.mocked(ApiClient.gradePlayMoves).mockReturnValueOnce(pending.promise);
     const view = render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     view.unmount();
@@ -1744,6 +1797,7 @@ describe('PlayScreen', () => {
       ...blunderVerdict, grades: [{ move: 'e2e4', san: 'e4', band: 'unscored', win_probability_loss: 0 }],
     });
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     expect(ApiClient.makePlaySessionMove).not.toHaveBeenCalled();
@@ -1754,6 +1808,7 @@ describe('PlayScreen', () => {
     const pending = Promise.withResolvers<PlayAssistanceRead>();
     vi.mocked(ApiClient.gradePlayMoves).mockReturnValueOnce(pending.promise);
     render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel check' }));
@@ -2033,86 +2088,12 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
     expect(await screen.findByTestId('game-result')).toHaveTextContent('You resign. The bot wins.');
     expect(ApiClient.resignPlaySession).toHaveBeenCalledWith('sess-123');
-    expect(screen.getByRole('link', { name: 'Review game' })).toHaveAttribute('href', '/games/game-123/analysis');
+    expect(ApiClient.getGameAnalysisStatus).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Review this game' })).toHaveAttribute('href', '/games/game-123/analysis');
     expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument();
     await waitFor(() => expect(localStorage.getItem('spot64_active_play_session_id')).toBeNull());
-    expect(fireEvent.click(screen.getByRole('link', { name: 'Review game' }))).toBe(false);
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Review this game' }))).toBe(false);
     expect(onNavigate).toHaveBeenCalledWith('/games/game-123/analysis');
-  });
-
-  it('shows review only when ready and then stops checking', async () => {
-    vi.useFakeTimers();
-    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...assistanceSession, status: 'completed' });
-    vi.mocked(ApiClient.getGameAnalysisStatus)
-      .mockResolvedValueOnce({ status: 'pending' })
-      .mockResolvedValueOnce({ status: 'running' })
-      .mockResolvedValue({ status: 'completed' });
-    render(<PlayScreen initialSession={assistanceSession} />);
-    expect(ApiClient.getGameAnalysisStatus).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resign game' })); });
-    expect(screen.getByRole('link', { name: 'Review game' })).toBeInTheDocument();
-    expect(ApiClient.getGameAnalysisStatus).toHaveBeenCalledWith('game-123', expect.any(AbortSignal));
-    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
-    expect(screen.queryByText('Your review is ready.')).not.toBeInTheDocument();
-    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
-    expect(screen.getByText('Your review is ready.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Review game' })).toHaveAttribute('href', '/games/game-123/analysis');
-    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-    expect(ApiClient.getGameAnalysisStatus).toHaveBeenCalledTimes(3);
-  });
-
-  it.each([
-    ['failed', 'Review failed. Open it to try again.'],
-    ['not_analysed', 'Open your review to start it.'],
-  ] as const)('shows the review action for %s without further polling', async (status, message) => {
-    vi.useFakeTimers();
-    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status });
-    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...assistanceSession, status: 'completed' });
-    const onNavigate = vi.fn();
-    render(<PlayScreen initialSession={assistanceSession} onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resign game' })); });
-    expect(screen.getByText(message)).toBeInTheDocument();
-    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-    expect(ApiClient.getGameAnalysisStatus).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('link', { name: 'Review game' }));
-    expect(onNavigate).toHaveBeenCalledWith('/games/game-123/analysis');
-  });
-
-  it('stops checking for the finished game when starting a new game', async () => {
-    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'pending' });
-    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...assistanceSession, status: 'completed' });
-    localStorage.setItem('spot64_player_id', 'test-player');
-    localStorage.setItem('spot64_active_play_session_id', assistanceSession.id);
-    vi.mocked(ApiClient.getPlaySession).mockResolvedValue(assistanceSession);
-    vi.mocked(ApiClient.getGame).mockResolvedValue({
-      variant: 'chess', id: 'game-123', pgn: '1. e4 e5 *', white: 'test-player', black: 'Bot', result: '*',
-    });
-    render(<PlayScreen />);
-    await screen.findByRole('button', { name: '1... e5' });
-    vi.useFakeTimers();
-    fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resign game' })); });
-    expect(screen.getByRole('link', { name: 'Review game' })).toBeInTheDocument();
-    const signal = vi.mocked(ApiClient.getGameAnalysisStatus).mock.calls[0][1]!;
-    fireEvent.click(screen.getByRole('button', { name: 'New game' }));
-    expect(screen.queryByRole('link', { name: 'Review game' })).not.toBeInTheDocument();
-    expect(signal.aborted).toBe(true);
-    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-    expect(ApiClient.getGameAnalysisStatus).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the review link available after background checks stop', async () => {
-    vi.useFakeTimers();
-    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'pending' });
-    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...assistanceSession, status: 'completed' });
-    render(<PlayScreen initialSession={assistanceSession} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resign game' })); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
-    expect(screen.getByRole('link', { name: 'Review game' })).toHaveAttribute('href', '/games/game-123/analysis');
-    expect(screen.queryByText('Your review is ready.')).not.toBeInTheDocument();
   });
 
   describe('keyboard and game controls', () => {
@@ -2188,6 +2169,7 @@ describe('PlayScreen', () => {
 
     it('turns candidate assistance off and hides the grades on an earlier position', async () => {
       await open();
+      openTools();
       const add = screen.getByRole('combobox', { name: 'Add candidate move' });
       const grade = screen.getByRole('button', { name: 'Check moves' });
       fireEvent.change(add, { target: { value: 'f1b5' } });
@@ -2212,6 +2194,7 @@ describe('PlayScreen', () => {
 
     it('a blunder warning brings the live position back', async () => {
       await open();
+      openTools();
       fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
       let answer!: (value: never) => void;
       vi.mocked(ApiClient.gradePlayMoves).mockReset();
@@ -2258,13 +2241,13 @@ describe('PlayScreen', () => {
       expect(ApiClient.resignPlaySession).not.toHaveBeenCalled();
     });
 
-    it('goes from the result to a new game', async () => {
+    it('opens setup from the result when changing game settings', async () => {
       await open();
       vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...session, status: 'completed' });
       fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
       fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
-      expect(await screen.findByTestId('game-result')).toHaveTextContent('You lose');
-      fireEvent.click(screen.getByRole('button', { name: 'New game' }));
+      expect(await screen.findByTestId('game-result')).toHaveTextContent('You resign. The bot wins.');
+      fireEvent.click(screen.getByRole('button', { name: 'Change game settings' }));
       expect(screen.getByTestId('start-btn')).toBeInTheDocument();
       expect(screen.queryByTestId('game-result')).not.toBeInTheDocument();
     });
@@ -2278,7 +2261,7 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
     fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
     expect(await screen.findByTestId('game-result')).toHaveTextContent('You resign. The bot wins.');
-    expect(screen.queryByRole('link', { name: 'Review game' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Review this game' })).not.toBeInTheDocument();
     expect(ApiClient.getGameAnalysisStatus).not.toHaveBeenCalled();
     expect(ApiClient.getPlaySession).not.toHaveBeenCalled();
     expect(ApiClient.createGame).not.toHaveBeenCalled();
@@ -2294,11 +2277,11 @@ describe('PlayScreen', () => {
     await act(async () => { await getRegisteredMoveHandler()('g6', 'g7'); });
     expect(screen.getByTestId('game-result')).toHaveTextContent('Checkmate. White wins.');
     expect(ApiClient.getPlaySession).toHaveBeenCalledWith('sess-123');
-    expect(screen.queryByRole('link', { name: 'Review game' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Review this game' })).not.toBeInTheDocument();
     await act(async () => {
       persistedSession.resolve({ ...session, status: 'completed', game_id: 'game-123' });
     });
-    expect(screen.getByRole('link', { name: 'Review game' })).toHaveAttribute('href', '/games/game-123/analysis');
+    expect(screen.getByRole('link', { name: 'Review this game' })).toHaveAttribute('href', '/games/game-123/analysis');
   });
 
   it.each([
@@ -2311,7 +2294,7 @@ describe('PlayScreen', () => {
         opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] })} />);
     await act(async () => { await getRegisteredMoveHandler()('g6', destination); });
     expect(await screen.findByTestId('game-result')).toHaveTextContent(result);
-    expect(screen.getByRole('link', { name: 'Review game' })).toHaveAttribute('href', '/games/game-123/analysis');
+    expect(screen.getByRole('link', { name: 'Review this game' })).toHaveAttribute('href', '/games/game-123/analysis');
   });
 
   it('sends the selected under-promotion to the server', async () => {
@@ -3259,6 +3242,7 @@ describe('PlayScreen', () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
+    fireEvent.click(screen.getByText('More options'));
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
     fireEvent.click(screen.getByTestId('start-btn'));
     await screen.findByTestId('session-info');
@@ -3317,6 +3301,7 @@ describe('PlayScreen', () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
+    fireEvent.click(screen.getByText('More options'));
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
     fireEvent.click(screen.getByTestId('start-btn'));
     await waitFor(() => expect(chessgroundMock.after).toBeDefined());
@@ -3494,10 +3479,11 @@ describe('PlayScreen', () => {
     offline.mockRestore();
   });
 
-  it('does not offer takeback in coach mode', () => {
+  it('explains why takeback is unavailable in coach mode', () => {
     render(<PlayScreen initialSession={playSessionFixture({ id: 'coach-undo', player_id: 'test-player', opponent_config: {},
       status: 'active', coach_mode: true, assistance_modes: [] })} />);
-    expect(screen.queryByTestId('takeback-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('takeback-btn')).toBeDisabled();
+    expect(screen.getByTestId('takeback-btn')).toHaveAccessibleDescription('You can’t take back with coach questions on.');
   });
 
   it('disables takeback after a live offline move is queued', async () => {

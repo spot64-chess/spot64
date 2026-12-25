@@ -216,6 +216,22 @@ test('play-game', async ({ page, data }) => {
   expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
 });
 
+test('play tools', async ({ page, data }) => {
+  test.slow();
+  await signIn(page, data.player);
+  await page.goto('/play');
+  await page.getByTestId('start-btn').click();
+  const tools = page.getByRole('button', { name: 'Tools', exact: true });
+  await tools.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('checkbox', { name: 'Blunder guard' })).toBeVisible();
+  const sheet = page.getByRole('dialog', { name: 'Tools' });
+  if (!await sheet.isVisible()) await page.getByRole('checkbox', { name: 'Blunder guard' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(tools).toBeFocused();
+  await expect(page.getByRole('checkbox', { name: 'Blunder guard' })).toBeHidden();
+});
+
 // Lesson pack views open from Library. Each project adds its own copy of a pack: a pack id already installed is refused.
 const openFromLibrary = (page: Page, name: RegExp) => page.getByRole('main').getByRole('button', { name }).first().click();
 

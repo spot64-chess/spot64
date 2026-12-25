@@ -112,7 +112,21 @@ const closeMistakeRetry = async (page: Page) => {
 
 const SCREENS: Screen[] = [
   { name: 'today', path: () => '/' },
-  { name: 'play', path: () => '/play', board: true },
+  { name: 'play', path: () => '/play', board: true, open: async page => {
+    await expect(page.locator('.play-setup cg-board')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('bot-level-select')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('start-btn')).toBeInViewport({ ratio: 1 });
+  } },
+  { name: 'play timed', path: () => '/play', board: true, open: async page => {
+    await page.getByLabel('Time control').selectOption({ label: '5+0' });
+    await page.getByTestId('start-btn').click();
+    await expect(page.getByTestId('white-clock')).toBeVisible();
+    for (const element of [page.getByTestId('white-clock'), page.getByTestId('black-clock'),
+      ...['Hint', 'Take back', 'Resign'].map(name => page.getByRole('button', { name, exact: true }))]) {
+      await expect(element).toBeInViewport({ ratio: 1 });
+    }
+    await expect(page.getByRole('button', { name: 'Take back', exact: true })).toHaveAccessibleDescription('You can’t take back in a timed game.');
+  } },
   { name: 'games', path: () => '/games' },
   { name: 'review', path: data => '/games/' + data.games[0] + '/analysis', board: true },
   { name: 'review exact endgame', setup: seedEndgameReview, board: true,

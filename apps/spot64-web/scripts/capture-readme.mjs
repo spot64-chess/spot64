@@ -190,14 +190,16 @@ async function capture() {
   await page.mouse.click(bounds.x + 4.5 * square, bounds.y + 6.5 * square); // e2
   await page.mouse.click(bounds.x + 4.5 * square, bounds.y + 4.5 * square); // e4
   await page.getByText(/Black played .* White to move/).first().waitFor({ state: 'attached' });
-  const playHealth = page.getByRole('region', { name: 'Health meters' });
+  const tools = page.getByRole('button', { name: 'Tools', exact: true });
+  await tools.click();
+  const playHealth = page.getByRole('region', { name: 'Position meters' });
   await playHealth.getByRole('table').waitFor();
   await toTop(playHealth);
   await page.screenshot({ path: `${args.out}/play-health-meters.png` });
-  for (let step = 1; step <= 3; step += 1) {
-    await page.getByRole('button', { name: 'Hint', exact: true }).click();
-    await page.getByText(`Hint ${step} of 3`, { exact: true }).waitFor();
-  }
+  await tools.click();
+  const hint = page.getByRole('button', { name: 'Hint', exact: true });
+  for (let step = 1; step <= 3; step += 1) await hint.click();
+  await page.getByRole('button', { name: 'Preview candidate 1' }).waitFor();
   await top();
   await page.screenshot({ path: `${args.out}/screenshot-play.png` });
 }

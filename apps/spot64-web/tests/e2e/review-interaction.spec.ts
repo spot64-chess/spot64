@@ -116,6 +116,7 @@ test.describe('Coach interruption interaction', () => {
 
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Play', exact: true }).click();
+    await page.getByText('More options', { exact: true }).click();
     await page.getByTestId('coach-mode-toggle').check();
     await page.getByTestId('start-btn').click();
     const gameBoard = page.getByTestId('chessground-board');
@@ -230,6 +231,7 @@ test.describe('Coach interruption interaction', () => {
 
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Play', exact: true }).click();
+    await page.getByText('More options', { exact: true }).click();
     await page.getByTestId('coach-mode-toggle').check();
     await page.getByTestId('start-btn').click();
     const gameBoard = page.getByTestId('chessground-board');
