@@ -164,8 +164,10 @@ function DesktopEndgameTables() {
       }}>Remove five-piece tables</Button>
     }>
     {confirmRemove ? <Dialog open title="Remove five-piece tables?" description="The included tables for up to four pieces will stay." onClose={closeConfirmation} closeDisabled={pending}>
-      <Button disabled={pending} onClick={closeConfirmation}>Keep tables</Button>
-      <Button variant="primary" disabled={pending || running} onClick={() => void act('remove')}>{pending ? 'Removing…' : 'Remove tables'}</Button>
+      <div className="settings-actions">
+        <Button disabled={pending} onClick={closeConfirmation}>Keep tables</Button>
+        <Button variant="primary" disabled={pending || running} onClick={() => void act('remove')}>{pending ? 'Removing…' : 'Remove tables'}</Button>
+      </div>
       {actionError !== null ? <StatusLine kind="error">{errorNotice(actionError)}</StatusLine> : null}
     </Dialog> : null}
     </SettingRow>
