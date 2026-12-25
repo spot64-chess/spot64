@@ -1,13 +1,9 @@
 import { betterMoveTask, numberedMove } from '../labels';
-import { errorNotice } from './ErrorNotice';
-import type { ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ApiClient } from '../api/client';
+import { useEffect, useRef } from 'react';
 import { CoachBoard } from './CoachBoard';
 import { LessonExplanationText } from './LessonExplanationText';
 import { LessonTrustLabel } from './LessonTrustLabel';
-import { hintsByLevel } from '../utils/lessonHints';
-import { endgameAttemptFeedback } from '../utils/endgameAttemptFeedback';
+import { useLessonRetry } from './useLessonRetry';
 import type { LessonExplanationRead, LessonSpec } from '../api/types';
 import { useLessonEvidence } from './useLessonEvidence';
 import { Button, Panel } from './Primitives';
@@ -30,61 +26,16 @@ interface Props {
 export function CriticalMomentReview({ lesson, opportunityId, sessionId, onComplete,
   initialAttemptsUsed = 0, initialAttemptsRemaining = lesson.interaction.maximum_attempts - initialAttemptsUsed,
   onAttemptRecorded, evidence, visible = true, playedMove }: Props) {
-  const hints = useMemo(() => hintsByLevel(lesson.hints), [lesson.hints]);
-  const attemptLimit = Math.min(lesson.interaction.maximum_attempts, initialAttemptsUsed + initialAttemptsRemaining);
-  const [answerShown, setAnswerShown] = useState(initialAttemptsRemaining === 0);
-  const [hintIndex, setHintIndex] = useState(Math.min(initialAttemptsUsed - 1, hints.length - 1));
-  const [submittedMove, setSubmittedMove] = useState<string | null>(null);
-  const [attemptCount, setAttemptCount] = useState(initialAttemptsUsed);
-  const [feedback, setFeedback] = useState<ReactNode>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const startedAt = useRef(performance.now());
+  const retry = useLessonRetry({ lesson, opportunityId, sessionId, initialAttemptsUsed, initialAttemptsRemaining, onAttemptRecorded });
+  const { answerShown, finished, hints, hintIndex, feedback, submitting } = retry;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (visible && answerShown) heading.current?.focus();
   }, [answerShown, visible]);
 
-  const recordAttempt = async (move: string) => {
-    if (
-      submitting
-      || submittedMove !== null
-      || attemptCount >= attemptLimit
-      || answerShown
-    ) return;
-    setSubmitting(true);
-    try {
-      const result = await ApiClient.recordLessonAttempt({
-        session_id: sessionId,
-        lesson_id: opportunityId,
-        source_kind: 'persisted_opportunity',
-        submitted_move: move,
-        elapsed_ms: Math.round(performance.now() - startedAt.current),
-        hints_used: Math.max(hintIndex + 1, 0),
-      });
-      const exactFeedback = endgameAttemptFeedback(result);
-      setAttemptCount(attemptCount + 1);
-      onAttemptRecorded?.(attemptCount + 1);
-      if (result.success) {
-        setSubmittedMove(move);
-        setFeedback(`Correct.${exactFeedback}`);
-      } else {
-        setHintIndex(value => Math.min(value + 1, hints.length - 1));
-        setFeedback(`That is not a better move.${exactFeedback}`);
-      }
-    } catch (caught) {
-      setFeedback(errorNotice(caught, 'record your answer'));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const finished = submittedMove !== null || attemptCount >= attemptLimit || answerShown;
   const playback = useLessonEvidence(visible && finished ? lesson.lesson_id : null);
   const example = playback.preview;
   const currentHint = hints[hintIndex];
-  const requestHint = () => {
-    setHintIndex(value => Math.min(value + 1, hints.length - 1));
-  };
 
   return (
     <Panel className="critical-moment-review working-screen" data-testid="critical-moment-review">
@@ -101,11 +52,11 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
           testId="lesson-board"
           visualizations={example ? example.marks : finished ? lesson.explanation?.visualizations : currentHint?.visualizations}
           disabled={submitting || finished}
-          onMove={recordAttempt}
+          onMove={retry.record}
         />
       }>
       <LessonTrustLabel verification={lesson.verification} />
-      {!finished && attemptLimit - attemptCount === 1 && <p>Last try.</p>}
+      {!finished && retry.lastTry && <p>Last try.</p>}
       {feedback && <p role={typeof feedback === 'string' ? 'status' : 'alert'}>{feedback}</p>}
       <div className="step-content">
         <details>
@@ -129,9 +80,9 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
 
       <div className="actions">
         {!finished && <>
-          <Button type="button" data-testid="request-next-hint" onClick={requestHint}
+          <Button type="button" data-testid="request-next-hint" onClick={retry.hint}
             disabled={submitting || hintIndex >= hints.length - 1}>Hint</Button>
-          <Button type="button" onClick={() => setAnswerShown(true)}
+          <Button type="button" onClick={retry.showAnswer}
             disabled={submitting}>Show answer</Button>
         </>}
         {finished && <Button type="button" variant="primary" onClick={onComplete}>Finish retry</Button>}
