@@ -238,3 +238,79 @@ fn edit(window: &tauri::WebviewWindow, command: &'static str) -> Result<()> {
         webview.inner().execute_editing_command(command);
     })
 }
+
+/// WebView2 keeps the keys typed in the page from the window, so the menu's own
+/// shortcuts never see them. Take them from WebView2 instead.
+#[cfg(target_os = "windows")]
+pub(crate) fn follow_page_shortcuts(window: &tauri::WebviewWindow) -> Result<()> {
+    use webview2_com::{
+        AcceleratorKeyPressedEventHandler,
+        Microsoft::Web::WebView2::Win32::{
+            COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+            COREWEBVIEW2_PHYSICAL_KEY_STATUS,
+        },
+    };
+
+    let app = window.app_handle().clone();
+    window.with_webview(move |webview| {
+        let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+            let mut key = 0;
+            let mut status = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+            // SAFETY: WebView2 calls this on the window's thread, with arguments that
+            // live until it returns.
+            unsafe {
+                args.KeyEventKind(&mut kind)?;
+                args.VirtualKey(&mut key)?;
+                args.PhysicalKeyStatus(&mut status)?;
+            }
+            if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN || status.WasKeyDown.as_bool() {
+                return Ok(());
+            }
+            let Some(id) = shortcut(key, held(0x11), held(0x12)) else {
+                return Ok(());
+            };
+            // SAFETY: as above.
+            unsafe { args.SetHandled(true)? };
+            if let Err(error) = handle(&app, id) {
+                eprintln!("Cannot complete the shortcut: {error}");
+            }
+            Ok(())
+        }));
+        let mut token = 0;
+        // SAFETY: with_webview runs on the thread that owns the controller, which
+        // keeps the handler.
+        if let Err(error) = unsafe {
+            webview
+                .controller()
+                .add_AcceleratorKeyPressed(&handler, &mut token)
+        } {
+            eprintln!("Cannot follow the page's shortcuts: {error}");
+        }
+    })
+}
+
+#[cfg(target_os = "windows")]
+fn held(key: i32) -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetKeyState(key: i32) -> i16;
+    }
+    // SAFETY: the call takes any key code and only reads the thread's key state.
+    unsafe { GetKeyState(key) < 0 }
+}
+
+/// The menu command for a virtual key. AltGr counts as Ctrl and Alt, and types text.
+#[cfg(target_os = "windows")]
+fn shortcut(key: u32, ctrl: bool, alt: bool) -> Option<&'static str> {
+    match (ctrl, alt, key) {
+        (true, false, 0x51) => Some("quit"),
+        (true, false, 0xBC) => Some("settings"),
+        (true, false, 0xBB | 0x6B) => Some("zoom-in"),
+        (true, false, 0xBD | 0x6D) => Some("zoom-out"),
+        (true, false, 0x30 | 0x60) => Some("actual-size"),
+        (false, false, 0x7A) => Some("fullscreen"),
+        _ => None,
+    }
+}

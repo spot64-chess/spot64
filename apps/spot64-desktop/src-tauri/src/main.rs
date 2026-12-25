@@ -492,6 +492,8 @@ fn build_main_window(
         }
     };
     let window = builder.build()?;
+    #[cfg(target_os = "windows")]
+    desktop_menu::follow_page_shortcuts(&window)?;
     let (Some(min_width), Some(min_height)) = (config.min_width, config.min_height) else {
         return Err("Main window minimum size is required".into());
     };
