@@ -113,7 +113,7 @@ export function RecordFiles({ reload = () => window.location.reload() }: { reloa
   return <>
     {playerId !== null ? <SettingsDialogRow id="settings-save-record" title="Save a copy of your record" action="Save a copy…" note="Your files stay on this computer.">
       <div className="settings-stack">
-        <p>Save a player archive with your games and progress, or a training record without your games.</p>
+        <p>Save a player archive with your games and progress, or a training record without your games. Save lesson packs from <strong>Library → Community lesson packs</strong>.</p>
         <p>Keep these files private.</p>
         <p>Clearing data in the copy of Spot64 that saved your archive deletes its recovery key.</p>
         <div className="settings-actions">
