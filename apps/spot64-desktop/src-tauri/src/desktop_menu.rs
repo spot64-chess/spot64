@@ -83,6 +83,22 @@ pub(crate) fn install(app: &AppHandle) -> Result<()> {
         item("undo", "Undo", Some("Ctrl+Z"))?,
         item("redo", "Redo", Some("Ctrl+Y"))?,
     );
+    #[cfg(not(target_os = "linux"))]
+    let (cut, copy, paste, select_all) = (
+        PredefinedMenuItem::cut(app, Some("Cut"))?,
+        PredefinedMenuItem::copy(app, Some("Copy"))?,
+        PredefinedMenuItem::paste(app, Some("Paste"))?,
+        PredefinedMenuItem::select_all(app, Some("Select all"))?,
+    );
+    // The predefined items do nothing on Linux, and their shortcuts would keep
+    // Ctrl+C and Ctrl+V from the page.
+    #[cfg(target_os = "linux")]
+    let (cut, copy, paste, select_all) = (
+        item("cut", "Cut", Some("Ctrl+X"))?,
+        item("copy", "Copy", Some("Ctrl+C"))?,
+        item("paste", "Paste", Some("Ctrl+V"))?,
+        item("select-all", "Select all", Some("Ctrl+A"))?,
+    );
     menu.append(&Submenu::with_items(
         app,
         "Edit",
@@ -91,10 +107,10 @@ pub(crate) fn install(app: &AppHandle) -> Result<()> {
             &undo,
             &redo,
             &separator()?,
-            &PredefinedMenuItem::cut(app, Some("Cut"))?,
-            &PredefinedMenuItem::copy(app, Some("Copy"))?,
-            &PredefinedMenuItem::paste(app, Some("Paste"))?,
-            &PredefinedMenuItem::select_all(app, Some("Select all"))?,
+            &cut,
+            &copy,
+            &paste,
+            &select_all,
         ],
     )?)?;
     #[cfg(target_os = "macos")]
@@ -190,14 +206,35 @@ pub(crate) fn handle(app: &AppHandle, id: &str) -> Result<()> {
                     }
                     #[cfg(not(target_os = "macos"))]
                     "fullscreen" => window.set_fullscreen(!window.is_fullscreen()?)?,
-                    #[cfg(not(target_os = "macos"))]
+                    #[cfg(target_os = "windows")]
                     "undo" => window.eval("document.execCommand('undo')")?,
-                    #[cfg(not(target_os = "macos"))]
+                    #[cfg(target_os = "windows")]
                     "redo" => window.eval("document.execCommand('redo')")?,
+                    #[cfg(target_os = "linux")]
+                    "undo" => edit(&window, "Undo")?,
+                    #[cfg(target_os = "linux")]
+                    "redo" => edit(&window, "Redo")?,
+                    #[cfg(target_os = "linux")]
+                    "cut" => edit(&window, "Cut")?,
+                    #[cfg(target_os = "linux")]
+                    "copy" => edit(&window, "Copy")?,
+                    #[cfg(target_os = "linux")]
+                    "paste" => edit(&window, "Paste")?,
+                    #[cfg(target_os = "linux")]
+                    "select-all" => edit(&window, "SelectAll")?,
                     _ => {}
                 }
             }
         }
     }
     Ok(())
+}
+
+/// Run one of WebKit's editing commands where the cursor is.
+#[cfg(target_os = "linux")]
+fn edit(window: &tauri::WebviewWindow, command: &'static str) -> Result<()> {
+    window.with_webview(move |webview| {
+        use webkit2gtk::WebViewExt;
+        webview.inner().execute_editing_command(command);
+    })
 }
