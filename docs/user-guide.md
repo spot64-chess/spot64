@@ -768,7 +768,9 @@ Spot64 scores only your stored owner-colour moves. Let `p_before` and `p_after` 
 
 In the move list, ?! marks an inaccuracy, ? marks a mistake, and ?? marks a blunder. A move with no score has no grade. Opponent moves do not count towards your accuracy.
 
-**Accuracy** uses only your checked moves. **Inaccuracies**, **Mistakes** and **Blunders** count your moves in each grade. If the score is missing, you see **Accuracy needs more checked moves**.
+The grade follows the winning chance a move gave away: more than 8 points is an **inaccuracy**, more than 15 a **mistake** and more than 30 a **blunder**.
+
+**Accuracy** is 100 minus the average of what your checked moves gave away, so a perfect game scores 100%. It uses only your checked moves. **Inaccuracies**, **Mistakes** and **Blunders** count your moves in each grade. If the score is missing, you see **Accuracy needs more checked moves**.
 
 When local endgame tables cover the positions before and after a move, **Exact** shows what the player making it can achieve. For example, **Exact: winning → drawn** means the move lets the opponent draw. The exact result does not change the grade or accuracy.
 
@@ -840,7 +842,7 @@ No result in Spot64 proves that it improves over-the-board chess performance; th
 
 Puzzle downloads contact Lichess only after **Download puzzles** is selected. The host receives normal connection information such as your IP address; Spot64 does not send games, player tokens or progress. A desktop app that can update itself checks GitHub Releases ten seconds after launch and every 24 hours when **Automatically check for updates** is on. With it off, it contacts GitHub for updates only when you manually check for updates, download an available update or change channels. **Get Preview builds** selects the Preview feed instead of the Stable feed. These requests carry only normal connection information. Linux `.deb`, read-only or macOS App Translocation installations, and browser and container installs never check for updates.
 
-In **Review → Import games** (also **Library → Import games**, or the button on an empty Review screen), choose **Lichess** or **Chess.com**, enter the public username and a whole-number count from 1 to 50, then select **Import online games**. The result shows how many games you added. **Review** opens a new game. You can also paste a PGN and pick your side.
+In **Review → Import games** (also **Library → Import games**, or the button on an empty Review screen), choose **Lichess** or **Chess.com**, enter the public username and a whole-number count from 1 to 50, then select **Import online games**. The result shows how many games were added, how many you already had and how many were skipped because they are not standard chess. **Review** opens a new game. You can also paste a PGN and pick your side.
 
 Online game import contacts only `https://lichess.org/api/games/user/{username}` or `https://api.chess.com/pub/player/{username}/games/…`, server-side and **only on explicit online form submission**. Opening Import, typing, changing the source or fetching the local player profile does not contact these hosts. The local API receives your selected source, public username and requested count; the selected host receives that username and public-game requests (with the count used to bound retrieval), plus normal connection information such as your IP address. Your Spot64 player token, progress and local games are not sent upstream. Only standard public games are imported: no OAuth, private games or background sync.
 
