@@ -37,30 +37,18 @@ function Moves({ rate, onNavigate }: { rate: MistakeRate; onNavigate?: (path: st
   </section>;
 }
 
-/** Why a game is not counted, in the player's words. */
-const LEFT_OUT: Record<string, (count: number) => string> = {
-  duplicate: count => `${plural(count, 'second copy', 'second copies')} of a game that is already counted`,
-  helped_or_unfinished: count => `${plural(count, 'game')} played in Spot64 with the coach, without a record of help, from a position you set up, or not finished`,
-  not_fully_analysed: count => `${plural(count, 'game')} not analysed to the end, or analysed before Spot64 kept every move’s result`,
-  unknown_side: count => `${plural(count, 'game')} where Spot64 doesn’t know which side you played`,
-  variant: count => `${plural(count, 'variant game')}`,
-};
-
 /** How often each mistake happens, with what every figure covers and the moves behind it. */
 export function MistakeRates({ report, onNavigate }: { report: Rates; onNavigate?: (path: string) => void }) {
-  const leftOut = Object.entries(LEFT_OUT).flatMap(([key, text]) => report.left_out[key] ? [{ key, text: text(report.left_out[key]) }] : []);
   const found = report.rates.filter(rate => rate.latest_moves.length > 0);
   // Null until any type has a figure.
   const highest = report.rates.reduce<number | null>((most, rate) => rate.per_100_moves === null ? most : Math.max(most ?? 0, rate.per_100_moves), null);
-  const unreadable = report.rates.filter(rate => rate.unreadable_games > 0);
   return <>
     {report.games === 0 ? <p>No analysed games to count yet. Analyse your games to see how often each mistake happens.</p> : <>
       {highest === null ? <>
-        <p>Not enough yet: how often a mistake happens needs {report.minimum_games} games and {report.minimum_moves} of your moves. So far there {report.games === 1 ? 'is' : 'are'} {plural(report.games, 'game')} and {plural(report.moves, 'move')}.</p>
+        <p>Not enough games or moves yet.</p>
         {found.length > 0 ? <MeterTable caption="Mistakes found so far" columns={['Mistake', 'Found so far']}
           rows={found.map(rate => ({ label: mistakeName(rate.name, rate.provisional), share: null, value: foundIn(rate) }))} /> : null}
       </> : <>
-        <p>How often Spot64 finds each mistake, over {plural(report.games, 'game')} and {report.moves} of your moves. Newer games count more.</p>
         <MeterTable caption="Mistakes, most frequent first" columns={['Mistake', 'Per 100 moves (likely range)', 'Found']}
           rows={report.rates.map(rate => ({
             label: mistakeName(rate.name, rate.provisional),
@@ -76,13 +64,5 @@ export function MistakeRates({ report, onNavigate }: { report: Rates; onNavigate
         {found.slice(OPEN_TYPES).map(rate => <Moves key={rate.code} rate={rate} onNavigate={onNavigate} />)}
       </Rules> : null}
     </>}
-    <Rules>
-      <p>A figure says how many times a mistake happens in 100 of your own moves. The range is where the true figure most likely lies (95%); it gets narrower with more moves. Moves in one game depend on each other, so the true range is a little wider.</p>
-      <p>A game counts less as it gets older: after {report.decay_days} days, about a third as much as one played today. A figure needs {report.minimum_games} games and {report.minimum_moves} moves.</p>
-      <p>Spot64 can miss a mistake, so the real figure can be higher.</p>
-      {report.dated_by.added ? <p>{plural(report.dated_by.added, 'game has', 'games have')} no date, so Spot64 uses the day you added {report.dated_by.added === 1 ? 'it' : 'them'}.</p> : null}
-      {unreadable.map(rate => <p key={rate.code}>{rate.name}: {plural(rate.unreadable_games, 'game')} can’t show whether it happened. {rate.unreadable_games === 1 ? 'It is' : 'They are'} left out, not counted as zero.</p>)}
-      {leftOut.length > 0 ? <><p>Not counted:</p><ul>{leftOut.map(({ key, text }) => <li key={key}>{text}</li>)}</ul></> : null}
-    </Rules>
   </>;
 }

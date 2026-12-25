@@ -140,7 +140,7 @@ export function DocumentViewer({ document: first, onClose }: { document: Bundled
   };
   return <Dialog open title={shown.title} onClose={onClose} className="document-viewer" onMouseDown={pressBackdrop} onClick={closeOnBackdrop}>
     <BundledFile path={shown.path} onLink={followLink} />
-    {outside ? <StatusLine className="document-viewer__outside">This link opens outside Spot64: <span className="document-viewer__address">{outside}</span></StatusLine> : null}
+    {outside ? <StatusLine className="document-viewer__outside">Open this link separately: <span className="document-viewer__address">{outside}</span></StatusLine> : null}
     <div className="document-viewer__actions">
       <Button variant="primary" onClick={onClose}>Back to Settings</Button>
       {shown !== first ? <Button onClick={() => { setOutside(null); setShown(first); }}>Back to the licences page</Button> : null}

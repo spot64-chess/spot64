@@ -11,7 +11,8 @@ import { PieceMark } from './PieceMark';
 import { CardRow, Column } from './Layout';
 import { Button, LoadingLine, Panel } from './Primitives';
 import { mistakeName, ProvisionalNote } from './provisional';
-import { FeltPlate, Rules, type Figure } from './Study';
+import { FeltPlate, type Figure } from './Study';
+import { puzzleRatingText } from './puzzleRating';
 import { seenIn, tooFewGames } from './recentMistakes';
 
 interface TodayData {
@@ -62,21 +63,17 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
   const hasSkills = Boolean(tooFew || frequentMistakes.length);
   const figures: Figure[] = [];
   if (daily && hasPuzzlePractice) {
-    figures.push(
-      { label: 'Spot64 puzzle rating', value: Math.round(daily.rating), note: `${daily.provisional ? 'Provisional, ' : ''}${daily.rated_count} rated ${daily.rated_count === 1 ? 'puzzle' : 'puzzles'}` },
-      { label: 'Daily puzzles done', value: `${daily.completed} / ${daily.total}`, note: `${daily.overdue_count} overdue ${daily.overdue_count === 1 ? 'review' : 'reviews'}` },
-    );
+    figures.push({ label: 'Puzzle rating', value: puzzleRatingText(daily.rating, daily.rated_count, daily.provisional) });
   }
-  if (data?.weekly.games_played) figures.push({ label: 'Games this week', value: data.weekly.games_played, note: 'Last 7 days' });
-  if (data?.weekly.active_concepts_observed) figures.push({ label: 'Skills observed', value: data.weekly.active_concepts_observed, note: 'Last 7 days' });
+  if (data?.weekly.games_played) figures.push({ label: 'Games in the last seven days', value: data.weekly.games_played });
 
   const puzzleLabel = activePuzzle ? 'Continue puzzles' : 'Start puzzles';
-  const nextStep = activePuzzle ? { label: puzzleLabel, path: '/puzzles', piece: 'knight' as const, description: 'Resume your active puzzle' }
-    : data?.onboarding?.status === 'pending' && !latestGame ? { label: 'Play', path: '/play', piece: 'king' as const, description: 'Play your first game against Spot64' }
-    : latestGame && latestGame.diagnosis_count === 0 ? { label: 'Review', path: `/games/${encodeURIComponent(latestGame.id)}/analysis`, piece: 'bishop' as const, description: 'Review your latest game' }
-    : latestGame && latestGame.diagnosis_count > 0 ? { label: 'Train', path: '/training', piece: 'knight' as const, description: 'Practise a lesson from your games' }
-    : data?.puzzles.status === 'idle' ? { label: puzzleLabel, path: '/puzzles', piece: 'knight' as const, description: 'Choose a puzzle to practise' }
-    : { label: 'Play', path: '/play', piece: 'king' as const, description: 'Put your ideas on the board' };
+  const nextStep = activePuzzle ? { label: puzzleLabel, path: '/puzzles', piece: 'knight' as const }
+    : data?.onboarding?.status === 'pending' && !latestGame ? { label: 'Play', path: '/play', piece: 'king' as const }
+    : latestGame && latestGame.diagnosis_count === 0 ? { label: 'Review', path: `/games/${encodeURIComponent(latestGame.id)}/analysis`, piece: 'bishop' as const }
+    : latestGame && latestGame.diagnosis_count > 0 ? { label: 'Train', path: '/training', piece: 'knight' as const }
+    : data?.puzzles.status === 'idle' ? { label: puzzleLabel, path: '/puzzles', piece: 'knight' as const }
+    : { label: 'Play', path: '/play', piece: 'king' as const };
 
   function updateOnboarding(onboarding: PlayerOnboardingRead) {
     setData(current => current ? { ...current, onboarding } : current);
@@ -93,14 +90,13 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
     <Column className="today-screen" aria-labelledby="today-title">
       <header className="today-heading">
         <h1 id="today-title">Today</h1>
-        <p>A game to play. A moment to understand. A skill to practise.</p>
       </header>
       {error ? (
         <>
           <div className="study-cards" role="group" aria-label="Choose your next step">
-            <Button className="study-card" variant="primary" onClick={() => onNavigate('/play')}><PieceMark piece="king" /><strong>Play</strong><span>Put your ideas on the board</span></Button>
-            <Button className="study-card" onClick={() => onNavigate('/training')}><PieceMark piece="knight" /><strong>Train</strong><span>Practise with a daily lesson</span></Button>
-            <Button className="study-card" onClick={() => onNavigate('/games')}><PieceMark piece="bishop" /><strong>Review</strong><span>Learn from your own games</span></Button>
+            <Button className="study-card" variant="primary" onClick={() => onNavigate('/play')}><PieceMark piece="king" /><strong>Play</strong></Button>
+            <Button className="study-card" onClick={() => onNavigate('/training')}><PieceMark piece="knight" /><strong>Train</strong></Button>
+            <Button className="study-card" onClick={() => onNavigate('/games')}><PieceMark piece="bishop" /><strong>Review</strong></Button>
           </div>
           <div role="alert" className="report-error">
             <p>Today’s reports could not load: {error}</p>
@@ -114,7 +110,7 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
           <Panel title="Your next step" className="today-next" data-span="row">
             {onboardingNotice ? <p role="status">{onboardingNotice}</p> : null}
             <Button ref={nextStepButton} className="study-card" variant="primary" onClick={() => onNavigate(nextStep.path)}>
-              <PieceMark piece={nextStep.piece} /><strong>{nextStep.label}</strong><span>{nextStep.description}</span>
+              <PieceMark piece={nextStep.piece} /><strong>{nextStep.label}</strong>
             </Button>
             {data.onboardingError ? <div role="alert">
               <p>Introduction could not load: {data.onboardingError}</p>
@@ -134,9 +130,7 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
           {figures.length > 0 ? <FeltPlate label="Today in figures" figures={figures} /> : null}
           {hasPuzzlePractice && daily ? (
             <Panel className="today-practice" title="Your puzzle practice" data-span={pairedPractice ? undefined : 'row'}>
-              <p>{daily.completed} of {daily.total} completed · {daily.remaining} remaining · {daily.overdue_count} overdue reviews</p>
               <AppLink className="study-link" path="/puzzles" onNavigate={onNavigate}>{puzzleLabel}</AppLink>
-              <Rules><p>{daily.message}</p><p>A separate practice rating, not chess strength or theme mastery. Daily sets reset at UTC midnight.</p></Rules>
             </Panel>
           ) : null}
           {data && hasSkills ? (

@@ -131,26 +131,23 @@ function DesktopEndgameTables() {
   </> : null;
   if (!state) return retry ?? <LoadingLine>Checking the endgame tables…</LoadingLine>;
   const installed = state.installed;
-  const fivePieceStatus = installed.complete ? 'installed'
-    : installed.files_on_disk > 0 ? `incomplete (${installed.materials_covered} of ${installed.materials_total} endings)` : 'not installed';
-  // Files that already passed the check are not downloaded again.
   const remaining = Math.max(1, Math.round((state.bytes_total - state.bytes_done) / (1024 * 1024)));
-  const speed = state.bytes_per_second;
-  const progress = `${state.files_done} of ${state.files_total} files · ${megabytes(state.bytes_done)} of ${megabytes(state.bytes_total)}${speed ? ` · ${megabytes(speed)}/s` : ''}`;
+  const progress = `${megabytes(state.bytes_done)} of ${megabytes(state.bytes_total)}`;
+  const summary = status === 'cancelled' ? `Download cancelled. Resume to download the remaining ${remaining} MiB.`
+    : installed.complete ? 'Five-piece tables are ready.'
+      : installed.rejected_files.length > 0 ? 'Some files did not pass the check. Download again to replace them.'
+        : installed.files_on_disk > 0 ? `Download ${remaining} MiB to finish installing five-piece tables.`
+          : `Five-piece tables are not installed. Download size: ${remaining} MiB.`;
 
   return <div className="settings-stack" ref={controls}>
-    <StatusLine>Positions with 5 pieces: {fivePieceStatus}.</StatusLine>
-    {installed.files_on_disk > 0 ? <p>Space used: {megabytes(installed.bytes_on_disk)}.</p> : null}
-    {!installed.complete && !running ? <p>{state.bytes_done > 0 ? 'Left to download' : 'Download size'}: {remaining} MiB. Leave a little extra free disk space.</p> : null}
-    {installed.rejected_files.length > 0 ? <p>Some files did not pass the check and are not used.</p> : null}
     {running ? <>
       <ProgressBar label="Downloading tables" value={state.bytes_done} max={state.bytes_total} valueText={progress} />
-      <StatusLine>{status === 'cancelling' ? 'Cancelling download…' : 'Download in progress. You can leave this page.'}</StatusLine>
+      {status === 'cancelling' ? <StatusLine>Cancelling download…</StatusLine> : null}
       <Button ref={cancelButton} aria-disabled={pending || status === 'cancelling'} onClick={() => void act('cancel')}>Cancel download</Button>
     </> : <>
-      {status === 'cancelled' ? <StatusLine ref={statusLine} tabIndex={-1}>Download cancelled. Files that passed the check were kept.</StatusLine> : null}
-      {status === 'succeeded' ? <StatusLine ref={statusLine} tabIndex={-1}>Five-piece tables are ready to use.</StatusLine> : null}
-      {status === 'failed' && state.error ? <StatusLine ref={statusLine} tabIndex={-1} kind="error">{state.error}</StatusLine> : null}
+      {status === 'failed' && state.error
+        ? <StatusLine ref={statusLine} tabIndex={-1} kind="error">{state.error}</StatusLine>
+        : <StatusLine ref={statusLine} tabIndex={-1}>{summary}</StatusLine>}
       {!installed.complete ? <Button ref={downloadButton} variant="primary" aria-disabled={pending} onClick={() => void act('download')}>Download five-piece tables</Button> : null}
       {installed.files_on_disk > 0 ? <Button ref={removeButton} aria-disabled={pending} onClick={() => {
         if (!busy.current) { setActionError(null); setConfirmRemove(true); }
@@ -168,7 +165,6 @@ function DesktopEndgameTables() {
 
 export function EndgameTablesPanel() {
   return <Panel id="endgame-tables" tabIndex={-1} title="Endgame tables">
-    <p>Endgame tables give the exact result of positions with few pieces.</p>
     <p>Positions with up to 4 pieces: included.</p>
     {isDesktop() ? <DesktopEndgameTables /> : browserInfo}
   </Panel>;

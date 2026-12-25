@@ -10,7 +10,7 @@ import { NavigationIcon } from './components/NavigationIcon';
 import { PieceMark } from './components/PieceMark';
 import './components/Study.css';
 import { BoardPicture } from './components/BoardPicture';
-import { Button, EmptyState, FeltMark, Field, LoadingLine } from './components/Primitives';
+import { Button, EmptyState, Field, LoadingLine } from './components/Primitives';
 import { isDesktop } from './platform';
 import { BoardChromeContext, type BoardChrome } from './boardChrome';
 import { BoardIcon } from './components/BoardIcon';
@@ -88,7 +88,7 @@ const navigation: [label: string, path: string][][] = [
 /** A phone has room for four labelled places. The others open from More. */
 const phonePlaces = ['/', '/play', '/games', '/puzzles'];
 const reviewPages: [label: string, path: string][] = [
-  ['Your Games', '/games'], ['Analysis Board', '/analysis'], ['Import games', '/import'],
+  ['Your games', '/games'], ['Analysis board', '/analysis'], ['Import games', '/import'],
 ];
 const sidebarPreferenceKey = 'spot64_sidebar_expanded';
 function sidebarViewport(): SidebarViewport {
@@ -478,7 +478,6 @@ function App() {
             <p className="board-title">{chrome.title}</p>
           </> : null}
           <div className="app-brand"><BrandMark /><span className="app-brand-name">Spot64</span></div>
-          <p>Your chess study table</p>
           <button ref={sidebarToggleRef} className="sidebar-toggle" aria-expanded={sidebarExpanded} aria-controls="main-navigation" aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'} title={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'} onClick={toggleSidebar}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d={sidebarExpanded ? 'm14 6-6 6 6 6' : 'm10 6 6 6-6 6'} /></svg>
           </button>
@@ -511,7 +510,7 @@ function App() {
           <section className="identity-screen" aria-labelledby="welcome-title">
             <div className="welcome-intro">
             <h1 id="welcome-title">Welcome to Spot64</h1>
-            <p>Play, revisit your games, and practise what matters. What should we call you?</p>
+            <p>What should we call you?</p>
             <form onSubmit={(event) => {
               event.preventDefault();
               if (getStoredPlayerId() !== null) {
@@ -534,14 +533,9 @@ function App() {
               </Button>
               {identityError ? <p role="alert">{identityError}. Please try again.</p> : null}
             </form>
-            <p className="meta">Your player identity stays in this browser. No account or email needed.</p>
+            <p className="meta">No email needed.</p>
             </div>
             <BoardPicture appearance={DEFAULT_BOARD_APPEARANCE} ranks="1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5" />
-            <ul className="welcome-paths">
-              <li><FeltMark piece="wP" /><div><strong>Play</strong><p>Take on a bot at your level, with a coach beside the board.</p></div></li>
-              <li><FeltMark piece="wB" /><div><strong>Review</strong><p>Go back through your games and see why each mistake happened.</p></div></li>
-              <li><FeltMark piece="wN" /><div><strong>Practise</strong><p>Train on lessons and puzzles that come from your own moves.</p></div></li>
-            </ul>
           </section>
         ) : (
           <>

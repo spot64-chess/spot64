@@ -55,7 +55,7 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
       const result = await ApiClient.updatePlayerOnboarding(playerId, data);
       setRecord(result); setEditing(false); setDeferred(data.action === 'continue_later');
       setNotice(data.action === 'declare'
-        ? `Suggested bot level ${result.suggested_bot_level}. You can change it in Play.`
+        ? result.suggested_bot_level === null ? 'Level saved.' : `Bot level ${result.suggested_bot_level}. Change it in Play.`
         : data.action === 'skip' ? 'Introduction skipped. Your identity and progress are kept.'
           : 'Continue whenever you like. Your identity and progress are kept.');
       heading.current?.focus();
@@ -74,8 +74,7 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
       {error ? <div role="alert"><p>{error}</p>{!record ? <button onClick={() => { setError(null); setRequest(value => value + 1); }}>Retry introduction</button> : null}</div> : null}
       {!record && !error ? <LoadingLine>Loading your introduction…</LoadingLine> : null}
       {record ? <>
-        <p className="onboarding-facts">Declared level: {record.declared_level ? DECLARED_LEVEL_LABELS[record.declared_level] : 'Not declared'}. Suggested bot level: {record.suggested_bot_level ?? 'None yet'}.</p>
-        <p className="onboarding-note">This is a starting suggestion, not a placement test or chess Elo. You can always play and choose another bot level.</p>
+        {record.suggested_bot_level !== null ? <p className="onboarding-facts">Bot level: {record.suggested_bot_level}</p> : null}
         {showChoices ? <form onSubmit={event => { event.preventDefault(); void save({ action: 'declare', declared_level: level }); }}>
           <fieldset disabled={pending}>
             <legend>How would you describe your chess experience?</legend>
@@ -85,7 +84,7 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
             </label>)}
           </fieldset>
           <div className="strength-actions">
-            <button type="submit" className="btn btn--primary" disabled={pending}>Save level and show suggestion</button>
+            <button type="submit" className="btn btn--primary" disabled={pending}>Save level</button>
             <button type="button" disabled={pending} onClick={() => void save({ action: 'skip' })}>Skip introduction</button>
             <button type="button" disabled={pending} onClick={() => void save({ action: 'continue_later' })}>Continue later</button>
           </div>
@@ -99,9 +98,7 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
         {showProgress ? <div>
           <h3>Five introductory daily puzzles</h3>
           <ProgressBar label={`${record.intro_closed} of ${record.intro_target} introductory puzzles closed`} value={record.intro_closed} max={record.intro_target} />
-          <p>{record.intro_started} started. Solved (with or without hints), failed or abandoned runs each close once. Progress carries across days; these puzzles do not determine your bot suggestion.</p>
-          {record.status === 'completed' ? <p>Introduction complete. Keep practising at your own pace.</p> : <p>Short or empty daily supply? Continue another day, or play now.</p>}
-          <AppLink path="/puzzles" onNavigate={onNavigate}>Start/resume daily puzzles</AppLink>
+          <AppLink path="/puzzles" onNavigate={onNavigate}>Play daily puzzles</AppLink>
         </div> : null}
         {!initialRecord || record.status === 'in_progress' ? <AppLink path="/play" onNavigate={onNavigate}>Play now</AppLink> : null}
       </> : null}

@@ -11,14 +11,11 @@ import { mistakeName, ProvisionalNote } from './provisional';
 import { CountingRules, MistakeCounts, OtherSkills } from './MistakeCounts';
 import { seenIn, tooFewGames } from './recentMistakes';
 import { StrengthSummary } from './StrengthSummary';
+import { puzzleRatingText } from './puzzleRating';
 import { LongList, Rules } from './Study';
 
 function studentName(student: CoachStudentSummary): string {
   return student.profile.display_name ?? 'Unnamed student';
-}
-
-function dateText(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function frequentText({ patterns }: CoachStudentSummary): string {
@@ -33,8 +30,8 @@ function patternText(student: CoachStudentSummary): string {
   return student.patterns.status === 'insufficient_data' ? 'Not enough analysed games' : 'None yet';
 }
 
-function ratingText(student: CoachStudentSummary): string {
-  return `${Math.round(student.strength.puzzle_rating)}${student.strength.puzzle_provisional ? ', still settling' : ''}`;
+function ratingText({ strength }: CoachStudentSummary): string {
+  return puzzleRatingText(strength.puzzle_rating, strength.puzzle_rated_count, strength.puzzle_provisional);
 }
 
 function evidenceKind(item: EvidenceItemRead): string {
@@ -44,7 +41,7 @@ function evidenceKind(item: EvidenceItemRead): string {
 function CoachCode({ coachId }: { coachId: string }) {
   const [status, setStatus] = useState('');
   return <Panel title="Your coach code" className="coach-code">
-    <p>Give this code to a student. They enter it in <strong>Settings → Share with a coach</strong>, and can stop sharing there at any time.</p>
+    <p>Give your student this code to enter in <strong>Settings → Share with a coach</strong>.</p>
     <p><code>{coachId}</code></p>
     <button onClick={() => {
       void navigator.clipboard.writeText(coachId)
@@ -57,7 +54,7 @@ function CoachCode({ coachId }: { coachId: string }) {
 
 function StudentList({ students, onOpen }: { students: CoachStudentSummary[]; onOpen: (studentId: string) => void }) {
   return <Panel title="Your students" className="coach-students">
-    {students.length === 0 ? <p>No students share with you yet. A student appears here once they enter your coach code.</p>
+    {students.length === 0 ? <p>Give a student your code to see their progress here.</p>
       : <ul>
         {students.map(student => <li key={student.student_id}>
           <h3><button className="coach-students__open" data-student={student.student_id} onClick={() => onOpen(student.student_id)}>
@@ -77,18 +74,22 @@ function StudentSkills({ student }: { student: CoachStudentSummary }) {
   return <Panel title="Skills">
     <MistakeCounts report={student.patterns} />
     <OtherSkills skills={student.skills} counted={tooFewGames(student.patterns) ? [] : student.patterns.recent_mistakes.map(mistake => mistake.concept)} />
-    <Rules><CountingRules /></Rules>
+    <Rules>
+      <CountingRules />
+      <p>Before and after compares games played before and after the student first practised the mistake.</p>
+      <p>Bot results compare the last five games with the five before at the same bot level and clock.</p>
+    </Rules>
   </Panel>;
 }
 
 function EvidenceRecords({ items }: { items: EvidenceItemRead[] }) {
-  return <Panel title="Evidence records">
-    {items.length === 0 ? <p>No evidence records yet.</p> : <Rules title={`Show ${items.length === 1 ? 'the evidence record' : `all ${items.length} evidence records`}`}>
-      <p>What Spot64 recorded from the student's analysed games and practice, in the engine's own words.</p>
-      <LongList items={items} noun="evidence records" limit={20}>{shown => <ul className="coach-student__evidence">
+  if (items.length === 0) return null;
+  return <Panel title="Game and practice notes">
+    <Rules title="Read the notes">
+      <LongList items={items} noun="notes" limit={20}>{shown => <ul className="coach-student__evidence">
         {shown.map(item => <li key={item.evidence_id}><p>{item.claim}</p><p className="meta">{evidenceKind(item)}</p></li>)}
       </ul>}</LongList>
-    </Rules>}
+    </Rules>
   </Panel>;
 }
 
@@ -114,16 +115,14 @@ function StudentView({ coachId, student, onBack, onGone, onNavigate }: {
   const failed = error ? <div role="alert"><p>{error}</p><button onClick={() => setRequest(value => value + 1)}>Try again</button></div> : null;
   return <>
     <div className="working-actions"><button onClick={onBack}>Back to all students</button></div>
-    <p className="meta">Sharing with you since {dateText(student.linked_at)}.</p>
     <StudentSkills student={student} />
     <PatternCard report={student.patterns} owner={false} onNavigate={onNavigate} />
     <Panel title="Ratings"><StrengthSummary strength={student.strength} forCoach /></Panel>
     <Panel title="Before and after practice" className="pattern-progress">
-      <p>How often a mistake shows up in the student's imported online games before and after they first practised it.</p>
       {failed ?? (detail ? <RecurrenceReportBody report={detail.recurrence} forCoach /> : <LoadingLine>Loading before and after practice…</LoadingLine>)}
     </Panel>
     {failed ? null : detail ? <EvidenceRecords items={detail.evidence.evidence_items} />
-      : <Panel title="Evidence records"><LoadingLine>Loading evidence records…</LoadingLine></Panel>}
+      : <LoadingLine>Loading game and practice notes…</LoadingLine>}
   </>;
 }
 
@@ -171,7 +170,6 @@ export function CoachDashboardScreen({ studentId, onNavigate }: {
   return <section className="coach-dashboard working-screen" data-testid="coach-dashboard">
     <header>
       <h1 ref={heading} tabIndex={-1}>{student ? studentName(student) : 'Coach'}</h1>
-      {student ? null : <p>Students who share with you.</p>}
     </header>
     {error ? <Panel role="alert" title="Your students"><p>{error}</p><button onClick={() => setRequest(value => value + 1)}>Try again</button></Panel>
       : !dashboard ? <LoadingLine data-testid="coach-dashboard-loading">Loading your students…</LoadingLine>

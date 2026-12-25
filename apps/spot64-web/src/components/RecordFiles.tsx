@@ -111,10 +111,10 @@ export function RecordFiles({ reload = () => window.location.reload() }: { reloa
   });
 
   return <Panel id="settings-record-files" tabIndex={-1} title="Save and restore your record" className="settings-stack">
-    <p>Keep a copy of your games and training as files on your computer. Nothing is sent anywhere.</p>
+    <p>Your saved files stay on this computer.</p>
     <section className="settings-stack" aria-label="Player archive" aria-busy={job === 'save-archive' || job === 'restore-archive'}>
       <h3>Player archive</h3>
-      <p>Everything of yours: games, analyses, lessons, schedules and progress. Restore it when Spot64 no longer has you as a player, for example after its data was lost.</p>
+      <p>Save or restore your games, analyses, lessons, schedules and progress together.</p>
       {restored ? <>
         <StatusLine>{restored}</StatusLine>
         <Button ref={reloadButton} variant="primary" onClick={reload}>Continue and reload</Button>
@@ -124,7 +124,7 @@ export function RecordFiles({ reload = () => window.location.reload() }: { reloa
           <FileButton label={job === 'restore-archive' ? 'Restoring…' : 'Restore a player archive…'} disabled={busy} onFile={file => void restoreArchive(file)} />
         </div>
         {replacing ? <div role="group" aria-label="Confirm restoring another player" className="settings-stack">
-          <p>This archive is of another player. After restoring it, Spot64 opens that player instead of the current one. Save an archive of the current player first: restoring it is the way back.</p>
+          <p>Restoring this file switches to another player. Save your own archive first so you can switch back.</p>
           <div className="settings-actions">
             <Button disabled={busy} onClick={() => void restoreArchive(replacing.file, replacing.playerId)}>Restore and switch player</Button>
             <Button ref={cancelButton} disabled={busy} onClick={() => setReplacing(null)}>Cancel</Button>
@@ -135,17 +135,17 @@ export function RecordFiles({ reload = () => window.location.reload() }: { reloa
     </section>
     {playerId !== null ? <section className="settings-stack" aria-label="Training record" aria-busy={job === 'save-training' || job === 'restore-training'}>
       <h3>Training record</h3>
-      <p>Your review schedules and every review, without your games. Restoring one adds the training that is missing here and never counts a review twice, for example after you went back to an older copy of your data.</p>
+      <p>Save your reviews and schedules without your games. Restoring adds only missing training.</p>
       <div className="settings-actions">
         <Button disabled={busy} onClick={() => void saveTraining(playerId)}>{job === 'save-training' ? 'Saving…' : 'Save training record'}</Button>
         <FileButton label={job === 'restore-training' ? 'Restoring…' : 'Restore a training record…'} disabled={busy} onFile={file => void restoreTraining(playerId, file)} />
       </div>
       {training ? <StatusLine kind={training.kind}>{training.message}</StatusLine> : null}
     </section> : null}
-    <Rules title="What the files hold and where they fit">
+    <Rules>
       <ul>
         <li>Both files hold your own data. Keep them private, like your games.</li>
-        <li>Only the app or browser that saved a player archive can restore it, because it keeps the key that proves the archive is yours. Clearing the browser's stored data removes that key.</li>
+        <li>Restore the archive where you saved it: only that copy of Spot64 has your recovery key. Clearing its saved data removes the key.</li>
         <li>A player archive does not include lesson pack files. Save those from <strong>Library → Community lesson packs</strong>.</li>
         <li>A restored game that was still being played keeps its clock, so time away from it counts.</li>
         <li>An archive can be up to 256 MiB and a training record up to 64 MiB to be restored.</li>

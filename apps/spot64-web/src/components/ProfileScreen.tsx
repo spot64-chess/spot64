@@ -9,7 +9,7 @@ import { HabitPanel } from './HabitPanel';
 import { LoadingLine, Panel } from './Primitives';
 import { MeterTable, Rules } from './Study';
 import { PatternRecurrencePanel, usePatternRecurrence, type RecurrenceSource } from './PatternRecurrencePanel';
-import { OtherSkills } from './MistakeCounts';
+import { MistakeCountLimit, OtherSkills } from './MistakeCounts';
 import { MistakeRates } from './MistakeRates';
 import { WhatYouKnow } from './WhatYouKnow';
 import type {
@@ -72,9 +72,6 @@ function InsightsPanel({ insights, error, onRetry }: { insights: ProfileInsights
             <p>{insights.time_pressure.valid_clock_moves === 0 || insights.time_pressure.share === null
               ? 'Time pressure: your analysed games have no clock times.'
               : `Time pressure: ${insights.time_pressure.share.toFixed(1)}% of your moves were played with 30 seconds or less left (${insights.time_pressure.pressure_moves} of ${insights.time_pressure.valid_clock_moves}).`}</p>
-            <Rules><p>Accuracy is the share of your analysed moves that kept the position, counted across all your games. It is not a game score or another site's accuracy.</p>
-              <p>The opening is the first ten moves. After that it is an endgame when each side's pieces other than pawns and king add up to 26 or less (queen 9, rook 5, bishop and knight 3); otherwise a middlegame.</p>
-              <p>Time pressure counts only timed games with a clock time after each move that matches the saved moves; {insights.time_pressure.valid_clock_moves} of {insights.time_pressure.eligible_moves} of your moves have one.</p></Rules>
           </>}
   </Panel>;
 }
@@ -95,7 +92,7 @@ function LevelLine({ strength, onChange }: { strength: StrengthRead; onChange: (
     try {
       const result = await ApiClient.updatePlayerOnboarding(getActivePlayerId(), { action: 'declare', declared_level: level });
       setEditing(false);
-      setNotice(`Saved. Suggested bot level: ${result.suggested_bot_level ?? 'none'}.`);
+      setNotice(result.suggested_bot_level === null ? 'Level saved.' : `Bot level to try: ${result.suggested_bot_level}.`);
       onChange();
     } catch (cause) {
       setError(errorNotice(cause, 'save your level'));
@@ -213,6 +210,13 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
             </> : <LoadingLine>Loading ratings…</LoadingLine>}
         </Panel>
         <InsightsPanel insights={insights} error={insightsError} onRetry={() => setInsightsRequest(value => value + 1)} />
+        <Rules>
+          <p>Mistake figures count your moves in analysed games, with newer games counting more.</p>
+          <MistakeCountLimit />
+          <p>Lesson and puzzle figures count first tries without hints.</p>
+          <p>Bot results compare your last five games with the five before at the same bot level and clock.</p>
+          <p>Accuracy counts analysed moves that kept the position.</p>
+        </Rules>
       </section>
       <PatternRecurrencePanel source={recurrence} practice={patternsError ? 'unavailable'
         : patterns ? (patterns.recurring_diagnoses.length ? 'pattern' : 'none') : 'loading'} />

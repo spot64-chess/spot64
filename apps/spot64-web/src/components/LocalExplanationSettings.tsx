@@ -44,7 +44,6 @@ function AcceptanceSummary({ acceptance }: { acceptance: ExplanationAcceptance }
   // Players who never tried a model see no rate at all.
   if (acceptance.models.length === 0) return null;
   return <>
-    <p>How often each language model's wording of your saved lessons passed Spot64's checks. Each model is counted on its own.</p>
     <ul>
       {acceptance.models.map(entry => {
         const notes = [fallbackText(entry), tooLargeText(entry)].filter(Boolean);
@@ -55,14 +54,15 @@ function AcceptanceSummary({ acceptance }: { acceptance: ExplanationAcceptance }
 }
 
 function Intro() {
-  return <p>Spot64 words its explanations from built-in templates. You can let a language model running on this computer word them instead.</p>;
+  return <p>Choose built-in wording or use a language model on this computer.</p>;
 }
 
 function ExplanationDetails({ settings, probe }: { settings?: ExplanationSettings | null; probe?: LocalExplanationProbe | null }) {
   // On a server whose operator chose the wording, the player's own options do not apply.
   if (settings?.mode === 'operator') return null;
   return <Rules>
-    <p>This is off by default. Spot64 looks for Ollama on this computer without sending any chess data or downloading models. If Ollama is not running, start it and look again. If no compatible models are installed, install one in Ollama first.</p>
+    <p>Looking for Ollama sends no chess data and downloads no models.</p>
+    <p>Start Ollama and install a model, then look again.</p>
     {probe?.available && probe.recommended_model && !probe.models.includes(probe.recommended_model) ? <p>The recommended model is {probe.recommended_model}. It needs a GPU with 4 GiB free. To install it, run <code>spot64-cli narrator install</code> (see the user guide), then look again. Without a language model, explanations use the built-in templates.</p> : null}
   </Rules>;
 }
@@ -194,9 +194,7 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
         <select id={voiceId} value={voice} disabled={busy} onChange={event => { setVoice(event.target.value as NarratorVoice); setSaved(null); }}>
           {NARRATOR_VOICES.map(name => <option key={name} value={name}>{VOICE_LABELS[name]}</option>)}
         </select>
-        <p>The voice changes the tone, not the chess facts. All facts come from the chess engine and are checked whatever voice you choose.</p>
-        <p>The chosen language model ({model}) receives checked chess facts for new explanations. It can store or forward these facts. Only use a model you trust. Existing lessons are not rewritten. If the model takes too long or gives an invalid answer, Spot64 uses built-in wording.</p>
-        {inUse ? <p>{inUse.model} is in use with the {VOICE_NAMES[inUse.voice]} voice. To switch, choose another model or voice, tick the box and choose Use this language model.</p> : null}
+        <p>Choose a model you trust: it can keep or send chess facts from new explanations.</p>
         <label><input type="checkbox" checked={consent} disabled={busy || unchanged} onChange={event => setConsent(event.target.checked)} /> I agree to send checked chess facts to this language model.</label>
         <Button disabled={busy || !consent || !model || unchanged} onClick={() => { void act('enable'); }}>Use this language model</Button>
         {saved === 'enable' && settings ? <StatusLine>Saved. {wordingInUse(settings)}</StatusLine> : null}

@@ -26,5 +26,12 @@ export function OtherSkills({ skills, counted }: { skills: { concept: string; na
 }
 
 export function CountingRules() {
-  return <p>A game counts once, however often the mistake happens in it. The last games are those added most recently. Spot64 keeps at most five lessons from a game and can miss a mistake, so the real number can be higher.</p>;
+  return <>
+    <p>For each mistake, a game counts once, even if the mistake repeats.</p>
+    <MistakeCountLimit />
+  </>;
+}
+
+export function MistakeCountLimit() {
+  return <p>Spot64 can miss a mistake, so the real figure can be higher.</p>;
 }
