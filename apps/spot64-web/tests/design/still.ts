@@ -265,6 +265,9 @@ for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['pho
       if (size === 'desktop') {
         const moves = (await page.getByRole('list', { name: 'Moves' }).boundingBox())!;
         const [bot, player, hint] = positions;
+        const tools = (await button('Tools').boundingBox())!;
+        expect(tools.x).toBeGreaterThan(bot!.x + bot!.width);
+        expect(tools.y + tools.height / 2).toBeCloseTo(bot!.y + bot!.height / 2);
         expect(bot!.y + bot!.height).toBeLessThan(moves.y);
         expect(moves.y + moves.height).toBeLessThan(player!.y);
         expect(player!.y + player!.height).toBeLessThan(hint!.y);

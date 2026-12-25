@@ -1,6 +1,6 @@
 import { Button } from './Primitives';
 import { Icon } from './Icon';
-import { createElement, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createElement, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Chess, type Color, type Move, type PieceSymbol } from 'chess.js';
 import type { BotRead, PlayClockRead } from '../api/types';
 import { San } from './San';
@@ -84,9 +84,9 @@ function PlayClock({ color, clock, snapshotAt, onDeadline }: {
 }
 
 /** The two players, with their captures and clocks. PlayScreen.css sets them above and below the moves. */
-export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen, turn, clock, snapshotAt, onDeadline }: {
+export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen, turn, clock, snapshotAt, onDeadline, botAction }: {
   bottom: Side; player: Side; bot?: BotRead; thinking: boolean; active: boolean; moves: Move[]; fen: string; turn: Color;
-  clock?: PlayClockRead | null; snapshotAt: number; onDeadline: (version: number) => void;
+  clock?: PlayClockRead | null; snapshotAt: number; onDeadline: (version: number) => void; botAction?: ReactNode;
 }) {
   const strip = (side: Side) => {
     const mine = side === player;
@@ -101,6 +101,7 @@ export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen
       </div>
       {clock ? <PlayClock key={`${clock.version}:${clock.server_now}`} color={side} clock={clock}
         snapshotAt={snapshotAt} onDeadline={onDeadline} /> : null}
+      {!mine && botAction}
     </div>;
   };
   return <section className="play-strips" aria-label={clock ? 'Game clocks' : 'Players'}>

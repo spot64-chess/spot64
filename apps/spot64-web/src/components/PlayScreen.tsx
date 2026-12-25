@@ -1438,6 +1438,9 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         try { localStorage.setItem(SINGLE_KEYS_STORAGE_KEY, on ? 'on' : 'off'); } catch { /* The choice lasts for this visit. */ }
       }} />;
 
+  const toolsButton = <Button ref={toolsToggle} className="play-tools-toggle" aria-expanded={toolsOpen}
+    aria-controls={toolsId} onClick={() => showTools(!toolsOpen)}>Tools</Button>;
+
   return (
     <div className="play-screen working-screen" data-testid="play-screen">
       <h1 ref={heading} tabIndex={-1}>{session?.sparring ? 'Convert the win' : 'Play a bot'}</h1>
@@ -1449,7 +1452,8 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
           bot={bots.find(bot => String(bot.level) === session.opponent_config.bot_level)}
           thinking={active && (opponentPending || movePending)}
           moves={moves} fen={boardPosition.fen} turn={chessRef.current.turn()}
-          clock={session.clock} snapshotAt={clockSnapshotAt} onDeadline={onClockDeadline} />}
+          clock={session.clock} snapshotAt={clockSnapshotAt} onDeadline={onClockDeadline}
+          botAction={beside && active ? toolsButton : undefined} />}
         board={<CoachBoard
         fen={boardPosition.fen} pgn={boardPosition.pgn} frameRef={boardFrame}
         showMoves={false}
@@ -1472,12 +1476,13 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
           criticalInterruption !== null || (currentHint !== null && currentHint.fen !== boardPosition.fen) ||
           queuedMoveNeedsRefreshRef.current.has(session.id)}
         onMove={session.status === 'active' ? handleMove : undefined}
-      />} toolbar={active ? <div className="play-side__bar">
-            <span data-play-task={!!session.sparring || undefined}>{session.sparring ? 'Win this position.' : view ? 'Earlier position'
+      />} toolbar={active && !beside ? <div className="play-side__bar">
+            <span>{session.sparring ? 'Win this position.' : view ? 'Earlier position'
               : sessionPlayerColor(session) === undefined ? null
               : chessRef.current.turn() === (playerSide === 'white' ? 'w' : 'b') ? 'Your move' : 'Bot to move'}</span>
-            <Button ref={toolsToggle} aria-expanded={toolsOpen} aria-controls={toolsId} onClick={() => showTools(!toolsOpen)}>Tools</Button>
+            {toolsButton}
           </div> : null} beforeMoves={<>
+          {beside && active && session.sparring ? <p>Win this position.</p> : null}
           {recovery}
           {botTurnPending && !movePending && <div className="play-sheet__wait" role="status">
         <Button type="button" onClick={() => void resumeBotTurn()}
