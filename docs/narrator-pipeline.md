@@ -606,7 +606,7 @@ For prose, a voice sets the tone and sentence style of the plain words around th
 |---|---|---|
 | `voice=` argument | `resolve_explanation`, `resolve_board_lines_explanation` (benchmark, tests) | next source |
 | operator | `voice` in the `[llm]` table of `SPOT64_LLM_CONFIG` | `coach` |
-| local grant | `OwnerExplanationSettings.voice`, set in **Settings → Explanations** | `coach` |
+| local grant | `OwnerExplanationSettings.voice`, set in **Settings → Downloads → Local explanations** | `coach` |
 
 Example operator file:
 

@@ -43,7 +43,7 @@ function evidenceKind(item: EvidenceItemRead): string {
 function CoachCode({ coachId }: { coachId: string }) {
   const [status, setStatus] = useState('');
   return <Panel title="Your coach code" className="coach-code">
-    <p>Give your student this code to enter in <strong>Settings → Share with a coach</strong>.</p>
+    <p>Give your student this code to enter in <strong>Settings → You → Share with a coach</strong>.</p>
     <p><code>{coachId}</code></p>
     <Button onClick={() => {
       void navigator.clipboard.writeText(coachId)

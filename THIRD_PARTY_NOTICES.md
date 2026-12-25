@@ -228,7 +228,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
 ## Chess piece artwork
-- **Usage**: Board piece graphics in the web client, selected under **Settings → Chessboard**. Original Spot64 artwork uses GPL-3.0-or-later. Third-party artwork retains its original licences.
+- **Usage**: Board piece graphics in the web client, selected under **Settings → Board → Piece set**. Original Spot64 artwork uses GPL-3.0-or-later. Third-party artwork retains its original licences.
 - **Full attribution and licence texts**: `apps/spot64-web/public/pieces/NOTICE.txt`, served locally and linked from `licenses.html`.
 - **Changes (2026-12-01)**: Spot64 translated the viewBox origins of board piece SVGs where needed to centre them in their squares without rescaling or changing the drawing. Each changed file carries a dated notice and retains its set's original licence.
 - **Changes (2026-12-25)**: Spot64 added a light silhouette rim to the six black Classic Staunton (`cburnett`) SVGs.
@@ -259,7 +259,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ## Material board textures
 - **License**: CC0-1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/. Compatible with GPL-3.0-or-later.
-- **Usage**: Wood and stone boards under **Settings → Chessboard**. Only albedo (colour) maps are used; no roughness, normal, specular or gloss maps, so the boards stay matte.
+- **Usage**: Wood and stone boards under **Settings → Board → Board palette**. Only albedo (colour) maps are used; no roughness, normal, specular or gloss maps, so the boards stay matte.
 - **Build**: `uv run scripts/build-board-textures.py` downloads each source listed in `scripts/board-textures.toml`, verifies its SHA-256, and writes `apps/spot64-web/public/boards/{id}.avif` and `{id}.webp`. Each square is a separate crop, rotated and scaled to the board's colours; the source pixels are otherwise unmodified.
 - **Derived pictures**: `apps/spot64-web/public/textures/board-{ebony-boxwood,granite,mahogany-maple,marble,rosewood-boxwood,walnut-maple}.webp` are small crops of the boards, used as previews in Settings. They are CC0-1.0 too.
 - **Bundled notice**: `apps/spot64-web/public/boards/NOTICE.txt`, linked from `licenses.html`.
@@ -285,7 +285,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ## Syzygy five-piece tablebase data (downloaded by the user, not bundled)
 - **Redistribution terms**: the same [generator terms](https://github.com/syzygy1/tb/blob/0bb8aeee525f364bb750f96df312a1a7c9b54398/README.md#terms-of-use) as the bundled tables above; the data may be freely redistributed and has no declared SPDX licence identifier.
 - **Source**: the [Lichess standard tablebase mirror](https://tablebase.lichess.ovh/tables/standard/), directories `3-4-5-wdl/` and `3-4-5-dtz/`.
-- **Usage**: exact results of positions with five pieces. The player downloads the data in **Settings → Endgame tables** or installs it by hand. No Spot64 image, installer or repository contains these 220 results and distance files.
+- **Usage**: exact results of positions with five pieces. The player downloads the data in **Settings → Downloads → Endgame tables** or installs it by hand. No Spot64 image, installer or repository contains these 220 results and distance files.
 - **Verification**: SHA-256 values come from the mirror's [published list](https://tablebase.lichess.ovh/tables/standard/sha256), and embedded checksums come from the generator author's pinned WDL and DTZ lists linked above. The `"set": "download"` entries in `src/spot64/content/tablebases/manifest.json` pin the names, sizes and both checksums. Spot64 checks all three values before keeping a download.
 
 ## Gemma 4 E4B narrator model (downloaded by the user, not bundled)

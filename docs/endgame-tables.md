@@ -15,7 +15,7 @@ Each material has a results file (`.rtbw`, win, draw or loss) and a distance fil
 
 ## Install and remove the five-piece set
 
-In the desktop app, choose **Settings → Endgame tables → Download five-piece tables**. Spot64 checks free space for the remaining files plus 64 MiB. It gets results and distances over HTTPS from the [Lichess tablebase mirror](https://tablebase.lichess.ovh/tables/standard/). Each file goes to a temporary `.part` file and is checked against the manifest before it replaces the final file. Cancel keeps the verified files; starting again skips them. Spot64 cleans up unfinished parts on the next desktop start.
+In the desktop app, choose **Settings → Downloads → Endgame tables → Download five-piece tables**. Spot64 checks free space for the remaining files plus 64 MiB. It gets results and distances over HTTPS from the [Lichess tablebase mirror](https://tablebase.lichess.ovh/tables/standard/). Each file goes to a temporary `.part` file and is checked against the manifest before it replaces the final file. Cancel keeps the verified files; starting again skips them. Spot64 cleans up unfinished parts on the next desktop start.
 
 On browser and container servers, put the files in `tablebases/` inside `SPOT64_DATA_DIR`, then restart the server. With the Docker image's usual `/data` volume, set `SPOT64_DATA_DIR=/data` (for example, `docker run -e SPOT64_DATA_DIR=/data …`) and put the files in `/data/tablebases` in that volume. Nothing downloads automatically.
 
