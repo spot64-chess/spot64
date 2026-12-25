@@ -177,7 +177,7 @@ test('settings endgame tables', async ({ page, data }) => {
   const remove = page.getByRole('button', { name: 'Remove five-piece tables' });
   await expect(remove).toBeVisible();
   await expect(page.getByRole('button', { name: 'Settings, update available' })).toBeAttached();
-  await expect(page.getByRole('region', { name: 'Updates', exact: true }).getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
+  await expect(page.getByRole('group', { name: 'Updates', exact: true }).getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
   await settle(page);
   expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
 

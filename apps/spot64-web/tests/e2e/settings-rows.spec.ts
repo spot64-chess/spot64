@@ -13,7 +13,7 @@ test('an available desktop update marks only Settings until you open its row', a
   await expect(page.getByText('Version 1.3.0 is ready to download.')).toHaveCount(0);
   await expect(nav.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0);
   await settings.click();
-  const row = page.getByRole('region', { name: 'Updates', exact: true });
+  const row = page.getByRole('group', { name: 'Updates', exact: true });
   await expect(row).toContainText('Version 1.3.0 is ready to download.');
   await expect(row.getByRole('button')).toHaveText('Update');
   await expect(page.getByRole('checkbox', { name: 'Automatically check for updates' })).toHaveAccessibleDescription('Looks for updates. You choose when to download.');

@@ -508,7 +508,7 @@ test.describe('desktop app', () => {
     await asDesktopApp(page);
     await page.goto('/settings');
     await shows(page, 'Download five-piece tables');
-    await expect(page.getByRole('region', { name: 'Updates', exact: true }).getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
+    await expect(page.getByRole('group', { name: 'Updates', exact: true }).getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
     await photograph(page, info, 'desktop-settings');
   });
 
