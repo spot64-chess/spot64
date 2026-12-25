@@ -651,11 +651,11 @@ describe('owned move-by-move review', () => {
     render(<AnalysisScreen gameId="game-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Retry this moment' }));
     await act(async () => { boards.get('lesson-board')!.after!('g1', 'f3'); });
-    const recorded = await screen.findByTestId('critical-attempt-recorded');
+    const recorded = await screen.findByText('Correct.');
     expect(recorded).toBeVisible();
     const panel = screen.getByTestId('critical-moment-review');
     expect(panel).toBeVisible();
-    expect(within(panel).getByRole('alert')).toHaveTextContent('Correct. Attempt recorded.');
+    expect(within(panel).getByRole('alert')).toHaveTextContent('Correct.');
     expect(within(panel).getByTestId('explanation')).toHaveTextContent('Accepted moves: Nf3');
     expect(screen.getByTestId('review-key-moment-3')).toHaveTextContent('3 lifetime attempts used; 0 remaining.');
     expect(screen.queryByRole('button', { name: 'Retry this moment' })).not.toBeInTheDocument();
@@ -664,7 +664,7 @@ describe('owned move-by-move review', () => {
     }));
     await act(async () => { boards.get('lesson-board')!.after!('g1', 'f3'); });
     expect(record).toHaveBeenCalledTimes(1);
-    expect(within(panel).getByRole('alert')).toHaveTextContent('Correct. Attempt recorded.');
+    expect(within(panel).getByRole('alert')).toHaveTextContent('Correct.');
   });
 
   it('shows exhausted moments as explanations and accepted moves without a retry board', async () => {

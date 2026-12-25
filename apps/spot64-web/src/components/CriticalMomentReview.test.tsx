@@ -188,7 +188,7 @@ describe('CriticalMomentReview', () => {
       });
     });
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Not accepted. Attempt recorded; the next hint is revealed.',
+      'That is not a better move.',
     );
     expect(screen.getByTestId('hint-0')).toHaveTextContent('Hint 1');
     const submitMove = screen.getByTestId('submit-lesson-move');

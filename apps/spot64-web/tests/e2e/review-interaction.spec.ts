@@ -127,7 +127,7 @@ test.describe('Coach interruption interaction', () => {
     await expect(lessonBoard).toHaveAttribute('aria-busy', 'false');
     await movePiece(page, lessonBoard, 'e2', 'e4');
 
-    await expect(page.getByRole('alert')).toHaveText('Correct. Attempt recorded.');
+    await expect(page.getByRole('alert')).toHaveText('Correct.');
     await attemptMovePiece(page, gameBoard, 'g1', 'f3');
     await expect(gameBoard.locator('square.selected')).toHaveCount(0);
     await expectBoardPosition(gameBoard, ['e4', 'e5']);

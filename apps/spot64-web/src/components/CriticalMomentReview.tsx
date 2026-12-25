@@ -67,16 +67,11 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
       onAttemptRecorded?.(attemptCount + 1);
       if (result.success) {
         setSubmittedMove(move);
-        setFeedback(`Correct. Attempt recorded.${exactFeedback}`);
+        setFeedback(`Correct.${exactFeedback}`);
       } else {
-        const nextHintExists = hintIndex < hints.length - 1;
         setHintIndex(value => Math.min(value + 1, hints.length - 1));
         setStep(value => attemptCount + 1 >= attemptLimit ? 6 : Math.max(value, 4));
-        setFeedback(
-          (nextHintExists
-            ? 'Not accepted. Attempt recorded; the next hint is revealed.'
-            : 'Not accepted. Attempt recorded.') + exactFeedback,
-        );
+        setFeedback(`That is not a better move.${exactFeedback}`);
       }
     } catch (caught) {
       setFeedback(errorNotice(caught, 'record your answer'));
@@ -149,7 +144,6 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
         <p>{attemptCount} lifetime {attemptCount === 1 ? 'attempt' : 'attempts'} used; {Math.max(0, attemptLimit - attemptCount)} remaining.</p>
       )}
       {feedback && <p role="alert">{feedback}</p>}
-      {submittedMove && <p data-testid="critical-attempt-recorded">Attempt recorded.</p>}
 
       <div className="step-content">
         {step >= 1 && <div data-testid="step-1-restore">Critical position restored.</div>}
