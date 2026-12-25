@@ -77,7 +77,7 @@ describe('Your progress', () => {
     ] });
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({ offset: 0, limit: 20, has_more: false, skill_names: {},
       excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, resting: 0, exhausted: 0 },
-      items: [{ diagnosis: 'tactics.pin', game_id: 'game', lesson_id: 'lesson', ply: 1, attempts_remaining: 1, provisional: false }],
+      items: [{ diagnosis: 'tactics.pin', game_id: 'game', lesson_id: 'lesson', ply: 1, due: true, attempts_remaining: 1, provisional: false }],
     });
     const onNavigate = vi.fn();
     render(<ProfileScreen onNavigate={onNavigate} />);

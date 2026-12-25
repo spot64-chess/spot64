@@ -9956,6 +9956,10 @@
             "title": "Diagnosis",
             "type": "string"
           },
+          "due": {
+            "title": "Due",
+            "type": "boolean"
+          },
           "game_id": {
             "title": "Game Id",
             "type": "string"
@@ -9978,6 +9982,7 @@
           "game_id",
           "ply",
           "attempts_remaining",
+          "due",
           "diagnosis",
           "provisional"
         ],
