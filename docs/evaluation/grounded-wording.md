@@ -2,7 +2,7 @@
 
 For lessons, every model, local Ollama, operator Ollama or a hosted model, chooses complete sentences that Spot64 checks against the cited evidence or the board. A reply containing prose, or any invalid sentence choice, falls back to the built-in explanation. The unchecked forms reported in [#352](https://github.com/spot64-chess/spot64/issues/352) can no longer reach any lesson: the reply carries IDs, not any of the model's wording. The Analysis Board template's grammar path still uses the prose validator, but code writes that text, and a hosted model on the Analysis Board picks from offered wordings.
 
-If a sentence's built-in wording changes, an older lesson keeps its saved wording, but **Show evidence** can report evidence as unavailable when more than one search line begins with the saved moves and the reader can no longer identify the original line.
+If a sentence's built-in wording changes, an older lesson keeps its saved wording, but **Show on the board** can be missing when more than one search line begins with the saved moves and the reader can no longer identify the original line.
 
 The first two sections retain the original [#311](https://github.com/spot64-chess/spot64/issues/311) prose measurements. The [lesson frame evaluation](#lesson-frame-evaluation) reports the separate ID-choice results. See the [narrator pipeline](../narrator-pipeline.md) for the current contract.
 
