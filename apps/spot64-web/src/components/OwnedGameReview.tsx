@@ -19,7 +19,7 @@ import { ReviewTools } from './ReviewTools';
 import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
 import { requestMoveExplanation, ReviewMoveExplanation, type MoveExplanation } from './ReviewMoveExplanation';
 import { reviewTurningPoints } from './turningPoints';
-import { exactResultWords, exactReviewDisagreement, numberedMove, reviewGrade } from '../labels';
+import { exactResultWords, exactReviewDisagreement, numberedMove, reviewGrade, skillLabel } from '../labels';
 import { ProvisionalRule } from './provisional';
 import './OwnedGameReview.css';
 import { Button, LoadingLine } from './Primitives';
@@ -258,10 +258,16 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       }),
     }));
   const shownMoment = selectedMove && selectedMoment && !detail && (!retry || retry.finished) ? selectedMoment : undefined;
+  const node = tree?.nodes[selected];
+  const selectedFen = selectedMove?.fen ?? (selected === 0 ? review?.initial_fen : node?.fen);
+  // The engine waits for the player: a review is read first, and its answers are found in the retry.
+  const engine = useEngine(selectedFen ?? '', selected, false);
+  // The engine scores the position after the move, so the board shows that one while it is on.
+  const showsGame = gamePosition || engine.evaluation.state !== 'off';
   const compare = () => { setGamePosition(false); setPreview(null); };
   const mistake = useMistake(shownMoment?.lesson, selectedMove?.move_uci, shownMoment, compare, boardFrame);
   useLineKeys(tree, selected, select, busy !== 'load' && retryLessonId === null && !mistake.active && preview === null, boardFrame);
-  const mistakeBoard = preview?.id === selected || (gamePosition && !retry && !mistake.active) ? null : mistake.board;
+  const mistakeBoard = preview?.id === selected || (showsGame && !retry && !mistake.active) ? null : mistake.board;
   const online = selectedMove ? onlineExact[selectedMove.ply] : undefined;
   const exact = selectedMove?.exact ?? (online && 'verdict' in online ? online : undefined);
   const selectedBand = completed ? selectedMove?.band : liveMoves?.get(selected)?.band;
@@ -279,10 +285,6 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     setOnlineExact(current => ({ ...current, [ply]: answer }));
     setLookingUp(null);
   };
-  const node = tree?.nodes[selected];
-  const selectedFen = selectedMove?.fen ?? (selected === 0 ? review?.initial_fen : node?.fen);
-  // The engine waits for the player: a review is read first, and its answers are found in the retry.
-  const engine = useEngine(selectedFen ?? '', selected, false);
   const best = engine.evaluation.state === 'ready' ? engine.evaluation.lines[0] : undefined;
   const probability = best ? lineProbability(best)
     : completed ? (selected === 0 ? review?.initial_white_probability : selectedMove?.white_probability) ?? null
@@ -351,7 +353,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   </div>;
 
   const mistakeAnswer = shownMoment && <Mistake key={shownMoment.lesson_id} lesson={shownMoment.lesson} view={mistake}
-    provisional={shownMoment.provisional} onCompare={!retry && gamePosition ? compare : undefined} />;
+    name={shownMoment.lesson.diagnosis ? skillLabel(shownMoment.lesson.diagnosis.primary, review!.skill_names) : undefined} provisional={shownMoment.provisional}
+    onCompare={!retry && showsGame ? () => { compare(); if (engine.evaluation.state !== 'off') engine.toggle(); } : undefined} />;
 
   return <div className="analysis-screen owned-game-review working-screen" data-retrying={retry !== null || undefined} onKeyDown={event => {
     // A dialog over the retry closes itself.

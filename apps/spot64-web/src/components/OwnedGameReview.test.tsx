@@ -537,6 +537,18 @@ describe('owned move-by-move review', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
+  it('shows the position the engine scores while it is on, and compares the moves again on request', async () => {
+    const review = makeGameReview();
+    render(<AnalysisScreen gameId="game-1" />);
+    await screen.findByTestId('review-move-list');
+    expect(boardStatus()).toHaveTextContent('Before 2. Bc4.');
+    fireEvent.click(screen.getByRole('switch', { name: 'Engine' }));
+    expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: review.moves[2].fen }));
+    fireEvent.click(screen.getByRole('button', { name: 'Compare moves' }));
+    expect(screen.getByRole('switch', { name: 'Engine' })).not.toBeChecked();
+    expect(boardStatus()).toHaveTextContent('Before 2. Bc4.');
+  });
+
   it('shows your accuracy and distinguishes the grade of an individual move', async () => {
     render(<AnalysisScreen gameId="game-1" />);
     expect(await screen.findByTestId('review-accuracy')).toHaveTextContent('95.7%');
