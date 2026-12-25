@@ -118,30 +118,30 @@ async function capture() {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gameLink.click();
   await page.getByRole('heading', { name: 'Your mistakes' }).waitFor();
-  await page.getByTestId(`review-move-${ply}`).click();
-  await page.getByTestId('review-accuracy').evaluate(element => element.closest('.analysis-desk__panel')?.scrollTo(0, 0));
+  await page.getByTestId(`review-key-moment-${ply}`).getByRole('radio').check();
   await top();
   await turning.frame(3);
   // The probability graph is already visible alongside the board on desktop.
-  const moment = page.getByTestId(`review-key-moment-${ply}`);
-  await toTop(moment);
+  const mistakes = page.getByRole('region', { name: 'Your mistakes' });
   await turning.frame(5);
   await page.screenshot({ path: `${args.out}/screenshot-game-review.png` });
-  await moment.getByRole('button', { name: 'Retry', exact: true }).click();
-  const retry = moment.getByRole('region', { name: /^Retry \d/ });
+  await mistakes.getByRole('button', { name: 'Retry', exact: true }).click();
+  const retry = mistakes.getByRole('region', { name: /^Retry \d/ });
   await retry.waitFor();
   await page.waitForLoadState('networkidle');
-  await toTop(retry);
+  await top();
   await turning.frame(4);
   await turning.done();
 
-  // Scene 3: the position before that move on the Analysis Board, its engine lines and
+  // Scene 3: the position before that move on the Analysis board, its engine lines and
   // their explanation; selecting a claim highlights the moves it cites.
   const board = scene('analysis-board');
   await page.goto(`${args.base}/analysis`);
   // Let the initial position's search release the engine before validating the FEN.
   const lines = page.getByTestId('multipv-lines');
   await lines.getByRole('button', { name: 'Explain lines' }).waitFor();
+  await page.getByRole('button', { name: 'Analysis tools', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Load position', exact: true }).click();
   await page.getByPlaceholder('Paste FEN here').fill(before.fen());
   await page.getByRole('button', { name: 'Load FEN' }).click();
   await page.getByText(`New position. ${before.turn() === 'w' ? 'White' : 'Black'} to move.`, { exact: true }).waitFor({ state: 'attached' });
@@ -167,10 +167,12 @@ async function capture() {
   await board.done();
   // The two-column desktop layout has room for all the individual meter segments.
   await page.setViewportSize({ width: 1200, height: 1000 });
-  const health = page.getByRole('region', { name: 'Position health' });
+  await page.getByRole('button', { name: 'Analysis tools', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Position health', exact: true }).click();
+  const health = page.getByRole('dialog', { name: 'Position health' });
   await health.getByRole('button', { name: 'Show factors' }).click();
   await health.getByRole('table').waitFor();
-  await page.locator('.analysis-health').screenshot({ path: `${args.out}/position-health.png` });
+  await health.screenshot({ path: `${args.out}/position-health.png` });
   await page.setViewportSize({ width: 1440, height: 1000 });
 
   // Still images of the same learner's study table and an ordinary live game.

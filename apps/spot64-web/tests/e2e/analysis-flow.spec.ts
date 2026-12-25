@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { boardTool, checkFen, reviewBoardStatus } from './game-analysis';
 import { movePiece } from './board';
 import { prepareToday } from './today';
 import { makeGameReview, reviewComparison } from '../../src/components/review.test-fixtures';
@@ -37,9 +38,9 @@ test('the arrow keys walk the line and its variation, and the panes start with t
   const board = (await page.locator('.cg-wrap').boundingBox())!;
   const bar = (await page.getByRole('group', { name: 'Replay navigation' }).boundingBox())!;
   const panes = (await page.getByRole('region', { name: 'Analysis controls' }).boundingBox())!;
-  const tools = (await page.getByRole('region', { name: 'Use this position' }).boundingBox())!;
+  const tools = (await page.getByRole('button', { name: 'Analysis tools' }).boundingBox())!;
   expect(Math.abs(panes.y - board.y)).toBeLessThanOrEqual(40);
-  expect(tools.y).toBeGreaterThanOrEqual(panes.y + panes.height);
+  expect(tools.y).toBeLessThan(panes.y);
   expect(bar.y + bar.height).toBeLessThanOrEqual(900);
 });
 
@@ -49,10 +50,10 @@ test('the board takes the window height at 1280 x 800 and the tools need no scro
   const board = (await page.locator('.cg-wrap').boundingBox())!;
   expect(board.width).toBeGreaterThanOrEqual(64 * 8);
   expect(Math.abs(board.width - board.height)).toBeLessThanOrEqual(1);
-  await expect(page.getByLabel('FEN', { exact: true })).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Play from here' })).toBeInViewport();
-  // Nothing beside the board is a box that scrolls by itself.
-  expect(await page.locator('.analysis-desk__panel').evaluate(panel => getComputedStyle(panel).overflowY)).toBe('visible');
+  await expect(page.getByRole('button', { name: 'Analysis tools' })).toBeInViewport();
+  await expect(page.getByLabel('FEN', { exact: true })).toHaveCount(0);
+  await boardTool(page, 'Analysis', 'Load position');
+  await expect(page.getByRole('dialog', { name: 'Load position' })).toBeInViewport();
 });
 
 test('twenty moves stay readable beside the board with Annotate and Explain lines open', async ({ page }) => {
@@ -116,6 +117,49 @@ test('each engine line is one Tab stop', async ({ page }) => {
   }
 });
 
+test('keyboard selection keeps the review board still and Escape returns focus', async ({ page }) => {
+  const gameId = '00000000-0000-0000-0000-000000000001';
+  const review = makeGameReview({ game_id: gameId });
+  review.moves[4].band = 'mistake';
+  review.key_moments.push({
+    ...review.key_moments[0], ply: 5, lesson_id: 'other-mistake',
+    lesson: { ...review.key_moments[0].lesson, source: { ...review.key_moments[0].lesson.source, fen: review.moves[4].source_fen } },
+  });
+  await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: review }));
+  await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/games/${gameId}/analysis`);
+  const first = page.getByRole('radio', { name: /^2[.] Bc4/ });
+  const second = page.getByRole('radio', { name: /^3[.] Qh5/ });
+  await expect(first).toBeChecked();
+  const board = page.getByTestId('review-board');
+  const original = await board.boundingBox();
+  await first.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(second).toBeChecked();
+  await expect(second).toBeFocused();
+  await expect(page.getByTestId('review-move-5')).toHaveAttribute('aria-current', 'step');
+  expect(await board.boundingBox()).toEqual(original);
+
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main cg-board')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(retry).toBeFocused();
+  await expect(second).toBeChecked();
+  const tools = page.getByRole('button', { name: 'Review tools' });
+  await tools.focus();
+  await page.keyboard.press('Enter');
+  const opened = page.getByRole('menu');
+  await expect(opened).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(opened.getByRole('menuitem').last()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(opened).toHaveCount(0);
+  await expect(tools).toBeFocused();
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the selected notation move and its number are readable in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
@@ -177,16 +221,14 @@ test('analysis board accepts a real pointer move before starting a player-owned 
   await page.getByRole('link', { name: 'Analyse a position' }).click();
   await expect(page.getByRole('heading', { name: 'Analysis board' })).toBeVisible();
 
+  await boardTool(page, 'Analysis', 'Load position');
   const fenInput = page.getByPlaceholder('Paste FEN here');
   await fenInput.fill('rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq c6 0 2');
   await page.getByRole('button', { name: 'Load FEN' }).click();
   await expect(page.getByText('New position. White to move.', { exact: true })).toBeAttached();
   await movePiece(page, page.locator('.cg-wrap'), 'e4', 'e5');
-  await expect(fenInput).toHaveValue(
-    'rnbqkbnr/pp1ppppp/8/2p1P3/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2',
-  );
-
-  await page.getByTestId('play-from-here').click();
+  await checkFen(page, 'rnbqkbnr/pp1ppppp/8/2p1P3/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2');
+  await boardTool(page, 'Analysis', 'Play from here');
   await expect(page.getByTestId('play-screen')).toBeVisible();
   await expect(page.getByTestId('session-info')).toContainText('Status: active');
 });
@@ -299,7 +341,7 @@ test('shows three White-perspective engine lines and commits a clicked PV prefix
   await engine.getByRole('button', { name: 'Play line 3 to 2. g3' }).click();
   const game = new Chess();
   game.move('Nf3'); game.move('d5'); game.move('g3');
-  await expect(page.getByLabel('FEN', { exact: true })).toHaveValue(game.fen());
+  await checkFen(page, game.fen());
   await expect(page.getByRole('list', { name: 'Retained variations' }).getByRole('button', { name: '2. g3' })).toHaveAttribute('aria-current', 'step');
   await expect(engine.getByLabel('Line 1 evaluation +0.25')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -308,19 +350,20 @@ test('shows three White-perspective engine lines and commits a clicked PV prefix
 test('retains sibling lines and downloads setup PGN with black-to-move variations', async ({ page }) => {
   await page.goto('/analysis');
   const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 17';
+  await boardTool(page, 'Analysis', 'Load position');
   await page.getByLabel('FEN', { exact: true }).fill(fen);
   await page.getByRole('button', { name: 'Load FEN' }).click();
   await expect(page.getByText('New position. Black to move.', { exact: true })).toBeAttached();
   await movePiece(page, page.locator('.cg-wrap'), 'e7', 'e5');
-  await expect(page.getByLabel('FEN', { exact: true })).toHaveValue(
+  await checkFen(page,
     'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 18',
   );
   await movePiece(page, page.locator('.cg-wrap'), 'g1', 'f3');
   await expect(page.getByRole('button', { name: 'Make move' })).toBeEnabled();
   await page.getByRole('button', { name: 'First', exact: true }).click();
-  await expect(page.getByLabel('FEN', { exact: true })).toHaveValue(fen);
+  await checkFen(page, fen);
   await movePiece(page, page.locator('.cg-wrap'), 'c7', 'c5');
-  await expect(page.getByLabel('FEN', { exact: true })).toHaveValue(
+  await checkFen(page,
     'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 18',
   );
   await movePiece(page, page.locator('.cg-wrap'), 'b1', 'c3');
@@ -328,11 +371,11 @@ test('retains sibling lines and downloads setup PGN with black-to-move variation
   await expect(variations.getByRole('button', { name: '18. Nf3' })).toBeVisible();
   await expect(variations.getByRole('button', { name: 'Variation: 18. Nc3' })).toHaveAttribute('aria-current', 'step');
   await variations.getByRole('button', { name: '17... e5' }).click();
-  await expect(page.getByLabel('FEN', { exact: true })).toHaveValue(
+  await checkFen(page,
     'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 18',
   );
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download PGN' }).click();
+  await boardTool(page, 'Analysis', 'Download game (PGN)');
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('analysis.pgn');
   const path = await download.path();
@@ -357,7 +400,7 @@ test('keeps the board usable and asks a busy engine again without a Retry press'
   await expect(page.getByLabel('Line 1 evaluation +0.25')).toBeVisible();
   expect(requests).toBe(2);
   await movePiece(page, page.locator('.cg-wrap'), 'e2', 'e4');
-  await expect(page.getByLabel('FEN', { exact: true })).toHaveValue(
+  await checkFen(page,
     'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
   );
 });
@@ -449,13 +492,9 @@ for (const viewport of [{ width: 1919, height: 1024 }, { width: 320, height: 640
     await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: makeGameReview({ game_id: gameId }) }));
     await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
     await page.setViewportSize(viewport);
-    await page.goto(`/games/${gameId}/analysis`);
+    await page.goto('/games/' + gameId + '/analysis?ply=0');
     const engine = page.getByTestId('multipv-lines');
-    // A phone turns the engine on from the replay bar.
-    const toggle = engine.getByRole('switch', { name: 'Engine' });
-    const phoneToggle = page.getByRole('button', { name: 'Engine lines' });
-    await expect(toggle.or(phoneToggle)).toBeVisible();
-    await (await toggle.isVisible() ? toggle : phoneToggle).click();
+    await engine.getByRole('switch', { name: 'Engine' }).click();
     await engine.getByRole('button', { name: 'Explain lines' }).click();
     const rows = page.getByRole('list', { name: 'Explanation claims' }).locator('.analysis-line-claim');
     await expect(rows).toHaveCount(explanation.claims.length);
@@ -509,25 +548,24 @@ for (const [device, viewport] of [
       route.fulfill({ json: reviewComparison(review.moves[2].source_fen) }));
     await page.setViewportSize(viewport);
     await page.goto(`/games/${gameId}/analysis?ply=3`);
-    await page.getByRole('button', { name: 'Explain my move' }).click();
+    await boardTool(page, 'Review', 'Explain my move');
     const preferred = page.getByRole('group', { name: 'Better move' });
     await preferred.getByRole('button', { name: 'Show on the board' }).click();
-    await expect(page.getByTestId('review-selected-position')).toHaveText('Before your move');
+    await expect(reviewBoardStatus(page)).toContainText('Before your move.');
     const clip = preferred.getByRole('group', { name: 'Example: Evidence: Better move' });
     await expect(clip.getByRole('status')).toHaveText('Start of the example. Move 0 of 1.');
     if (device === 'phone') await expect(clip.locator('.line-playback__bar')).toHaveCSS('position', 'fixed');
     await clip.getByRole('button', { name: 'Next move' }).click();
-    await expect(page.getByTestId('review-selected-position')).toHaveText('Preview after 2. Nf3');
+    await expect(reviewBoardStatus(page)).toContainText('Preview after 2. Nf3.');
     await expect(clip.getByRole('button', { name: 'Next move' })).toBeDisabled();
     await clip.getByRole('button', { name: 'Return to game' }).click();
-    await expect(page.getByTestId('review-selected-position')).toHaveText('2. Bc4');
+    await expect(reviewBoardStatus(page)).toContainText('2. Bc4');
     await expect(preferred.getByRole('button', { name: 'Show on the board' })).toBeFocused();
   });
 }
 
-for (const retry of ['open', 'closed'] as const) {
-  test(`on a phone, an Explain my move example drives the review board with the retry ${retry}, and the bar covers no page control`, async ({ page }) => {
-    // Game Review keeps the explanation and the key-moment lesson board in one panel; the review board is outside it (#206).
+test('on a phone, retry and move examples share the board without covering controls', async ({ page }) => {
+    // Retry goes back on the review board. Closing it restores the chosen move before an example opens.
     const gameId = '00000000-0000-0000-0000-000000000001';
     const review = makeGameReview({ game_id: gameId });
     await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: review }));
@@ -538,8 +576,10 @@ for (const retry of ['open', 'closed'] as const) {
     await page.goto(`/games/${gameId}/analysis`);
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(page.getByTestId('critical-moment-review')).toBeVisible();
-    if (retry === 'closed') await page.getByRole('button', { name: 'Close retry' }).click();
-    await page.getByRole('button', { name: 'Explain my move' }).click();
+    await expect(page.locator('main cg-board')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Close retry' }).click();
+    await expect(reviewBoardStatus(page)).toContainText('2. Bc4');
+    await boardTool(page, 'Review', 'Explain my move');
     const example = page.getByRole('group', { name: 'Example: You played' });
     await example.getByRole('button', { name: 'Next move' }).scrollIntoViewIfNeeded();
     await example.getByRole('button', { name: 'Next move' }).click();
@@ -569,8 +609,7 @@ for (const retry of ['open', 'closed'] as const) {
       return { name: last.textContent?.trim(), covered: !hit || !(last === hit || last.contains(hit)) };
     });
     expect(covered).toEqual({ name: expect.any(String), covered: false });
-  });
-}
+});
 
 test('a mistake’s dot and the current move keep their colours under the pointer', async ({ page }) => {
   const gameId = '00000000-0000-0000-0000-000000000001';

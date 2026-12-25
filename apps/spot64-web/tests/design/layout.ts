@@ -69,12 +69,7 @@ type Screen = {
   | { setup: (request: APIRequestContext) => Promise<{ player: Player; path: string }>; path?: never }
 );
 
-const healthRows = (page: Page) => expect(page.getByTestId('position-health').getByRole('rowheader').first()).toBeVisible({ timeout: 30_000 });
-const showFactors = async (page: Page) => {
-  await page.getByRole('button', { name: 'Show factors' }).click({ timeout: 30_000 });
-  await healthRows(page);
-};
-/** Opening a key moment selects its move without spending any of its lifetime attempts. */
+/** Retry uses the current review workspace without spending a try. */
 const openReviewRetry = async (page: Page) => {
   await page.getByRole('region', { name: 'Your mistakes' })
     .getByRole('button', { name: 'Retry', exact: true }).first().click({ timeout: 30_000 });
@@ -119,13 +114,13 @@ const SCREENS: Screen[] = [
   { name: 'today', path: () => '/' },
   { name: 'play', path: () => '/play', board: true },
   { name: 'games', path: () => '/games' },
-  { name: 'review', path: data => `/games/${data.games[0]}/analysis?ply=20`, board: true, open: healthRows },
+  { name: 'review', path: data => '/games/' + data.games[0] + '/analysis', board: true },
   { name: 'review exact endgame', setup: seedEndgameReview, board: true,
     open: page => expect(page.getByText('Exact: winning → drawn')).toBeVisible() },
   { name: 'review online lookup', setup: seedOnlineLookupReview, board: true,
     open: page => expect(page.getByRole('button', { name: 'Send this move’s positions to look up the result online' })).toBeVisible() },
-  { name: 'review retry', path: data => `/games/${data.games[0]}/analysis?ply=20`, board: true, opensBoard: true, open: openReviewRetry },
-  { name: 'analysis', path: () => '/analysis', board: true, open: showFactors },
+  { name: 'review retry', path: data => '/games/' + data.games[0] + '/analysis', board: true, open: openReviewRetry },
+  { name: 'analysis', path: () => '/analysis', board: true },
   { name: 'import', path: () => '/import' },
   { name: 'training', path: () => '/training', board: true },
   // The setup screen shows no board, so it keeps the reading canvas; the round is the board page.

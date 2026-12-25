@@ -56,7 +56,7 @@ describe('the glide speed', () => {
 
 describe('the replay bar', () => {
   const { tree } = commitAnalysisMoves(createAnalysisTree(), 0, ['e2e4', 'e7e5']);
-  const props = { tree, flipped: false, onFlip: () => undefined, engineOn: false, onEngine: () => undefined, moreOpen: false, onMore: () => undefined };
+  const props = { tree, flipped: false, onFlip: () => undefined };
 
   it('the slider opens a move', () => {
     const onSelect = vi.fn();

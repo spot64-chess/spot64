@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { Chess } from 'chess.js';
 import { prepareToday } from './today';
+import { boardTool } from './game-analysis';
 import type { HealthMeterRead, PositionHealthRead } from '../../src/api/types';
 import { makeGameReview } from '../../src/components/review.test-fixtures';
 
@@ -42,6 +43,7 @@ test.beforeEach(async ({ page }) => {
 
 test('health panel reads as one line, opens its labelled meters, and the Settings switch hides it', async ({ page }) => {
   await openAnalysis(page);
+  await boardTool(page, 'Analysis', 'Position health');
   const panel = page.getByTestId('position-health');
   await expect(panel.getByTestId('position-health-summary')).toHaveText('White fair · Black good');
   await expect(panel.getByRole('img')).toHaveCount(0);
@@ -52,15 +54,18 @@ test('health panel reads as one line, opens its labelled meters, and the Setting
   await panel.getByRole('button', { name: 'Show details' }).click();
   await expect(panel.getByText('White: King danger -1.10').first()).toBeVisible();
 
+  await page.getByRole('button', { name: 'Close dialog' }).click();
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Settings', exact: true }).click();
   const setting = page.getByTestId('health-panel-setting');
   await expect(setting).toBeChecked();
   await setting.uncheck();
   await openAnalysis(page);
-  await expect(page.getByTestId('position-health')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Analysis tools' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Position health' })).toHaveCount(0);
   await page.reload();
   await openAnalysis(page);
-  await expect(page.getByTestId('position-health')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Analysis tools' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Position health' })).toHaveCount(0);
 });
 
 for (const [appearance, width] of [['light', 1280], ['dark', 1280], ['light', 390], ['dark', 390]] as const) {
@@ -68,6 +73,7 @@ for (const [appearance, width] of [['light', 1280], ['dark', 1280], ['light', 39
     await page.addInitScript(value => localStorage.setItem('spot64-appearance', value), appearance);
     await page.setViewportSize({ width, height: 1000 });
     await openAnalysis(page);
+    await boardTool(page, 'Analysis', 'Position health');
     const panel = page.getByTestId('position-health');
     await panel.getByRole('button', { name: 'Show factors' }).click();
     await expect(panel.getByRole('img', { name: 'White overall: fair, falling' })).toBeVisible();
@@ -77,7 +83,7 @@ for (const [appearance, width] of [['light', 1280], ['dark', 1280], ['light', 39
   });
 }
 
-test('game review with a Black owner sends each selected position and its parent, and the trend follows', async ({ page }, testInfo) => {
+test('game review with a Black owner sends each selected position and its parent, and the trend follows', async ({ page }) => {
   const id = '00000000-0000-0000-0000-000000000416';
   const review = makeGameReview({ game_id: id, owner_color: 'black' });
   await page.route(`**/v1/games/${id}/review`, route => route.fulfill({ json: review }));
@@ -92,40 +98,22 @@ test('game review with a Black owner sends each selected position and its parent
     read.groups[0].learner = meter(0.2, 'low', body.previous_fen ? 'falling' : 'steady');
     await route.fulfill({ json: read });
   });
-  await page.goto(`/games/${id}/analysis`);
+  await page.goto('/games/' + id + '/analysis?ply=0');
   const panel = page.getByTestId('position-health');
-  await expect(page.getByRole('button', { name: 'First', exact: true })).toBeDisabled();
+  await boardTool(page, 'Review', 'Position health');
   await expect(panel.getByRole('img', { name: 'You king safety: low' })).toBeVisible();
-
-  const timings: number[] = [];
+  await page.getByRole('button', { name: 'Close dialog' }).click();
   for (const move of review.moves.slice(0, 3)) {
-    // In the page: from the Next click to the panel showing the new reading.
-    await page.evaluate(() => {
-      const w = window as unknown as { healthShown?: Promise<number> };
-      const next = [...document.querySelectorAll('button')].find(b => b.textContent === 'Next')!;
-      w.healthShown = new Promise(resolve => {
-        next.addEventListener('click', () => {
-          const started = performance.now();
-          const panel = document.querySelector('[data-testid="position-health"]')!;
-          let busy = false;
-          new MutationObserver((_, observer) => {
-            if (panel.getAttribute('aria-busy') === 'true') busy = true;
-            else if (busy) { observer.disconnect(); resolve(performance.now() - started); }
-          }).observe(panel, { attributes: true, attributeFilter: ['aria-busy'] });
-        }, { once: true, capture: true });
-      });
-    });
     await page.getByRole('button', { name: 'Next', exact: true }).click();
-    timings.push(await page.evaluate(() => (window as unknown as { healthShown: Promise<number> }).healthShown));
+    await boardTool(page, 'Review', 'Position health');
     await expect(panel.getByRole('img', { name: 'You king safety: low, falling' })).toBeVisible();
+    await expect(panel.getByRole('columnheader', { name: 'Opponent' })).toBeVisible();
     expect(requests.at(-1)).toMatchObject({ fen: move.fen, previous_fen: move.source_fen, learner: 'black' });
+    await page.getByRole('button', { name: 'Close dialog' }).click();
   }
-  await expect(panel.getByRole('columnheader', { name: 'Opponent' })).toBeVisible();
-  // Selection to display with an instant API, for the PR's latency report.
-  await testInfo.attach('selection-to-display-ms', { body: timings.map(t => t.toFixed(1)).join(','), contentType: 'text/plain' });
 });
 
-test('the panel keeps its height while the next position loads', async ({ page }) => {
+test('waiting for Position health does not move the review board or show an old reading', async ({ page }) => {
   const id = '00000000-0000-0000-0000-000000000417';
   const review = makeGameReview({ game_id: id, owner_color: 'black' });
   await page.route(`**/v1/games/${id}/review`, route => route.fulfill({ json: review }));
@@ -138,22 +126,20 @@ test('the panel keeps its height while the next position loads', async ({ page }
     if (hold) await hold;
     await route.fulfill({ json: healthFor(fen) });
   });
-  await page.goto(`/games/${id}/analysis`);
+  await page.goto('/games/' + id + '/analysis?ply=0');
   const panel = page.getByTestId('position-health');
-  await expect(panel).toHaveAttribute('aria-busy', 'false');
-  const before = (await panel.boundingBox())!.height;
+  const board = page.getByTestId('review-board');
+  await expect(board).toBeVisible();
+  const before = await board.boundingBox();
   hold = new Promise(resolve => { release = resolve; });
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await boardTool(page, 'Review', 'Position health');
   await expect(panel).toHaveAttribute('aria-busy', 'true');
-  expect((await panel.boundingBox())!.height).toBe(before);
-  // The last reading keeps full contrast; a held reply shows the Updating label.
-  await expect(panel.locator('.position-health__table')).toHaveCSS('opacity', '1');
-  await expect(panel.getByRole('status')).toHaveText('Updating');
-  expect((await panel.boundingBox())!.height).toBe(before);
+  await expect(panel.getByRole('img')).toHaveCount(0);
+  expect(await board.boundingBox()).toEqual(before);
   release();
   await expect(panel.getByRole('img', { name: 'You king safety: low, falling' })).toBeVisible();
   await expect(panel).toHaveAttribute('aria-busy', 'false');
-  await expect(panel.getByRole('status')).toHaveText('');
+  expect(await board.boundingBox()).toEqual(before);
 });
 
 test('a fast reply never shows the Updating label', async ({ page }) => {
@@ -171,12 +157,13 @@ test('a fast reply never shows the Updating label', async ({ page }) => {
     };
     requestAnimationFrame(sample);
   });
-  await page.goto(`/games/${id}/analysis`);
+  await page.goto('/games/' + id + '/analysis?ply=0');
   const panel = page.getByTestId('position-health');
-  await expect(panel).toHaveAttribute('aria-busy', 'false');
   for (let step = 0; step < 3; step++) {
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await boardTool(page, 'Review', 'Position health');
     await expect(panel).toHaveAttribute('aria-busy', 'false');
+    await page.getByRole('button', { name: 'Close dialog' }).click();
   }
   expect(await page.evaluate(() => (window as unknown as { shown: boolean }).shown)).toBe(false);
 });
@@ -187,6 +174,7 @@ for (const width of [1598, 1280, 390]) {
   test(`health level words stay whole when the font sets them wider, ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 975 });
     await openAnalysis(page);
+    await boardTool(page, 'Analysis', 'Position health');
     const panel = page.getByTestId('position-health');
     await panel.getByRole('button', { name: 'Show factors' }).click();
     await expect(panel.getByRole('img', { name: 'White overall: fair, falling' })).toBeVisible();

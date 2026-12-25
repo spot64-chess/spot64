@@ -36,6 +36,8 @@ test('a pointer move while the next variant position loads is not played', async
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Review', exact: true }).click();
   await page.getByRole('link', { name: 'Analyse a position' }).click();
+  await page.getByRole('button', { name: 'Analysis tools', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Choose variant', exact: true }).click();
   await page.getByLabel('Variant', { exact: true }).selectOption('crazyhouse');
   await page.getByRole('button', { name: 'Open Crazyhouse board' }).click();
   // The button disables itself; focus goes to the opened board's heading.

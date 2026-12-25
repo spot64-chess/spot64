@@ -1,4 +1,4 @@
-/* Game review and the Analysis Board: the board, then one column with the engine or the score sheet first. */
+/* Game review and the Analysis board: the board, then one column with the engine or the score sheet first. */
 .analysis-screen .analysis-header { display: flex; min-height: var(--control); flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6); }
 .analysis-header__title { flex: 1 1 auto; }
 .analysis-header__title > h2 { margin: 0; font-size: var(--type-heading); }

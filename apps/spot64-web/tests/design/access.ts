@@ -126,7 +126,7 @@ const motion = (page: Page) => page.evaluate(() => document.getAnimations()
   .map(item => `moves: ${(item.effect as KeyframeEffect).target?.className ?? ''}`));
 
 const SCREENS: [string, string | ((data: Seed) => string)][] = [
-  ['today', '/'], ['play-setup', '/play'], ['games', '/games'], ['review', data => `/games/${data.games[0]}/analysis?ply=20`],
+  ['today', '/'], ['play-setup', '/play'], ['games', '/games'], ['review', data => '/games/' + data.games[0] + '/analysis'],
   ['analysis', '/analysis'], ['import', '/import'], ['training', '/training'], ['puzzles', '/puzzles'],
   ['profile', '/profile'], ['library', '/library'], ['explorer', '/explorer'], ['famous', '/famous'],
   ['settings', '/settings'], ['not-found', '/no-such-page'],
@@ -143,6 +143,14 @@ for (const [name, path] of SCREENS) {
   });
 }
 
+test('review retry', async ({ page, data }) => {
+  await signIn(page, data.player);
+  await page.goto('/games/' + data.games[0] + '/analysis');
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.locator('main cg-board')).toHaveCount(1);
+  const problems = [...await motion(page), ...await lowContrast(page), ...await keyboard(page)];
+  expect(problems).toEqual([]);
+});
 test('settings endgame tables', async ({ page, data }) => {
   test.slow();
   await signIn(page, data.player);

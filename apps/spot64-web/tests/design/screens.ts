@@ -216,10 +216,10 @@ test.describe('review and analysis', () => {
   });
 
   test('review and review-retry', async ({ page, data }, info) => {
-    await page.goto(`/games/${data.games[0]}/analysis?ply=20`);
+    await page.goto('/games/' + data.games[0] + '/analysis');
     await expect(page.getByRole('heading', { name: 'Your mistakes', exact: true })).toBeVisible({ timeout: 60_000 });
     await photograph(page, info, 'review');
-    const retry = page.locator('main [aria-expanded="false"]').filter({ hasText: /retry/i }).first();
+    const retry = page.getByRole('region', { name: 'Your mistakes' }).getByRole('button', { name: 'Retry', exact: true });
     await retry.click();
     await expect(page.getByRole('region', { name: /^Retry \d/ })).toBeVisible();
     await photograph(page, info, 'review-retry');
@@ -230,7 +230,7 @@ test.describe('review and analysis', () => {
     await page.goto(`/games/${data.games[2]}/analysis`);
     await expect(page.getByTestId('review-accuracy')).toBeVisible({ timeout: 60_000 });
     await page.locator('button[data-testid^="review-move-"]').filter({ hasText: '□' }).first().click();
-    await expect(page.getByText(/· Only move/).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.locator('[aria-current="step"]').filter({ hasText: '□' }).first()).toHaveAccessibleName(/Only move/);
     const rule = page.getByText('How this works');
     await rule.click();
     await rule.scrollIntoViewIfNeeded();
@@ -257,6 +257,8 @@ test.describe('review and analysis', () => {
 
   test('analysis-variant', async ({ page }, info) => {
     await page.goto('/analysis');
+    await page.getByRole('button', { name: 'Analysis tools', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Choose variant', exact: true }).click();
     await page.getByLabel('Variant', { exact: true }).selectOption({ label: 'Crazyhouse' });
     await button(page, /Open Crazyhouse/).click();
     await shows(page, 'Pieces in hand');

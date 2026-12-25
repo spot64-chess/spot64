@@ -3,6 +3,7 @@
    in its own frame, so a page that makes room only once its data is there is caught. */
 import { expect, test, type Page } from '@playwright/test';
 import { seed, signIn, type Seed } from './seed';
+import { makeGameReview } from '../../src/components/review.test-fixtures';
 
 let data: Seed;
 test.beforeAll(async ({ playwright, baseURL }) => {
@@ -127,7 +128,8 @@ const PAGES: { name: string; path: (data: Seed) => string; shown: string }[] = [
   { name: 'play', path: () => '/play', shown: '[data-testid="start-btn"]' },
   { name: 'train', path: () => '/training', shown: 'cg-board' },
   { name: 'puzzles', path: () => '/puzzles', shown: '[aria-label="Daily puzzle practice"]' },
-  { name: 'opened game', path: seeded => `/games/${seeded.games[0]}/analysis`, shown: 'cg-board' },
+  { name: 'opened game', path: seeded => `/games/${seeded.games[0]}/analysis`, shown: '.review-mistakes input:checked' },
+  { name: 'analysis board', path: () => '/analysis', shown: '[data-testid="free-analysis-board"]' },
   { name: 'missing game', path: () => '/games/00000000-0000-4000-8000-000000000000/analysis', shown: '[role="alert"]' },
   { name: 'opening explorer', path: () => '/explorer', shown: '.family-list button' },
 ];
@@ -166,6 +168,44 @@ for (const [size, viewport] of [...stillViewports, ['small phone', { width: 320,
 }
 
 for (const [size, viewport] of stillViewports) {
+  test(`review verdicts stay still on a ${size}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport, hasTouch: size === 'phone', serviceWorkers: 'block', reducedMotion: 'reduce' });
+    try {
+      const page = await context.newPage();
+      await signIn(page, data.player);
+      const gameId = data.games[0], jobId = 'design-review-job';
+      const review = makeGameReview({ game_id: gameId });
+      const verdict = { id: jobId, game_id: gameId, status: 'running', progress: {
+        initial_white_probability: 0.53, moves_total: 7, share: 3 / 7,
+        moves: [{ ply: 3, band: 'inaccuracy', white_probability: 0.4 }],
+      } };
+      const stream = Promise.withResolvers<void>();
+      const finish = Promise.withResolvers<void>();
+      let reads = 0;
+      await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'running', job_id: jobId } }));
+      await page.route(`**/v1/games/${gameId}/review`, async route => {
+        if (++reads > 1) await finish.promise;
+        await route.fulfill({ json: review });
+      });
+      await page.route(`**/v1/analysis-jobs/${jobId}/events?*`, async route => {
+        await stream.promise;
+        await route.fulfill({ contentType: 'application/x-ndjson', body: `${JSON.stringify(verdict)}\n${JSON.stringify({ ...verdict, status: 'completed' })}\n` });
+      });
+      await page.goto(`/games/${gameId}/analysis`);
+      const board = page.getByTestId('review-board');
+      const moves = page.getByRole('region', { name: 'Every game move' });
+      const graph = page.locator('.evaluation-graph');
+      await expect(board).toBeVisible();
+      const before = await Promise.all([board, moves, graph].map(item => item.boundingBox()));
+      stream.resolve();
+      await expect(page.getByRole('radio', { name: /^2[.] Bc4/ })).toBeAttached();
+      const after = await Promise.all([board, moves, graph].map(item => item.boundingBox()));
+      expect(after.map(box => box?.y)).toEqual(before.map(box => box?.y));
+      finish.resolve();
+      await expect(page.getByTestId('review-accuracy')).toContainText('95.7%');
+    } finally { await context.close(); }
+  });
+
   for (const target of PAGES) {
     test(`${target.name} stays still on a ${size}`, async ({ browser, baseURL }) => {
       const context = await browser.newContext({ baseURL, viewport, hasTouch: size === 'phone', serviceWorkers: 'block', reducedMotion: 'reduce' });

@@ -33,6 +33,12 @@ vi.mock('../api/client', async importOriginal => {
   };
 });
 
+function toolAction(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'Analysis tools' }));
+  fireEvent.click(screen.getByRole('menuitem', { name }));
+}
+
+
 describe('AnalysisScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -51,6 +57,7 @@ describe('AnalysisScreen', () => {
     fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     await waitFor(() => expect(screen.getByLabelText('Move (UCI or SAN)')).toHaveValue(''));
+    toolAction('Choose variant');
     const picker = screen.getByLabelText('Variant');
     picker.focus();
     fireEvent.change(picker, { target: { value: 'crazyhouse' } });
@@ -62,8 +69,9 @@ describe('AnalysisScreen', () => {
     expect(screen.getByRole('heading', { name: 'Crazyhouse board' })).toHaveFocus();
     expect(await screen.findByTestId('variant-position-status')).toHaveTextContent('White to move.');
     expect(screen.getByTestId('standard-analysis')).not.toBeVisible();
-    expect(screen.getByLabelText('Variant')).toBe(picker);
-    fireEvent.change(picker, { target: { value: 'chess' } });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    toolAction('Choose variant');
+    fireEvent.change(screen.getByLabelText('Variant'), { target: { value: 'chess' } });
     fireEvent.click(screen.getByRole('button', { name: 'Open Standard board' }));
     expect(screen.queryByTestId('variant-analysis-board')).toBeNull();
     expect(screen.getByTestId('standard-analysis')).toBeVisible();
@@ -85,9 +93,11 @@ describe('AnalysisScreen', () => {
     const illegal = 'rnbqkbnr/pppppppp/8/8/8/P7/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     expect(new Chess(illegal).fen()).toBe(illegal);
     vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(new ApiRequestError('Invalid chess position', 422));
+    toolAction('Load position');
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: illegal } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid FEN');
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
     const variations = within(screen.getByRole('list', { name: 'Retained variations' }));
     expect(variations.getByRole('button', { name: '1... e5' })).toBeInTheDocument();
     expect(variations.getByRole('button', { name: 'Variation: 1. d4' })).toHaveAttribute('aria-current', 'step');
@@ -98,7 +108,7 @@ describe('AnalysisScreen', () => {
       revokeObjectURL: vi.fn(),
     });
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    fireEvent.click(screen.getByRole('button', { name: 'Download PGN' }));
+    toolAction('Download game (PGN)');
     const file = Promise.withResolvers<string>();
     const reader = new FileReader();
     reader.onload = () => file.resolve(String(reader.result));
@@ -115,6 +125,7 @@ describe('AnalysisScreen', () => {
     const pending = Promise.withResolvers<PositionAnalysisRead>();
     vi.mocked(ApiClient.analyzePosition).mockReturnValueOnce(pending.promise);
     const candidate = '7k/4P3/8/8/8/8/8/K7 w - - 0 1';
+    toolAction('Load position');
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: candidate } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenLastCalledWith({ player_id: 'player-1', fen: candidate }));
@@ -123,11 +134,13 @@ describe('AnalysisScreen', () => {
     fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     const position = new Chess(); position.move('e4');
-    await waitFor(() => expect(screen.getByLabelText('FEN')).toHaveValue(position.fen()));
+    await screen.findByText('e4: White pawn');
     await act(async () => pending.resolve({ variant: 'chess', fen: candidate, lines: [{
       depth: 12, score_cp: 950, mate: null, moves: [{ uci: 'e7e8q', san: 'e8=Q+' }],
     }] }));
+    toolAction('Load position');
     expect(screen.getByLabelText('FEN')).toHaveValue(position.fen());
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
     expect(screen.getByText('e4: White pawn')).toBeInTheDocument();
     expect(screen.queryByLabelText('Line 1 evaluation +9.50')).not.toBeInTheDocument();
   });
@@ -137,6 +150,7 @@ describe('AnalysisScreen', () => {
     await screen.findByLabelText('Line 1 evaluation +0.20');
     const candidate = '7k/4P3/8/8/8/8/8/K7 w - - 0 1';
     vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(new ApiRequestError('Engine busy', 503));
+    toolAction('Load position');
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: candidate } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     await waitFor(() => expect(screen.getByText('e7: White pawn')).toBeInTheDocument());
@@ -149,6 +163,7 @@ describe('AnalysisScreen', () => {
     render(<AnalysisScreen />);
     await screen.findByLabelText('Line 1 evaluation +0.20');
     vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(new EngineUnavailableError('Failed to analyse position: unavailable under the active engine profile.'));
+    toolAction('Load position');
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: '7k/4P3/8/8/8/8/8/K7 w - - 0 1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     const alert = await screen.findByRole('alert');
@@ -163,9 +178,11 @@ describe('AnalysisScreen', () => {
     render(<AnalysisScreen />);
     await screen.findByLabelText('Line 1 evaluation +0.20');
     vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(failure);
+    toolAction('Load position');
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: '7k/4P3/8/8/8/8/8/K7 w - - 0 1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(failure.message);
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
     expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Retained variations' })).toHaveTextContent('Initial position');
     expect(screen.queryByText('e7: White pawn')).not.toBeInTheDocument();
@@ -184,7 +201,9 @@ describe('AnalysisScreen', () => {
     const position = new Chess();
     position.move('e4'); position.move('e5');
     await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenLastCalledWith({ player_id: 'player-1', fen: position.fen() }));
+    toolAction('Load position');
     expect(screen.getByLabelText('FEN')).toHaveValue(position.fen());
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
     const variations = within(screen.getByRole('list', { name: 'Retained variations' }));
     expect(variations.getByRole('button', { name: '1. e4' })).toBeInTheDocument();
     expect(variations.getByRole('button', { name: '1... e5' })).toHaveAttribute('aria-current', 'step');
@@ -210,6 +229,7 @@ describe('AnalysisScreen', () => {
     expect(screen.getByText('e4: White pawn')).toBeInTheDocument();
     await enter('e5');
     expect(variations.getAllByRole('button', { name: '1... e5' })).toHaveLength(1);
+    toolAction('Load position');
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: 'not a FEN' } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     expect(variations.getByRole('button', { name: 'Variation: 1. d4' })).toBeInTheDocument();
@@ -295,6 +315,7 @@ describe('AnalysisScreen', () => {
     render(<AnalysisScreen />);
     expect(await screen.findByRole('alert')).toHaveTextContent('This engine supports up to 2');
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    toolAction('Load position');
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: '7k/4P3/8/8/8/8/8/K7 w - - 0 1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     await screen.findByText('e7: White pawn');
@@ -318,6 +339,7 @@ describe('AnalysisScreen', () => {
   it('explains terminal positions without fabricating engine lines', async () => {
     render(<AnalysisScreen />);
     const fen = '7k/6Q1/5K2/8/8/8/8/8 b - - 0 42';
+    toolAction('Load position');
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: fen } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     expect(await screen.findByText('Checkmate. White wins.')).toBeInTheDocument();
@@ -334,6 +356,7 @@ describe('AnalysisScreen', () => {
   it('allows setting arbitrary FEN positions without repeating the accepted evaluation', async () => {
     render(<AnalysisScreen />);
 
+    toolAction('Load position');
     const fenInput = screen.getByPlaceholderText('Paste FEN here');
     const loadBtn = screen.getByText('Load FEN');
     const testFen = 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq c6 0 2';
@@ -341,7 +364,9 @@ describe('AnalysisScreen', () => {
     fireEvent.change(fenInput, { target: { value: testFen } });
     fireEvent.click(loadBtn);
 
-    await waitFor(() => expect(fenInput).toHaveValue(new Chess(testFen).fen()));
+    await screen.findByText('New position. White to move.');
+    toolAction('Load position');
+    expect(screen.getByLabelText('FEN')).toHaveValue(new Chess(testFen).fen());
     expect(vi.mocked(ApiClient.analyzePosition).mock.calls.filter(([data]) => data.fen === new Chess(testFen).fen())).toHaveLength(1);
     expect(screen.queryByText('Invalid FEN')).not.toBeInTheDocument();
   });
@@ -353,25 +378,29 @@ describe('AnalysisScreen', () => {
     const entry = screen.getByLabelText('Move (UCI or SAN)');
     fireEvent.change(entry, { target: { value: ' E2E4 ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
-    await waitFor(() => expect(screen.getByLabelText('FEN')).toHaveValue(
-      'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
-    ));
-    fireEvent.change(entry, { target: { value: 'e5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
-    await waitFor(() => expect(screen.getByTestId('free-analysis-board-san-move-list')).toHaveTextContent('1... e5'));
+    toolAction('Load position');
+    expect(screen.getByLabelText('FEN')).toHaveValue('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Type a move' }));
+    const submit = screen.getByRole('button', { name: 'Make move' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e5' } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(openMove()).toHaveAccessibleName('1... e5'));
     expect(screen.getByText('e4: White pawn')).toBeInTheDocument();
     expect(screen.getByText('e5: Black pawn')).toBeInTheDocument();
   });
 
   it('loads a promotion position without implicitly promoting a keyboard move', async () => {
     render(<AnalysisScreen />);
+    toolAction('Load position');
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: '7k/4P3/8/8/8/8/8/K7 w - - 0 1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     await screen.findByText('New position. White to move.');
     fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e7e8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     expect(screen.getByRole('group', { name: 'Choose promotion piece' })).toBeInTheDocument();
-    expect(screen.getByLabelText('FEN')).toHaveValue('7k/4P3/8/8/8/8/8/K7 w - - 0 1');
+    expect(screen.getByText('e7: White pawn')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Promote to rook' }));
     await waitFor(() => expect(screen.getByText('e8: White rook')).toBeInTheDocument());
     expect(screen.queryByText('e8: White knight')).not.toBeInTheDocument();
@@ -379,6 +408,7 @@ describe('AnalysisScreen', () => {
 
   it('announces an invalid FEN and restores focus to its labelled field', () => {
     render(<AnalysisScreen />);
+    toolAction('Load position');
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: 'not a position' } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Invalid FEN');
@@ -394,12 +424,12 @@ describe('AnalysisScreen', () => {
     });
 
     render(<AnalysisScreen />);
-    fireEvent.click(screen.getByText('Copy FEN'));
+    toolAction('Copy position (FEN)');
 
     expect(writeText).toHaveBeenCalledWith(
       'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
     );
-    expect(await screen.findByText('FEN copied.')).toBeInTheDocument();
+    expect(await screen.findByText('Position copied.')).toBeInTheDocument();
   });
 
   it('starts a play session from the analysed position', async () => {
@@ -417,7 +447,7 @@ describe('AnalysisScreen', () => {
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSession);
 
     render(<AnalysisScreen onPlayFromHere={onPlayFromHere} />);
-    fireEvent.click(screen.getByTestId('play-from-here'));
+    toolAction('Play from here');
 
     await waitFor(() => {
       expect(ApiClient.createPlaySession).toHaveBeenCalledWith(
@@ -456,7 +486,9 @@ describe('AnalysisScreen', () => {
     press('ArrowLeft');
     press('End');
     expect(openMove()).toHaveAccessibleName('Variation: 1... d5');
+    toolAction('Load position');
     press('Home', screen.getByLabelText('FEN'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
     press('ArrowLeft', screen.getByLabelText('Comment on this move'));
     expect(openMove()).toHaveAccessibleName('Variation: 1... d5');
     fireEvent.click(screen.getByRole('button', { name: 'Promote' }));
@@ -508,7 +540,11 @@ describe('AnalysisScreen', () => {
 
   it('opens a move from its point on the evaluation graph', async () => {
     render(<AnalysisScreen />);
-    await enterMoves('e4', 'e5');
+    await screen.findByLabelText('Line 1 evaluation +0.20');
+    await enterMoves('e4');
+    await screen.findByLabelText('Line 1 evaluation +0.20');
+    await enterMoves('e5');
+    toolAction('Show win graph');
     fireEvent.click(await screen.findByTestId('analysis-graph-ply-1'));
     expect(openMove()).toHaveAccessibleName('1. e4');
   });
@@ -581,8 +617,13 @@ describe('AnalysisScreen', () => {
   it('shows the win-probability graph only once two positions have a score', async () => {
     render(<AnalysisScreen />);
     await screen.findByLabelText('Line 1 evaluation +0.20');
-    expect(screen.queryByTestId('analysis-graph-ply-0')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Analysis tools' }));
+    expect(screen.getByRole('menuitem', { name: 'Show win graph' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     await enterMoves('e4');
+    await screen.findByLabelText('Line 1 evaluation +0.20');
+    expect(screen.queryByTestId('analysis-graph-ply-0')).not.toBeInTheDocument();
+    toolAction('Show win graph');
     expect(await screen.findByTestId('analysis-graph-ply-0')).toBeInTheDocument();
   });
 
