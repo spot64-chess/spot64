@@ -70,6 +70,7 @@ import type {
   VariantPositionRead,
   VariantPositionRequest,
   PuzzleRunRead,
+  PuzzleOpeningRead,
   PuzzleStartRead,
   PuzzleRunCreate,
   PuzzleModesRead,
@@ -411,6 +412,10 @@ export class ApiClient {
       throw await requestFailure(response, action, typeof detail === 'string' ? detail : `Puzzle request failed: ${response.statusText}`, body);
     }
     return body as T;
+  }
+
+  static getPuzzleOpening(daily: boolean): Promise<PuzzleOpeningRead> {
+    return this.puzzleRequest(`/opening?daily=${daily}`, 'GET', 'load the puzzle');
   }
 
   static getActivePuzzleRun(): Promise<PuzzleStartRead> {

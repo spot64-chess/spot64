@@ -84,6 +84,8 @@ export type ProgressResetRead = Schemas['ProgressResetRead'];
 export type GameDeletionRead = Schemas['GameDeleteRead'];
 
 export type PuzzleStartRead = Schemas['PuzzleStartRead'];
+export type PuzzleOpeningRead = Schemas['PuzzleOpeningRead'];
+export type PuzzlePreviewRead = Schemas['PuzzlePreviewRead'];
 
 export type Hint = Schemas['Hint'];
 

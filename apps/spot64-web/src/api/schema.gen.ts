@@ -1737,6 +1737,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/puzzles/opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open Puzzles */
+        get: operations["open_puzzles_v1_puzzles_opening_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/puzzles/runs": {
         parameters: {
             query?: never;
@@ -5476,6 +5493,29 @@ export interface components {
             /** Visualizations */
             visualizations: (components["schemas"]["HighlightSquareCommand"] | components["schemas"]["HighlightRegionCommand"] | components["schemas"]["HighlightPieceCommand"] | components["schemas"]["DimIrrelevantPiecesCommand"] | components["schemas"]["DrawArrowCommand"] | components["schemas"]["DrawAttackMapCommand"] | components["schemas"]["DrawDefenceMapCommand"] | components["schemas"]["ShowGhostPieceCommand"] | components["schemas"]["AnimateLineCommand"] | components["schemas"]["FlipBoardCommand"] | components["schemas"]["HideCoordinatesCommand"] | components["schemas"]["TemporarilyHidePiecesCommand"] | components["schemas"]["ComparePositionsCommand"])[];
         };
+        /** PuzzleOpeningRead */
+        PuzzleOpeningRead: {
+            daily: components["schemas"]["PuzzleDailyRead"];
+            /** Message */
+            message: string;
+            preview: components["schemas"]["PuzzlePreviewRead"] | null;
+            run: components["schemas"]["PuzzleRunRead"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "idle" | "ready" | "empty" | "exhausted";
+            streak: components["schemas"]["PuzzleStreakRead"];
+        };
+        /** PuzzlePreviewRead */
+        PuzzlePreviewRead: {
+            /** Fen */
+            fen: string;
+            /** Puzzle Id */
+            puzzle_id: string;
+            /** Setup */
+            setup: string;
+        };
         /** PuzzleReviewRead */
         PuzzleReviewRead: {
             /** Initial Fen */
@@ -5532,6 +5572,8 @@ export interface components {
         };
         /** PuzzleStartCreate */
         PuzzleStartCreate: {
+            /** Expected Puzzle Id */
+            expected_puzzle_id?: string | null;
             /**
              * Mode
              * @default daily
@@ -10043,6 +10085,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PuzzleModesRead"];
+                };
+            };
+        };
+    };
+    open_puzzles_v1_puzzles_opening_get: {
+        parameters: {
+            query?: {
+                daily?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PuzzleOpeningRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
