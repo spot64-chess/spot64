@@ -50,18 +50,17 @@ function PlayReviewStatus({ gameId }: { gameId: string }) {
   useEffect(() => {
     const controller = new AbortController();
     let timer: number | undefined;
-    let deadline: number | undefined;
+    const deadline = window.setTimeout(() => {
+      controller.abort();
+      clearTimeout(timer);
+      setPaused(true);
+    }, REVIEW_POLL_WINDOW_MS);
     const poll = async () => {
       try {
         const result = await ApiClient.getGameAnalysisStatus(gameId, controller.signal);
         if (controller.signal.aborted) return;
         setStatus(result.status);
         if (result.status === 'pending' || result.status === 'running') {
-          deadline ??= window.setTimeout(() => {
-            controller.abort();
-            clearTimeout(timer);
-            setPaused(true);
-          }, REVIEW_POLL_WINDOW_MS);
           timer = window.setTimeout(() => { void poll(); }, REVIEW_POLL_INTERVAL_MS);
         } else {
           clearTimeout(deadline);
