@@ -62,7 +62,7 @@ export function useLineKeys(line: NavigableLine | number | null, selected: numbe
     const wheel = (event: WheelEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !event.cancelable
         || !(event.target instanceof Element) || !event.target.closest('.coach-board__frame')
-        || blocked(event.target) || blocked(document.activeElement)
+        || blocked(event.target) || (!emptyMoveField(document.activeElement) && blocked(document.activeElement))
         || !event.deltaY || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
       const { line, selected, onSelect } = latest.current;
       const next = target(line, selected, event.deltaY > 0 ? 'ArrowRight' : 'ArrowLeft');
