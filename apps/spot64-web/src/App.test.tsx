@@ -46,6 +46,7 @@ vi.mock('./api/client', async (importOriginal) => {
         supply: { remaining_daily_slots: 8, eligible_lesson_retries: 0, extra_modes_available: false },
         evidence_limits: 'Server-unhinted puzzles; app-reported lesson hints.',
       }),
+      getGame: vi.fn().mockResolvedValue({ pgn: '1. e4 e5 1-0' }),
       getGameReview: vi.fn(),
       getGameAnalysisStatus: vi.fn().mockResolvedValue({ status: 'not_analysed' }),
       getPlayerGames: vi.fn(),
