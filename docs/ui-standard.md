@@ -82,7 +82,7 @@ Settings uses `SettingRow` from `src/components/Primitives.tsx`: the name on the
 - On every board material (flat, wood, stone), in light and dark, one of the rings reaches 3:1 against each square colour. `src/boardMarkContrast.test.ts` measures it from the real tokens.
 - Show a hint or an example on the board as soon as it is opened. Keep the words for the reason and for screen readers. Right-click a square or right-drag an arrow on a live board; drawings clear on the next position.
 - Each square spans whole device pixels. The board keeps its size when the panel beside it opens, fills or closes.
-- Pieces glide once at `--motion-small` (150 ms), except with reduced motion or a saved opt-out. Example playback keeps its reading pace. Promotion choices run along the file from the promotion square.
+- Pieces glide once at `--motion-small` (150 ms), except with reduced motion or **Slide pieces** turned off in Settings. Example playback keeps its reading pace. Promotion choices run along the file from the promotion square.
 
 ## Empty and loading states
 

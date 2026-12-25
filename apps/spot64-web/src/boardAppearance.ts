@@ -154,12 +154,26 @@ export const boardDrawing: Config['drawable'] = {
   },
 };
 
+/** Pieces slide unless the player turned that off. Speeds saved by earlier versions count as on. */
+const SLIDE_KEY = 'spot64-board-glide';
+let sessionSlide: boolean | undefined;
+
+export function readPieceSlide(): boolean {
+  if (sessionSlide !== undefined) return sessionSlide;
+  try { return localStorage.getItem(SLIDE_KEY) !== 'off'; } catch { return true; }
+}
+
+export function savePieceSlide(enabled: boolean): boolean {
+  sessionSlide = enabled;
+  try {
+    localStorage.setItem(SLIDE_KEY, enabled ? 'on' : 'off');
+    return true;
+  } catch { return false; }
+}
+
 /** Chessground's animation settings. A reduced-motion preference wins over the setting. */
 export function boardAnimation(reduced = false): { enabled: boolean; duration: number } {
-  if (reduced) return { enabled: false, duration: 0 };
-  try {
-    if (localStorage.getItem('spot64-board-glide') === 'off') return { enabled: false, duration: 0 };
-  } catch { /* Use the default if storage is unavailable. */ }
+  if (reduced || !readPieceSlide()) return { enabled: false, duration: 0 };
   const duration = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-small')) || 150;
   return { enabled: true, duration };
 }

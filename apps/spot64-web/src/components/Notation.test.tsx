@@ -44,7 +44,7 @@ describe('the material line', () => {
   });
 });
 
-describe('the glide speed', () => {
+describe('sliding pieces', () => {
   it('honours a stored opt-out and reduced motion but uses one speed otherwise', () => {
     localStorage.setItem('spot64-board-glide', 'slow');
     expect(boardAnimation()).toEqual({ enabled: true, duration: 150 });

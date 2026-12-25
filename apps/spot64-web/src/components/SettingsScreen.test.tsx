@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsScreen } from './SettingsScreen';
 import { initializeAppearance } from '../appearance';
 import { Button, Dialog, EmptyState, Field, ListRow, Panel, ProgressBar, SegmentedControl, StatusLine } from './Primitives';
-import { BOARD_THEME_OPTIONS, initializeBoardAppearance, PIECE_SET_OPTIONS } from '../boardAppearance';
+import { boardAnimation, BOARD_THEME_OPTIONS, initializeBoardAppearance, PIECE_SET_OPTIONS } from '../boardAppearance';
 import { saveBoardSounds } from '../boardSounds';
 import { ApiClient } from '../api/client';
 
@@ -44,6 +44,17 @@ describe('Settings', () => {
     view.unmount();
     render(<SettingsScreen />);
     expect(screen.getByRole('checkbox', { name: 'Move sounds' })).not.toBeChecked();
+  });
+
+  it('turns sliding off and on again, also for a player who turned it off in an earlier version', () => {
+    localStorage.setItem('spot64-board-glide', 'off');
+    render(<SettingsScreen />);
+    const slide = screen.getByRole('checkbox', { name: 'Slide pieces' });
+    expect(slide).not.toBeChecked();
+    fireEvent.click(slide);
+    expect(boardAnimation().enabled).toBe(true);
+    fireEvent.click(slide);
+    expect(boardAnimation().enabled).toBe(false);
   });
 
   it('keeps a session mute and explains when storage cannot save it', () => {

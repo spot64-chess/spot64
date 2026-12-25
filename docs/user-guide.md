@@ -61,7 +61,7 @@ For board standards, artwork credits and software licences, open **Settings → 
 - **Premove (Play only):** while the bot thinks, drag your next move. It is queued locally, then checked against the bot's reply and submitted only if legal. An illegal premove is discarded. Use **Cancel premove**, Escape inside the board controls, or right-click the board to cancel. Promotion choices appear when the premove becomes legal. Premoves are disabled during coach interruptions, hint previews, offline play or queued-move synchronization, and in puzzles and lessons.
 - **Your annotations:** right-drag on any board for a purple arrow; right-click a square for a purple circle. Click the board to clear your drawings. These unnumbered marks stay on your device and are separate from numbered coach/hint arrows; clearing them does not remove server annotations.
 - **Flip board:** Play, Review, Analysis and Puzzles each have a **Flip board** button. It reverses the pieces and coordinates for that board without changing the position, your playing colour or legal moves. **Read board position** reports the same position and viewing side.
-- **Move sounds:** Moves, captures, checks and game endings make a quiet sound after your first interaction. Looking back through a line is silent. Turn sounds off in **Settings → Board → Move sounds**. Your choice survives restarts.
+- **Move sounds:** Moves, captures, checks and game endings make a quiet sound after your first interaction. Looking back through a line is silent. Turn sounds off in **Settings → Board → Move sounds**, and the movement of the pieces with **Slide pieces** below it. Your choices survive restarts.
 
 ### Endgame tables
 

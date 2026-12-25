@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { APPEARANCE_STORAGE_KEY, applyAppearance, readAppearance, type Appearance } from '../appearance';
-import { applyBoardAppearance, BOARD_THEME_OPTIONS, PIECE_SET_OPTIONS, pieceImage, readBoardAppearance, saveBoardChoice } from '../boardAppearance';
+import { applyBoardAppearance, BOARD_THEME_OPTIONS, PIECE_SET_OPTIONS, pieceImage, readBoardAppearance, readPieceSlide, saveBoardChoice, savePieceSlide } from '../boardAppearance';
 import { readBoardSounds, saveBoardSounds } from '../boardSounds';
 import { readHealthPanel, saveHealthPanel } from '../healthPanel';
 import { NOTATION_SIZES, readNotationStyle, saveNotationStyle, type NotationStyle } from '../notationStyle';
@@ -62,6 +62,7 @@ function SettingsBoard() {
   const [appearance, setAppearance] = useState<Appearance>(readAppearance);
   const [board, setBoard] = useState(readBoardAppearance);
   const [sounds, setSounds] = useState(readBoardSounds);
+  const [slide, setSlide] = useState(readPieceSlide);
   const [notation, setNotation] = useState(readNotationStyle);
   const [healthPanel, setHealthPanel] = useState(readHealthPanel);
   const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(() => new Set());
@@ -127,6 +128,12 @@ function SettingsBoard() {
       <input type="checkbox" aria-label="Move sounds" checked={sounds} onChange={event => {
         setSounds(event.target.checked);
         saved('sounds', saveBoardSounds(event.target.checked));
+      }} />
+    } />
+    <SettingRow title="Slide pieces" note={note('slide', 'Reduced motion on your device also turns this off.')} control={
+      <input type="checkbox" aria-label="Slide pieces" checked={slide} onChange={event => {
+        setSlide(event.target.checked);
+        saved('slide', savePieceSlide(event.target.checked));
       }} />
     } />
     <SettingRow title="Position health panel" note={note('health', 'See position meters beside the board.')} control={
