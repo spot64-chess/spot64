@@ -229,20 +229,17 @@ function DesktopPuzzleLibraryRows({ controller }: { controller: Controller }) {
   const running = activeJob(state);
   const ready = state.status === 'succeeded' && (state.summary?.accepted ?? 0) > 0;
   const failed = state.status === 'failed' || error !== null;
-  let status: ReactNode = 'About 310 MB. No games are sent.';
+  let status: ReactNode = 'About 310 MB from Lichess (CC0). No games are sent.';
   if (error) status = error;
   else if (running) status = importProgressText(state);
-  else if (state.status === 'succeeded') status = ready ? `${state.summary?.inserted.toLocaleString()} added. Another download is about 310 MB.` : 'No puzzles matched. Try another file or download again (about 310 MB).';
+  else if (state.status === 'succeeded') status = ready ? `${state.summary?.inserted.toLocaleString()} added. ${state.error ?? 'Another download is about 310 MB.'}` : 'No puzzles matched. Try another file or download again (about 310 MB).';
   else if (state.status === 'cancelled') status = 'Cancelled. Your library is unchanged. Download again (about 310 MB).';
-  else if (state.status === 'failed') status = state.error
-    ? errorNotice(new Error(state.error), 'import puzzles', 'Choose another file or download again.')
-    : 'Could not import puzzles. Choose another file or download again.';
+  else if (state.status === 'failed') status = state.error ?? 'Could not import puzzles. Choose another file or download again.';
 
   return <>
-    <SettingRow id="puzzle-library" title="Puzzle library" className="settings-download" note={<>
+    <SettingRow id="puzzle-library" title="Puzzle library" className="settings-download" note={
       <StatusLine ref={statusLine} tabIndex={-1} kind={failed ? 'error' : 'status'}>{status}</StatusLine>
-      {!running ? <p>Lichess puzzles, CC0.</p> : null}
-    </>} control={
+    } control={
       <div className="settings-download-action">
         {running ? <progress aria-label="Puzzle import progress" max={state.total ?? undefined} value={state.total === null ? undefined : state.done} /> : null}
         <Button ref={action} aria-disabled={pending || state.status === 'cancelling'} onClick={running ? controller.cancel : controller.download}>

@@ -97,7 +97,7 @@ function UpdatesPanelContent({ updater }: { updater: Updater }) {
   const failed = error !== null || status?.state === 'failed';
   const note = error ? errorNotice(error.failure, error.action)
     : !status ? 'Checking your update settings…'
-    : status.state === 'failed' ? status.reason ? errorNotice(new Error(status.reason), 'update Spot64') : 'Could not update. Try again.'
+    : status.state === 'failed' ? status.reason ?? 'Could not update. Try again.'
     : unavailable ? status.reason ?? 'Download a new copy to update.'
     : statusText(status);
 

@@ -73,7 +73,7 @@ describe('Puzzle import', () => {
     await settle();
     vi.mocked(choosePuzzleFile).mockResolvedValue('/tmp/puzzles.csv.zst');
     const library = within(screen.getByRole('group', { name: 'Puzzle library' }));
-    expect(library.getByText('Lichess puzzles, CC0.')).toBeVisible();
+    expect(library.getByText('About 310 MB from Lichess (CC0). No games are sent.')).toBeVisible();
     const choose = screen.getByRole('button', { name: 'Choose a file…' });
     choose.focus();
     fireEvent.click(choose);
@@ -83,10 +83,15 @@ describe('Puzzle import', () => {
     await pushState({ status: 'failed', error: 'Not enough free disk space.' });
     const alert = library.getByRole('alert');
     expect(alert).toHaveFocus();
-    expect(alert).toHaveTextContent('Choose another file or download again.');
-    fireEvent.click(within(alert).getByRole('button', { name: 'Details' }));
-    expect(within(alert).getByText('Not enough free disk space.')).toBeVisible();
+    expect(alert).toHaveTextContent('Not enough free disk space.');
     expect(library.getByRole('button', { name: 'Download puzzles' })).toBeEnabled();
+  });
+
+  it('shows the job’s warning after puzzles were added in Settings', async () => {
+    state = { ...idle, status: 'succeeded', summary: { accepted: 1, inserted: 1, existing: 0, read: 1 }, error: 'Restart Spot64 to retry temporary-file cleanup.' };
+    render(<PuzzleImportProvider onStartPuzzles={startPuzzles}><PuzzleLibraryPanel /></PuzzleImportProvider>);
+    await settle();
+    expect(screen.getByRole('group', { name: 'Puzzle library' })).toHaveTextContent('1 added. Restart Spot64 to retry temporary-file cleanup.');
   });
 
   it('starts the compact download only on request and shows its size, progress and cancellation', async () => {
