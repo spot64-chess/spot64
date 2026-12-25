@@ -350,7 +350,6 @@ main :is(p, div)[role='alert']:not(:empty, .ui-plain-alert, .visually-hidden, .c
 }
 
 /* A command to copy. */
-.command-line,
 .puzzles-library > code { display: block; padding: var(--space-3) var(--space-4); color: var(--ink); background: var(--line); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--type-note); overflow-wrap: anywhere; }
 .puzzles-library > button { justify-self: start; }
 

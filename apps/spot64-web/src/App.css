@@ -10,11 +10,9 @@
 .brand-mark__tile { fill: var(--accent); }
 .brand-mark__tour { fill: none; stroke: var(--accent-ink); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
 .brand-mark__end { fill: var(--accent-ink); }
-.app-header p { margin: 0; font-size: var(--type-note); color: var(--muted); }
 .sidebar-toggle { display: flex; align-items: center; justify-content: center; width: var(--control); height: var(--control); padding: 0; background: var(--transparent); border-color: var(--transparent); box-shadow: none; color: var(--muted); }
 .sidebar-toggle svg { flex: 0 0 20px; width: 20px; height: 20px; }
 .app-shell[data-sidebar-expanded='true'] .app-header { grid-template-columns: minmax(0, 1fr) 44px; align-items: center; justify-items: start; gap: 0; padding-inline: var(--space-4) var(--space-3); }
-.app-shell[data-sidebar-expanded='true'] .app-header p { grid-row: 2; grid-column: 1 / -1; }
 .app-nav { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: var(--space-2) var(--space-3) var(--space-3) var(--space-2); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); }
 .app-nav button { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-3); width: 100%; text-align: left; background: var(--transparent); border-color: var(--transparent); box-shadow: none; }
 .app-nav > button { justify-content: center; padding-inline: var(--space-2); }
@@ -31,7 +29,7 @@
   .app-nav button:hover:not(:disabled) { transform: none; }
   :is(.app-nav button:not([aria-current='page']), .sidebar-toggle):hover:not(:disabled) { background: var(--line); }
 }
-.app-shell[data-sidebar-expanded='false'] :where(.app-brand-name, .app-header p, .app-nav > button span, .puzzle-import-text) { display: none; }
+.app-shell[data-sidebar-expanded='false'] :where(.app-brand-name, .app-nav > button span, .puzzle-import-text) { display: none; }
 .app-shell[data-sidebar-expanded='true'] .app-nav > button { justify-content: flex-start; padding-inline: var(--space-3); }
 .puzzle-import-foot { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control); padding: var(--space-2); font-size: var(--type-note); color: var(--muted); text-decoration: none; border-radius: var(--radius); overflow-wrap: anywhere; }
 .puzzle-import-foot svg { flex: 0 0 20px; width: 20px; height: 20px; }
@@ -93,7 +91,7 @@
 .app-shell[data-viewport='phone'] { display: block; }
 .app-shell[data-viewport='phone'] :is(.app-sidebar-slot, .app-sidebar) { display: contents; }
 .app-shell[data-viewport='phone'] .app-header { display: block; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); background: var(--surface); }
-.app-shell[data-viewport='phone'] :is(.app-header p, .sidebar-toggle) { display: none; }
+.app-shell[data-viewport='phone'] .sidebar-toggle { display: none; }
 .app-shell[data-viewport='phone'] .app-brand { gap: var(--space-2); font-size: var(--type-body); }
 .app-shell[data-viewport='phone'] .app-brand-name { display: inline; }
 .app-shell[data-viewport='phone'] .brand-mark { width: 24px; height: 24px; }

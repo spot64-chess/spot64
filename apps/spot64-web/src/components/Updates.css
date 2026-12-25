@@ -19,4 +19,3 @@
 .puzzle-library-controls { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .puzzle-library-controls > :not(button) { flex: 1 0 100%; max-width: 100%; margin: 0; }
 .puzzle-library-controls > p:first-child { max-width: 72ch; }
-.puzzle-library-steps { color: var(--success); font-weight: 600; letter-spacing: .02em; }
