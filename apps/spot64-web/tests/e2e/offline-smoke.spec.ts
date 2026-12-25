@@ -85,6 +85,8 @@ test.describe('Offline and Phase 2 Exit Criterion', () => {
     // A later reconnect retries the retained move once and clears the visible failure.
     syncShouldFail = false;
     await context.setOffline(true);
+    await expect(failedSync).toBeVisible();
+    await expect(offline).toHaveCount(0);
     await context.setOffline(false);
     await expect.poll(() => onlineMoveRequests).toBe(2);
     await expect(failedSync).toHaveCount(0);
