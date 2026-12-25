@@ -64,11 +64,6 @@
 .place-heading, .working-screen > .place-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .place-heading > a { display: inline-flex; align-items: center; min-height: var(--space-6); }
 .app-shell[data-viewport='phone'] .place-heading > a { min-height: var(--control); }
-.today-panels[data-paired-progress='false'] > .stats-strip { grid-column: 1 / -1; }
-.today-panels[data-paired-progress='true'] > .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.today-panels[data-paired-progress='true'] > .stats-strip > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.today-next > .study-card { width: 100%; }
-.today-game + .today-game { border-top: 1px solid var(--line); padding-top: var(--space-3); margin-top: var(--space-3); }
 .library-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 /* The column follows the same innerWidth breakpoint that shows the labels: WebKit media
    queries exclude a classic scrollbar, which left expanded labels in the compact column.
@@ -103,8 +98,5 @@
 .app-shell[data-viewport='phone'][data-board] .app-header > .board-title { display: block; min-width: 0; overflow: hidden; color: var(--ink); font: 700 var(--type-body)/1.2 var(--sans); font-variant-numeric: lining-nums; text-overflow: ellipsis; white-space: nowrap; }
 .app-shell[data-viewport='phone'][data-board] main { padding-top: 0; }
 
-@media (max-width: 767px) {
-  .today-next > .study-card { padding: var(--space-4); }
-}
 /* Text under a button does not touch it. */
 main .ui-panel button + p:not(.visually-hidden) { margin-top: var(--space-2); }

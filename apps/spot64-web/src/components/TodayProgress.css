@@ -1,0 +1,55 @@
+.today-lines {
+  --today-board: 15rem;
+  position: relative;
+  display: grid;
+  align-content: start;
+  max-width: 58rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.today-lines[data-board='true'] {
+  min-block-size: var(--today-board);
+  padding-inline-end: calc(var(--today-board) + var(--space-6));
+}
+.today-lines > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--line);
+}
+.today-lines > li:last-child { border-block-end: 0; }
+.today-lines h2 { margin: 0; font-size: var(--type-body); }
+.today-lines p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
+.today-lines .btn { flex-shrink: 0; white-space: nowrap; }
+.today-board {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: var(--today-board);
+}
+.today-first-action:focus-visible .today-board { outline: 2px solid var(--accent); outline-offset: var(--space-1); }
+.profile-screen > header a { padding-block: var(--space-2); }
+.progress-overview, .progress-details { display: grid; min-width: 0; gap: var(--space-4); }
+.progress-overview { max-width: 58rem; }
+.progress-figures { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); margin: 0; }
+.progress-figures dd { margin: 0; font-size: var(--type-heading); font-weight: 700; }
+.progress-bot h3 { margin-block: 0; font-size: var(--type-body); }
+.progress-overview .meter-table th:first-child { overflow-wrap: anywhere; }
+.progress-details { padding-block-start: var(--space-3); }
+
+@media (max-width: 767px) {
+  .today-lines { --today-board: 6rem; }
+  .today-lines[data-board='true'] { padding-inline-end: 0; }
+  .today-lines[data-board='true'] > .today-first {
+    align-items: start;
+    flex-direction: column;
+    min-block-size: var(--today-board);
+    padding-inline-end: calc(var(--today-board) + var(--space-2));
+  }
+}
+@media (max-width: 360px) {
+  .today-lines { --today-board: 4.75rem; }
+}
