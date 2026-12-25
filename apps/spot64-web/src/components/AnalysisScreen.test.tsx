@@ -67,7 +67,7 @@ describe('AnalysisScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Standard board' }));
     expect(screen.queryByTestId('variant-analysis-board')).toBeNull();
     expect(screen.getByTestId('standard-analysis')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Analysis Board' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Analysis board' })).toHaveFocus();
     expect(within(screen.getByTestId('standard-analysis')).getAllByRole('button', { name: /e4/ }).length).toBeGreaterThan(0);
   });
 
@@ -327,7 +327,7 @@ describe('AnalysisScreen', () => {
 
   it('requests authenticated analysis without a gameId', async () => {
     render(<AnalysisScreen />);
-    expect(screen.getByText('Analysis Board')).toBeInTheDocument();
+    expect(screen.getByText('Analysis board')).toBeInTheDocument();
     expect(await screen.findByLabelText('Line 1 evaluation +0.20')).toBeInTheDocument();
     expect(ApiClient.analyzePosition).toHaveBeenCalledWith({ player_id: 'player-1', fen: new Chess().fen() });
   });

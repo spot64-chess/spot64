@@ -175,7 +175,7 @@ test('analysis board accepts a real pointer move before starting a player-owned 
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Review', exact: true }).click();
   await page.getByRole('button', { name: 'Analysis board' }).click();
-  await expect(page.getByRole('heading', { name: 'Analysis Board' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Analysis board' })).toBeVisible();
 
   const fenInput = page.getByPlaceholder('Paste FEN here');
   await fenInput.fill('rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq c6 0 2');

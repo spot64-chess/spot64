@@ -80,7 +80,7 @@ function FreeAnalysis({ onPlayFromHere }: Pick<AnalysisScreenProps, 'onPlayFromH
   return <div className="analysis-screen working-screen">
     <header className="analysis-header">
       <div className="analysis-header__title">
-        <h2 ref={title} tabIndex={-1}>Analysis Board</h2>
+        <h2 ref={title} tabIndex={-1}>Analysis board</h2>
         {variant !== 'chess' && <h3 ref={boardHeading} tabIndex={-1}>{VARIANT_NAMES[variant]} board</h3>}
       </div>
       <form className="analysis-header__variant" aria-label="Choose a variant" onSubmit={event => { event.preventDefault(); setVariant(pending); }}>
@@ -229,7 +229,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
   // `display: contents` keeps the board's parts direct children of the screen's grid.
   return <div data-testid="standard-analysis" style={{ display: hidden ? 'none' : 'contents' }}>
     {lineError && <p role="alert">{lineError}</p>}
-    <AnalysisDesk title="Analysis Board" hidden={hidden} probability={probability} score={score} panesLabel="Analysis controls" panelBeside
+    <AnalysisDesk title="Analysis board" hidden={hidden} probability={probability} score={score} panesLabel="Analysis controls" panelBeside
       replayLabel="Replay navigation" tree={tree} selected={selected} onSelect={id => selectPosition(tree, id)}
       engineOn={evaluation.state !== 'off'} onEngine={() => { setPreview(null); engine.toggle(); }}
       board={(bar, flipped) => <CoachBoard controls={bar} flipped={flipped} editableReplay fen={tree.nodes[0].fen} pgn={board.pgn} preview={shownLine !== null}

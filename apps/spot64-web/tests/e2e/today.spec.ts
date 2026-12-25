@@ -175,7 +175,7 @@ for (const width of [1280, 390]) {
       await openPlace('Review');
       await page.getByRole('button', { name: 'Analysis board', exact: true }).click();
       await expect(page).toHaveURL('/analysis');
-      await expect(page.getByRole('heading', { name: 'Analysis Board' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Analysis board' })).toBeVisible();
       await page.goto('/not-built');
       await expect(page.getByTestId('not-found')).toHaveText('Page not found');
     });

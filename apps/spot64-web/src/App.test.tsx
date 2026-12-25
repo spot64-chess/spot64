@@ -620,7 +620,7 @@ it('reaches every existing screen through the grouped navigation', async () => {
   fireEvent.click(within(nav).getByRole('button', { name: 'Review' }));
   fireEvent.click(screen.getByRole('button', { name: 'Analysis board' }));
   expect(window.location.pathname).toBe('/analysis');
-  expect(await screen.findByRole('heading', { name: 'Analysis Board' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Analysis board' })).toBeInTheDocument();
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Review navigation' })).getByRole('button', { name: 'Import games' }));
   expect(window.location.pathname).toBe('/import');
   expect(await screen.findByRole('heading', { name: 'Import public online games' })).toBeInTheDocument();
