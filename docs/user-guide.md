@@ -139,7 +139,7 @@ Coach shows ratings for students who share their progress.
 - Use the board's labelled move field for strict UCI (`e2e4`, `e1g1`, `e7e8n`) or canonical English SAN (`e4`, `Nf3`, `O-O`). UCI is trimmed and lowercased; SAN is trimmed but case-sensitive and must match the generated legal notation, including disambiguation, capture, check or mate suffixes. Ambiguous `Nd2` is rejected when `Nbd2` is required. Non-English SAN piece letters are not supported.
 - Submit a legal move with Enter or the submit button. Illegal/ambiguous input announces an error without spending a server attempt. Promotion without a UCI piece suffix opens the promotion picker on the board with focus on the queen; the arrow keys move between the pieces, and Escape takes the move back without playing, so you can correct the entry. Input stays unavailable during opponent turns, pending requests, promotion and read-only replay/line previews. Pointer drag and source/destination taps remain available.
 - Hints announce their revealed step. Candidate previews are study-only: return to the game position before moving. **Close hints** or Escape inside the hint panel clears the preview and restores the Hint control. Lesson hints and server feedback are announced separately from graphical annotations; arrows/highlights have coordinate-based text equivalents.
-- In Review, use the move list, replay buttons or graph. Press Enter or Space to select a graph point. **Retry** opens the position before the move. Close it with **Close retry**, **Finish retry** or Escape. Focus returns to **Retry**, or to the review heading if no tries remain. In Import, closing a retry returns focus to its **Review** button. In Famous Games, use the separate prediction field to enter a move.
+- In Review, use the move list, replay buttons or graph. Press Enter or Space to select a graph point. Use the arrow keys in **Your mistakes** to choose a move. **Retry** opens the position before it on the same board. **Close retry**, **Finish retry** or Escape restores the position you were reviewing. In Import, closing a retry returns focus to its **Review** button. In Famous Games, use the separate prediction field to enter a move.
 - These controls cover Play, Review/owned analysis, free Analysis, Daily Training, Puzzles, Opening Explorer, Your repertoires and Famous games. Today, Library, Import, Your progress and Coach use the same navigation, labels, focus and responsive shell. At narrow widths/zoom controls and text reflow rather than requiring horizontal scrolling in the document or main area; the two-dimensional board fits its container. Reduced-motion preference disables decorative animation/transitions.
 
 **Acceptance limits:** WCAG 2.2 AA is the target across shipped routes, not a certification. The human macOS Safari/VoiceOver position, move, promotion, hint, review and puzzle pass is **pending owner observation**. Keyboard/role-name and emulated touch/reflow checks do not substitute for that pass or establish support for every screen reader, real iPhone or browser. Record actual OS/Safari/VoiceOver versions and results before treating assistive-technology acceptance as complete; no unavailable AT results are claimed.
@@ -647,9 +647,8 @@ historical awards under new policy or refreshed catalog ratings.
 
 ## Review games and content
 
-In **Your mistakes**, **Show on the board** previews the line. **Return to game** restores the selected position.
-
-- **Review** lists your played and imported games. Open a game to review its moves or choose **Analyse a position** to study without selecting a game.
+- **Review** opens your saved games. Choose **Analyse a position** or **Import games** beside the title.
+- Open a game to review it. A game may still need analysis, be in progress, or have stopped before all moves were checked. A scored move does not always have a checked explanation.
 - In **Train → Library**, use **Opening Explorer** to study openings, **Your repertoires** to practise your lines, or **Famous games** to guess the moves of historical games.
 - In **Train → Library → Community lesson packs**, choose **Add a lesson pack file**. Choose **Read** followed by a page title, or **Open** followed by a lesson title. Choose **Back to lesson packs** to return to the list. Open **Pack details** and choose **Save pack file** to keep a copy. Player archives do not include these packs. See the [lesson pack guide](lesson-packs.md).
 - **Settings → Coach** lists the students who share their progress with you, with their most frequent mistake, recurring pattern and puzzle rating. Open a student to read their progress or choose **Read the notes**. **Back to all students** returns to the list. **Your coach code** is what a student enters to share with you.
@@ -682,11 +681,11 @@ Open **Review → Analyse a position** to study a position freely. Enter moves o
 
 The line under the board says where you are and what the engine thinks, in plain words: for example "After 3. Bb5. Black to move. White is slightly better (+0.35)." Under 0.5 pawns either way the position is about equal; up to 1.5 one side is slightly better, up to 3 better, and beyond that winning. A forced mate reads "White can force mate in 2", and an ended game reads, for example, "Checkmate. White wins."
 
-Use **First**, **Previous**, **Next**, **Last**, the board move list or **Variations** to revisit positions. Making a different move keeps the old continuation as a sibling variation; making the same move revisits its existing node. The first continuation remains the main line. The annotation symbols, **Promote**, **Delete** and the move comment are under **Annotate** below the moves; the section stays open or closed as you last left it. The **White win probability** graph appears once two positions have a score. **Download PGN** exports the whole tree, including recursive variations and a custom starting FEN when needed. **Copy FEN** and **Play from here** use the selected position.
+Use **First**, **Previous**, **Next**, **Last**, the board move list or **Variations** to revisit positions. Making a different move keeps the old continuation as a sibling variation; making the same move revisits its existing node. The first continuation remains the main line. The annotation symbols, **Promote**, **Delete** and the move comment are under **Annotate** below the moves; the section stays open or closed as you last left it. The **White win probability** graph appears once two positions have a score. **Analysis tools (⋯) → Download game (PGN)** exports the whole tree, including variations. **Copy position (FEN)** and **Play from here** use the selected position.
 
 The analysis stays while the browser tab or app window is open: leaving the Analysis board, opening it again or reloading the page brings back the moves, variations, symbols, comments and selected move. Closing the tab ends it, and **Settings → Reset learning progress** clears it. It is kept only in this tab and never sent to the server.
 
-**Load FEN** replaces the current moves with the position you enter. If the position cannot load, your moves stay on the board. You can keep moving while the engine analyses the position. If the engine is still busy after trying again, select **Retry**.
+Open **Analysis tools (⋯) → Load position** to enter a **FEN**. If the position cannot load, your moves stay on the board. If the engine is still busy after trying again, select **Retry**.
 
 If your profile asks for more lines than the engine supports, the engine panel
 shows both counts and asks you to choose a profile within the limit. Open
@@ -694,7 +693,7 @@ shows both counts and asks you to choose a profile within the limit. Open
 
 #### Position health
 
-The **Position health** panel shows how the selected position stands on eight evaluation factors, one meter each for both sides, with an overall meter above them. It is on by default; turn it off under **Settings → Sound and position health → Position health panel**, and the choice persists. On the Analysis board it is one line under the engine and the moves, with the overall reading for White and Black (for example "White good · Black fair"); select **Show factors** to open the meters and a short legend. In game review the columns are You and Opponent, for the side you played (White and Black when your side is unknown).
+Open **Position health** from the Analysis board or Game Review tools. It compares both sides. In Game Review the columns are **You** and **Opponent** when you played one side, and **White** and **Black** otherwise. You can hide the tool under **Settings → Sound and position health → Position health panel**.
 
 ![The Position health panel on the Analysis board compares White and Black with labelled, segmented health meters.](../assets/position-health.png)
 
@@ -733,13 +732,13 @@ The API is `POST /v1/analysis/position/explanation` with `player_id`, `fen` and 
 
 ### Chess variants on the Analysis board
 
-Pick a **Variant** above the Analysis board and open its board. Your moves stay on the Standard board. Other boards start again when you reopen them. In Crazyhouse, select a piece under **Pieces in hand**, then choose a square to drop it. Three-check shows how many checks each side still needs. Enter moves on the board or in **Move (UCI)**. **Read board position** lists occupied squares. **Legal moves** lists your choices, including drops.
+Choose **Analysis tools (⋯) → Choose variant** and open its board. Your moves stay on the Standard board. Other boards start again when you reopen them. In Crazyhouse, select a piece under **Pieces in hand**, then choose a square to drop it. Three-check shows how many checks each side still needs. Enter moves on the board or in **Move (UCI)**. **Read board position** lists occupied squares. **Legal moves** lists your choices, including drops.
 
 Engine lines need an engine that plays the variant, such as Fairy-Stockfish. You can still play through the game without engine lines. Imported variant games appear in Your Games.
 
 ### Move-by-move game review
 
-Select one of your scored moves and choose **Explain my move**. **You played** shows the line beginning with your move. **Better move** shows another line when one is available. Both start before your move. Open **Show moves on the board** and select a move to see it. **Before your move** takes you back to the starting position. **Return to game** restores the selected game position.
+Select one of your scored moves and choose **Review tools (⋯) → Explain my move**. **You played** shows the line beginning with your move. **Better move** shows another line when one is available. Both start before your move. Open **Show moves on the board** and select a move to see it. **Before your move** takes you back to the starting position. **Return to game** restores the selected game position.
 
 On both **Explain my move** and **Analysis board → Explain lines**, the voice you choose in **Settings → Explanations** can change how a verified idea is worded. In Blackburne–Wilson, Black plays `19...Bxd1`. White can then check on e6. Here is how the same line reads in three voices.
 
@@ -753,7 +752,7 @@ All three explain why the square is weak. “After that move, no black pawn guar
 
 In **Settings → Moves and notation**, choose **Notation** for a running move list or **Score sheet** for side-by-side moves. Use **Notation size** to change the text size. In Game Review, a star marks a move you can retry. Read its explanation in **Your mistakes**.
 
-The board, move list, probability graph and retry markers share one selection. Use **Previous** and **Next** to step through the game, including the starting and final positions. On desktop, **First** and **Last** jump to either end. With a keyboard, press **Home** to return to the starting position. **Play from here** starts a new game from the selected position. **Copy FEN** and **Download PGN** export the selected position or replay. The graph always shows White's win probability, even when you played Black. Missing scores appear as gaps and hollow points, not 50% or zero loss.
+The board, move list, probability graph and retry markers share one selection. Use **Previous** and **Next** to step through the game, including the starting and final positions. On desktop, **First** and **Last** jump to either end. With a keyboard, press **Home** to return to the starting position. In **Review tools (⋯)**, choose **Play from here** to start a game at the selected position. **Copy position (FEN)** copies it, and **Download game (PGN)** saves the replay. The graph always shows White's win probability, even when you played Black. Missing scores appear as gaps and hollow points, not 50% or zero loss.
 
 Spot64 scores only your stored owner-colour moves. Let `p_before` and `p_after` be the fast-pass win probabilities for the side to move before and after your move. The side to move switches, so your loss is:
 
@@ -763,17 +762,17 @@ In the move list, ?! marks an inaccuracy, ? marks a mistake, and ?? marks a blun
 
 The grade follows the winning chance a move gave away: more than 8 points is an **inaccuracy**, more than 15 a **mistake** and more than 30 a **blunder**.
 
-**Accuracy** is 100 minus the average of what your checked moves gave away, so a perfect game scores 100%. It uses only your checked moves. **Inaccuracies**, **Mistakes** and **Blunders** count your moves in each grade. If the score is missing, you see **Accuracy needs more checked moves**. A game that doesn’t say which side you played has no accuracy or mistakes; you can still replay it.
+**Accuracy** is 100 minus the average of what your checked moves gave away, so a perfect game scores 100%. It uses only your checked moves. If the score is missing, you see **Accuracy needs more checked moves**. A game that doesn’t say which side you played has no accuracy or mistakes; you can still replay it.
 
 When local endgame tables cover the positions before and after a move, **Exact** shows what the player making it can achieve. For example, **Exact: winning → drawn** means the move lets the opponent draw. The exact result does not change the grade or accuracy.
 
 When the local tables do not cover a move whose positions have at most seven pieces and no castling rights, the move panel offers **Send this move’s positions to look up the result online**. Only that button sends the positions to a public endgame table service, one move at a time; the answer shows as **Exact (online)** and is not saved. If the service cannot be reached or holds no result, the panel says so and you can try again.
 
-Choose **Check missing moves** if an older review has no move scores.
+Choose **Review tools (⋯) → Check missing moves** if an older review has no move scores.
 
-In **Your mistakes**, select a move to see it on the board. **How this works** explains why the list may not include every graded move. **Retry** takes you to the position before that move. Select **Hint** or **Show answer** if you need help. **Last try.** appears when you have one try left.
+**Your mistakes** opens the first move it can explain. Select another move to see its position, grade, explanation and better move. **Show on the board** previews the line, and **Return to game** restores the selected position. Choose **Retry** to play from before the mistake on the same board. Select **Hint** or **Show answer** if you need help. **Last try.** appears when you have one try left.
 
-In **Good moves**, select a move to see the position after it.
+A plus marks a checked good move in the move list. Select it to read what it did.
 
 A move that allows checkmate can get an **Allowed checkmate** explanation. Choose **Show on the board** beside the explanation to see its line.
 
@@ -787,7 +786,7 @@ Hints, **Explain my move**, **Explain lines** and lessons with a line show the l
 
 ### Delete games
 
-To remove a saved game, open it in **Review** and choose **Delete game…**. To remove several, select them in **Review**, then choose **Delete selected games**. Choose **Permanently delete** to confirm or **Cancel** to keep them.
+To remove a saved game, open it in **Review** and choose **Review tools (⋯) → Delete game**. To remove several, select them in **Review**, then choose **Delete selected games**. Choose **Permanently delete** to confirm or **Cancel** to keep them.
 
 Deletion is permanent and all selected games are removed together or none are. Spot64 removes their analyses and analysis jobs, diagnoses, lesson opportunities, game-specific attempts and review schedules, profile observations and pattern evidence. Content also used by remaining games or puzzles is kept. Profile, pattern and strength figures are recalculated without the removed games; deleted games and their lessons no longer appear in Review, Today, Train, Profile or new coach packets.
 
@@ -795,11 +794,9 @@ You can also delete an unfinished game: its active play session and clock end, a
 
 ### Convert the win
 
-Select a winning position in an owned game's review, choose a conversion bot level and select **Convert the win**. Eligibility uses that exact position's stored analysis: at least +300 centipawns from your colour's perspective or a winning mate score, with a legal principal-variation move. A good-moment highlight alone does not qualify. Terminal, unscored and foreign positions cannot start conversion practice. Your original game stays unchanged; the new game preserves the selected FEN, side to move and your owner colour.
+Select a winning position, then choose **Review tools (⋯) → Practise this win** and pick a bot level. Eligibility uses that exact position's stored analysis: at least +300 centipawns from your colour's perspective or a winning mate score, with a legal principal-variation move. A good-moment highlight alone does not qualify. Terminal, unscored and foreign positions cannot start conversion practice. Your original game stays unchanged; the new game preserves the selected FEN, side to move and your owner colour.
 
-The review shows the result of your practice game. Retry the same position against the selected bot until you win.
-
-The review keeps the latest result. Choose **Resume conversion practice** to finish a game you started there. Restored practice games do not change your review schedule.
+Reopen **Practise this win** at the same position to see your latest result. Choose **Resume conversion practice** to finish a game you started there. Restored practice games do not change your review schedule.
 
 ### Profile game insights
 
