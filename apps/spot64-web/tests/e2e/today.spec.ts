@@ -117,7 +117,7 @@ for (const width of [1280, 390]) {
       ]) {
         await openPlace('Train');
         await page.getByRole('link', { name: 'Library', exact: true }).click();
-        await page.getByRole('button', { name: label, exact: true }).click();
+        await page.getByRole('link', { name: label, exact: true }).click();
         await expect(page).toHaveURL(route);
         await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
         await expectActive('Train');
