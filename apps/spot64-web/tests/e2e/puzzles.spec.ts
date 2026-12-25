@@ -9,6 +9,7 @@ const FINISH = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3
 
 // Only already-played moves cross the boundary. The test backend keeps its source line private.
 test('navigates to puzzles, rejects a wrong move, resumes hints on reload, plays automatic replies and solves', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await prepareToday(page);
   let run: PuzzleRunRead = { run_id: 'run-1', puzzle_id: 'puzzle-1', fen: SETUP, setup: 'e2e4',
     played_moves: [], cursor: 0, revision: 0, wrong_attempts: 0, maximum_wrong_attempts: 3,
@@ -134,6 +135,9 @@ test('navigates to puzzles, rejects a wrong move, resumes hints on reload, plays
   await movePiece(page, board, 'b8', 'c6');
   await expect(page.getByRole('heading', { name: 'Puzzle solved', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next puzzle', exact: true })).toBeEnabled();
+  const panel = page.getByRole('region', { name: 'Current puzzle', exact: true });
+  await expect(panel.getByText('How this works', { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(1);
   expect(mutations.filter(item => item.path.endsWith('/moves')).map(item => item.body)).toEqual([
     { expected_cursor: 0, expected_revision: 0, move: 'a7a6' },
     { expected_cursor: 0, expected_revision: 1, move: 'a7a6' },

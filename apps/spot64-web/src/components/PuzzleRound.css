@@ -18,3 +18,14 @@
 .puzzle-feedback h3, .puzzle-feedback p { margin: 0; }
 .puzzle-feedback--attempt { border-block: 1px solid var(--warning); }
 .puzzle-round--attempt .coach-board__frame { --board-mark: var(--board-mark-mistake); outline: 2px solid var(--annotation-threat); outline-offset: 2px; }
+
+@media (min-width: 960px) {
+  .puzzle-round > .board-workspace__side {
+    display: flex;
+    flex-direction: column;
+    max-block-size: var(--board-available-height);
+    overflow-y: auto;
+  }
+  .puzzle-round > .board-workspace__side > * { flex: none; }
+  .puzzle-round > .board-workspace__side > .study-rules { margin-block-start: auto; }
+}

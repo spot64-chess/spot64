@@ -306,6 +306,18 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
     <p>{error.content}</p>
     <Button disabled={pending} onClick={() => void error.retry()}>Retry</Button>
   </div> : null;
+  const rules = !libraryShown && catalog ? <Rules>
+    <p>Only Daily puzzles you have not played before count towards your rating.</p>
+    <p>Solve one without a hint to raise your rating or extend your streak.</p>
+    <p>A hint, an explanation, three wrong moves or giving up lowers your rating or ends your streak.</p>
+    <p>Showing the solution ends the puzzle.</p>
+    {mode === 'daily' && daily ? <p>{daily.rated_count > 0
+      ? `Puzzle rating: ${puzzleRatingText(daily.rating, daily.rated_count, daily.provisional)}`
+      : 'No rated puzzles yet.'}</p> : null}
+    {mode === 'streak' && streak?.reset_reason ? <p>{STREAK_RESETS[streak.reset_reason] ?? 'Your last streak has ended.'}</p> : null}
+    {mode === 'mistakes' && mistakes?.items.some(item => item.provisional) ? <ProvisionalRule /> : null}
+    {playing ? <Button disabled={pending || needsRefresh} onClick={() => void mutate('abandon')}>Give up</Button> : null}
+  </Rules> : null;
   return <Column className="puzzles-screen" aria-labelledby="puzzles-title" aria-busy={pending}>
     <header className="puzzles-heading"><h1 id="puzzles-title">Puzzles</h1>
       {pending ? <LoadingLine>Loading puzzles…</LoadingLine> : null}
@@ -339,6 +351,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
     {showRound ? <PuzzleRound key={run && !(baseline?.runId === run.run_id && baseline.previewed) ? run.run_id : position.puzzle_id} position={position} run={run}
       baseline={run && baseline?.runId === run.run_id ? baseline : null} pending={pending} needsRefresh={needsRefresh}
       next={playing ? null : <Button variant="primary" disabled={pending} onClick={() => void startSelected()}>{run?.mode === 'streak' && run.state !== 'solved' ? 'Start a new streak' : 'Next puzzle'}</Button>}
+      rules={rules}
       onMove={move => mutate('move', move)}
       onAbandon={() => mutate('abandon')}
       onRunChange={updated => setRun(current => current?.run_id === updated.run_id ? updated : current)}
@@ -393,17 +406,6 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
           item.lesson_id === entry.moment.lesson_id ? { ...item, attempts_remaining: Math.max(0, entry.moment.attempts_used + entry.moment.attempts_remaining - used) } : item) } : null)}
         onComplete={() => setMistake(null)} />
     </div>)}
-    {!libraryShown && catalog ? <Rules>
-      <p>Only Daily puzzles you have not played before count towards your rating.</p>
-      <p>Solve one without a hint to raise your rating or extend your streak.</p>
-      <p>A hint, an explanation, three wrong moves or giving up lowers your rating or ends your streak.</p>
-      <p>Showing the solution ends the puzzle.</p>
-      {mode === 'daily' && daily ? <p>{daily.rated_count > 0
-        ? `Puzzle rating: ${puzzleRatingText(daily.rating, daily.rated_count, daily.provisional)}`
-        : 'No rated puzzles yet.'}</p> : null}
-      {mode === 'streak' && streak?.reset_reason ? <p>{STREAK_RESETS[streak.reset_reason] ?? 'Your last streak has ended.'}</p> : null}
-      {mode === 'mistakes' && mistakes?.items.some(item => item.provisional) ? <ProvisionalRule /> : null}
-      {playing ? <Button disabled={pending || needsRefresh} onClick={() => void mutate('abandon')}>Give up</Button> : null}
-    </Rules> : null}
+    {!showRound ? rules : null}
   </Column>;
 }

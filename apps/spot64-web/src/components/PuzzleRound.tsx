@@ -54,7 +54,7 @@ function replayLine(fen: string, moves: string[]): Replay {
   return { fen, pgn: game.pgn(), ply: 0, labels };
 }
 
-export function PuzzleRound({ position, run, baseline, pending, needsRefresh, next, hint, onMove, onAbandon, onRunChange, children }: {
+export function PuzzleRound({ position, run, baseline, pending, needsRefresh, next, hint, rules, onMove, onAbandon, onRunChange, children }: {
   position: PuzzlePreviewRead;
   run: PuzzleRunRead | null;
   baseline: RoundBaseline | null;
@@ -62,6 +62,7 @@ export function PuzzleRound({ position, run, baseline, pending, needsRefresh, ne
   needsRefresh: boolean;
   next: ReactNode;
   hint: ReactNode;
+  rules: ReactNode;
   onMove: (move: string) => Promise<PuzzleRunRead | undefined>;
   onAbandon: () => Promise<PuzzleRunRead | undefined>;
   onRunChange: (run: PuzzleRunRead) => void;
@@ -272,5 +273,6 @@ export function PuzzleRound({ position, run, baseline, pending, needsRefresh, ne
         if (completed) await openReview(false, completed);
       }}>Show solution</Button>
     </div> : null}
+    {rules}
   </BoardWithPanel>;
 }

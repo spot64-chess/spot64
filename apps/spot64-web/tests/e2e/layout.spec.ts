@@ -65,6 +65,18 @@ for (const viewport of [
     expect(Math.abs(b.x + b.width - canvas.x - canvas.width)).toBeLessThanOrEqual(1);
     expect(Math.abs(b.x - a.x - a.width - 24)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (viewport.width === 1440) {
+      const rules = controls.getByText('How this works', { exact: true });
+      const giveUp = controls.getByRole('button', { name: 'Give up', exact: true });
+      const pageOverflow = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      await expect(rules).toBeVisible();
+      await expect(giveUp).toBeHidden();
+      await expect.poll(pageOverflow).toBeLessThanOrEqual(1);
+      await rules.click();
+      await giveUp.focus();
+      await expect(giveUp).toBeInViewport({ ratio: 1 });
+      await expect.poll(pageOverflow).toBeLessThanOrEqual(1);
+    }
     await info.attach('workspace', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 }
