@@ -5,7 +5,7 @@ import { apiBase, apiFetch, choosePuzzleFile, isDesktop } from '../platform';
 import { ApiClient, requestFailure } from '../api/client';
 import type { PuzzleImportStart, PuzzleImportState } from '../api/types';
 import { readProgress } from '../api/progress';
-import { Button, LoadingLine, Panel, ProgressBar, StatusLine } from './Primitives';
+import { Button, LoadingLine, ProgressBar, SettingRow, StatusLine } from './Primitives';
 
 const idle: PuzzleImportState = { revision: 0, status: 'idle', phase: null, done: 0, total: null, unit: 'puzzles', bytes_per_second: null, error: null, summary: null };
 const activeJob = (state: PuzzleImportState) => state.status === 'running' || state.status === 'cancelling';
@@ -194,4 +194,53 @@ export function PuzzleLibraryControls({ compact = false }: { compact?: boolean }
     }}>Reconnect to import progress</Button> : null}
   </div>;
 }
-export function PuzzleLibraryPanel() { return <Panel id="puzzle-library" tabIndex={-1} title="Puzzle library"><PuzzleLibraryControls /></Panel>; }
+function BrowserPuzzleRow() {
+  const [status, setStatus] = useState<ReactNode>('Checking your puzzle library…');
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    void ApiClient.getPuzzleLibrary().then(({ puzzles }) => {
+      if (current) setStatus(puzzles ? `${puzzles.toLocaleString()} ${puzzles === 1 ? 'puzzle' : 'puzzles'} installed.` : 'Ask whoever runs Spot64 to add puzzles.');
+    }).catch(failure => {
+      if (current) { setError(true); setStatus(errorNotice(failure, 'check your puzzle library')); }
+    });
+    return () => { current = false; };
+  }, [attempt]);
+  return <SettingRow id="puzzle-library" title="Puzzle library" className="settings-download" note={<StatusLine kind={error ? 'error' : 'status'}>{status}</StatusLine>} control={error ?
+    <Button onClick={() => { setError(false); setStatus('Checking your puzzle library…'); setAttempt(value => value + 1); }}>Try again</Button> : null} />;
+}
+
+export function PuzzleLibraryPanel() {
+  const controller = usePuzzleImport();
+  const action = useRef<HTMLButtonElement>(null);
+  if (!controller?.desktop) return <BrowserPuzzleRow />;
+  const { state, pending, error, reconnect } = controller;
+  const running = activeJob(state);
+  const ready = state.status === 'succeeded' && (state.summary?.accepted ?? 0) > 0;
+  const failed = state.status === 'failed' || error !== null;
+  let status: ReactNode = 'About 310 MB from Lichess. No games are sent.';
+  if (error) status = error;
+  else if (running) status = importProgressText(state);
+  else if (state.status === 'succeeded') status = ready ? `${state.summary?.inserted.toLocaleString()} added. Another download is about 310 MB.` : 'No puzzles matched. Try another file or download again (about 310 MB).';
+  else if (state.status === 'cancelled') status = 'Cancelled. Your library is unchanged. Download again (about 310 MB).';
+  else if (state.status === 'failed') status = 'Could not import puzzles. Choose another file or download again (about 310 MB).';
+
+  return <>
+    <SettingRow id="puzzle-library" title="Puzzle library" className="settings-download" note={<StatusLine kind={failed ? 'error' : 'status'}>{status}</StatusLine>} control={
+      <div className="settings-download-action">
+        {running ? <progress aria-label="Puzzle import progress" max={state.total ?? undefined} value={state.total === null ? undefined : state.done} /> : null}
+        <Button ref={action} aria-disabled={pending || state.status === 'cancelling'} onClick={running ? controller.cancel : controller.download}>
+          {running ? 'Cancel' : 'Download puzzles'}
+        </Button>
+      </div>
+    } />
+    <SettingRow title="Import a puzzle file" note="Use a puzzle file from your computer." control={
+      <Button disabled={pending || running} onClick={controller.chooseFile}>Choose a file…</Button>
+    } />
+    <SettingRow title="Play puzzles" control={<Button onClick={controller.startPuzzles}>Start puzzles</Button>} />
+    {reconnect ? <SettingRow title="Puzzle import progress" control={
+      <Button onClick={() => { action.current?.focus(); reconnect(); }}>Reconnect to import progress</Button>
+    } /> : null}
+  </>;
+}
