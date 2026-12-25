@@ -1,7 +1,7 @@
 .settings-screen { max-width: var(--reading-max); }
 .settings-rows { display: grid; gap: var(--space-6); }
 .settings-group > h2 { margin-block: 0 var(--space-1); }
-.settings-group > .ui-setting-row { padding-block: var(--space-1); scroll-margin-block: var(--page-padding); }
+.settings-group > .ui-setting-row { padding-block: calc(var(--space-1) / 2); scroll-margin-block: var(--page-padding); }
 .settings-group .ui-setting-row__control > a { display: flex; align-items: center; min-height: var(--control); text-align: end; }
 .settings-group .ui-setting-row__control input[type='checkbox'] { inline-size: var(--space-6); block-size: var(--space-6); margin: 0; }
 .settings-group .ui-setting-row__control select { min-block-size: var(--control); }
