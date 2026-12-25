@@ -1436,6 +1436,10 @@ describe('PlayScreen', () => {
       player_id: 'test-player', fen: startingFen, mode: 'candidates', moves: ['e2e4', 'd2d4', 'g1f3'],
     });
     expect(screen.getByTestId('chessground-board-san-move-list')).toBeEmptyDOMElement();
+    const grades = screen.getByRole('list', { name: 'Candidate grades' });
+    expect(grades).toHaveTextContent('1. e4: good move');
+    expect(grades).toHaveTextContent('1. d4: inaccuracy');
+    expect(grades).toHaveTextContent('1. Nf3: mistake');
     fireEvent.click(screen.getByRole('button', { name: 'Play d4' }));
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledExactlyOnceWith('assisted-game', {
       move: 'd2d4', expected_generation: 11,
@@ -1471,7 +1475,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen initialSession={assistanceSession} />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
-    expect(screen.getByRole('alertdialog', { name: 'Blunder warning' })).toHaveTextContent('e4 is a mistake');
+    expect(screen.getByRole('alertdialog', { name: 'Blunder warning' })).toHaveTextContent('e4 is a blunder');
     expect(ApiClient.makePlaySessionMove).not.toHaveBeenCalled();
     expect(screen.getByTestId('chessground-board-san-move-list')).toBeEmptyDOMElement();
     expect(chessgroundMock.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: startingFen }));
@@ -1536,7 +1540,7 @@ describe('PlayScreen', () => {
     await act(async () => older.resolve({
       ...blunderVerdict, grades: [{ move: 'e2e4', san: 'e4', band: 'sound', win_probability_loss: 0 }],
     }));
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('d4 is a mistake');
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('d4 is a blunder');
     expect(screen.getByRole('alertdialog')).not.toHaveTextContent('e4');
     expect(ApiClient.makePlaySessionMove).not.toHaveBeenCalled();
     expect(screen.getByTestId('chessground-board-san-move-list')).toBeEmptyDOMElement();

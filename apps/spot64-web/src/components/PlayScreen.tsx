@@ -1622,7 +1622,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         {assistanceError ? <p role="alert">{assistanceError}</p> : null}
         {assistance && !assistance.pending && assistance.mode === 'candidates' ? <ul aria-label="Candidate grades">
           {assistance.result.grades.map(grade => <li key={grade.move}>
-            <strong>{chessRef.current.moveNumber()}{chessRef.current.turn() === 'w' ? '. ' : '... '}{grade.san}: {grade.band === 'sound' ? 'good move' : 'mistake'}</strong>
+            <strong>{chessRef.current.moveNumber()}{chessRef.current.turn() === 'w' ? '. ' : '... '}{grade.san}: {grade.band === 'sound' ? 'good move' : grade.band}</strong>
             {' '}<button type="button" disabled={assistanceBlocked}
               onClick={() => void commitProtectedMove(grade.move, assistance)}>Play {grade.san}</button>
           </li>)}
@@ -1631,7 +1631,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           aria-label="Blunder warning" aria-describedby="play-blunder-warning" onKeyDown={event => {
             if (event.key === 'Escape') { clearAssistance(); guardToggle.current?.focus(); }
           }}>
-          <p id="play-blunder-warning"><strong>{chessRef.current.moveNumber()}{chessRef.current.turn() === 'w' ? '. ' : '... '}{assistance.result.grades[0].san} is a mistake.</strong></p>
+          <p id="play-blunder-warning"><strong>{chessRef.current.moveNumber()}{chessRef.current.turn() === 'w' ? '. ' : '... '}{assistance.result.grades[0].san} is a blunder.</strong></p>
           <button ref={guardCancel} type="button" className="btn btn--primary" onClick={() => { clearAssistance(); guardToggle.current?.focus(); }}>Cancel</button>
           <button type="button" disabled={assistanceBlocked}
             onClick={() => void commitProtectedMove(assistance.result.grades[0].move, assistance)}>Play anyway</button>
@@ -1640,7 +1640,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           <summary>How this works</summary>
           {session.clock ? <p>In a timed game, you cannot take back, and asking for help does not stop your clock.</p> : null}
           <p>Moves you check or play with a hint don’t count as good moves, even after a take back.</p>
-          <p>Blunder guard asks before you play a mistake.</p>
+          <p>Blunder guard asks before you play a blunder.</p>
           <p>Choose up to three moves to check before you play.</p>
           <p>Turn on “Count the meters as a hint” to count a reading on your turn.</p>
         </details>
