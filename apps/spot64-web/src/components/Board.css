@@ -57,7 +57,7 @@
 .coach-board .cg-wrap coords.files { bottom: calc(var(--board-frame) * -1); left: 0; height: calc(var(--board-frame) - 5px); text-transform: none; }
 .coach-board .cg-wrap coords coord { display: flex; flex: 1 1 0; align-items: center; justify-content: center; transform: none; }
 @media (max-width: 600px) { .coach-board { --board-frame: 15px; } .coach-board .cg-wrap coords { font-size: var(--type-note); } }
-.board-visualizations { position: absolute; inset: 0; margin: auto; width: var(--board-squares, calc(100% - 2 * var(--board-frame))); height: var(--board-squares, calc(100% - 2 * var(--board-frame))); pointer-events: none; }
+.board-visualizations { position: absolute; inset: 0; margin: auto; width: var(--board-squares, round(down, 100% - 2 * var(--board-frame), 8px)); height: var(--board-squares, round(down, 100% - 2 * var(--board-frame), 8px)); pointer-events: none; }
 .board-visualizations text { font-family: var(--sans); font-weight: 600; }
 /* Reduced motion stops the pulse (index.css); the rings stay. */
 .board-visualizations [data-pulse] { transform-box: fill-box; transform-origin: center; animation: board-mark-pulse 700ms ease-in-out 2; }
