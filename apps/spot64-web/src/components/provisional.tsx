@@ -12,5 +12,5 @@ export function ProvisionalRule() {
 
 /** The same for a screen without rules of its own. */
 export function ProvisionalNote() {
-  return <Rules title="What provisional means"><ProvisionalRule /></Rules>;
+  return <Rules title="How this works"><ProvisionalRule /></Rules>;
 }
