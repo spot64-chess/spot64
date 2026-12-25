@@ -16,7 +16,7 @@ use std::{
     env, fs,
     io::{self, Write},
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU8, Ordering},
         Arc, Mutex,
     },
     thread,
@@ -24,6 +24,7 @@ use std::{
 };
 use tauri::{
     ipc::{InvokeBody, Request},
+    webview::PageLoadEvent,
     LogicalSize, Manager,
 };
 use tauri_plugin_dialog::DialogExt;
@@ -379,6 +380,88 @@ fn debug_store_id(data_dir: &std::path::Path) -> io::Result<[u8; 16]> {
     Ok(id)
 }
 
+const STARTUP_REVEAL_TIMEOUT: Duration = Duration::from_millis(1500);
+
+#[derive(Default)]
+struct StartupReveal(AtomicU8);
+
+impl StartupReveal {
+    const PLACED: u8 = 1;
+    const REQUESTED: u8 = 2;
+    const PAGE_FINISHED: u8 = 4;
+
+    fn first_page_finished(&self) -> bool {
+        self.0.fetch_or(Self::PAGE_FINISHED, Ordering::AcqRel)
+            & (Self::PAGE_FINISHED | Self::REQUESTED)
+            == 0
+    }
+
+    fn placed(&self) -> bool {
+        self.arrived(Self::PLACED, Self::REQUESTED)
+    }
+
+    // The first rendered page and the deadline make the same request.
+    fn request(&self) -> bool {
+        self.arrived(Self::REQUESTED, Self::PLACED)
+    }
+
+    fn arrived(&self, event: u8, other: u8) -> bool {
+        self.0.fetch_or(event, Ordering::AcqRel) & (Self::PLACED | Self::REQUESTED) == other
+    }
+}
+
+fn reveal_startup_window(window: &tauri::Window) {
+    // An explicit reopen can show the window first. Don't take focus again.
+    let show = || -> tauri::Result<()> {
+        if !window.is_visible()? {
+            window.show()?;
+            window.set_focus()?;
+        }
+        Ok(())
+    };
+    if let Err(error) = show() {
+        eprintln!("Cannot show the main window: {error}");
+    }
+}
+
+#[tauri::command]
+fn startup_frame_ready(webview: tauri::Webview) {
+    if webview.label() == "main" && webview.state::<StartupReveal>().request() {
+        reveal_startup_window(&webview.window());
+    }
+}
+
+fn await_startup_frame(webview: &tauri::Webview) {
+    // WebKit can finish the document before React mounts the sidebar, and
+    // animation frames can stop while the window is hidden. Wait for the
+    // UI to mount, not for a frame callback from the hidden webview.
+    const SCRIPT: &str = r#"
+(() => {
+  const root = document.getElementById('root');
+  if (!root) return;
+  const show = () => window.__TAURI_INTERNALS__.invoke('startup_frame_ready').catch(console.error);
+  if (root.firstElementChild) return show();
+  const observer = new MutationObserver(() => {
+    if (!root.firstElementChild) return;
+    observer.disconnect();
+    show();
+  });
+  observer.observe(root, { childList: true });
+})();
+"#;
+    if let Err(error) = webview.eval(SCRIPT) {
+        eprintln!("Cannot wait for the first page to render: {error}");
+    }
+}
+
+fn raise_main_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 fn build_main_window(
     app: &tauri::App,
     _data_dir: &std::path::Path,
@@ -413,6 +496,19 @@ fn build_main_window(
         return Err("Main window minimum size is required".into());
     };
     window_placement::restore(&window, LogicalSize::new(min_width, min_height))?;
+    if app.state::<StartupReveal>().placed() {
+        reveal_startup_window(&window.as_ref().window());
+    } else {
+        let app = app.handle().clone();
+        thread::spawn(move || {
+            thread::sleep(STARTUP_REVEAL_TIMEOUT);
+            if app.state::<StartupReveal>().request() {
+                if let Some(window) = app.get_webview_window("main") {
+                    reveal_startup_window(&window.as_ref().window());
+                }
+            }
+        });
+    }
     Ok(())
 }
 
@@ -434,13 +530,9 @@ fn main() {
         eprintln!("Invalid updater smoke launch arguments");
         std::process::exit(1);
     }
-    let builder = tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            raise_main_window(app);
         }))
         .plugin(
             tauri_plugin_window_state::Builder::default()
@@ -449,10 +541,19 @@ fn main() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init());
-    #[cfg(feature = "updater-test")]
-    let builder = builder.on_page_load(updater::observe_page_load);
-    let app = builder
+        .plugin(tauri_plugin_process::init())
+        .manage(StartupReveal::default())
+        .on_page_load(|webview, payload| {
+            if webview.label() == "main"
+                && payload.event() == PageLoadEvent::Finished
+                && payload.url().scheme() != "about"
+                && webview.state::<StartupReveal>().first_page_finished()
+            {
+                await_startup_frame(webview);
+            }
+            #[cfg(feature = "updater-test")]
+            updater::observe_page_load(webview, payload);
+        })
         .on_menu_event(|app, event| {
             if let Err(error) = desktop_menu::handle(app, event.id().as_ref()) {
                 eprintln!("Cannot complete menu action: {error}");
@@ -469,6 +570,7 @@ fn main() {
             feedback::open_feedback_issue,
             smoke_complete,
             smoke_failed,
+            startup_frame_ready,
             #[cfg(feature = "updater-test")]
             updater_smoke_observed,
             updater::update_status,
@@ -527,6 +629,16 @@ fn main() {
         .build(context())
         .expect("Cannot initialize Spot64 desktop");
     app.run(|app, event| {
+        #[cfg(target_os = "macos")]
+        if matches!(
+            event,
+            tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            }
+        ) {
+            raise_main_window(app);
+        }
         if matches!(event, tauri::RunEvent::Exit) {
             #[cfg(debug_assertions)]
             control::turn_off(app);
@@ -550,6 +662,26 @@ fn main() {
 mod tests {
     use super::*;
     use std::sync::mpsc;
+
+    #[test]
+    fn startup_reveal_requires_placement_and_shows_once() {
+        let first_load = StartupReveal::default();
+        assert!(!first_load.placed());
+        assert!(first_load.first_page_finished());
+        assert!(first_load.request(), "the loaded frame shows the window");
+        assert!(!first_load.first_page_finished(), "don't observe twice");
+        assert!(!first_load.request(), "reveal the window only once");
+
+        let stalled_load = StartupReveal::default();
+        assert!(!stalled_load.placed());
+        assert!(stalled_load.request(), "the timeout shows a stalled page");
+        assert!(!stalled_load.first_page_finished(), "ignore a late finish");
+
+        let early_finish = StartupReveal::default();
+        assert!(early_finish.first_page_finished());
+        assert!(!early_finish.request());
+        assert!(early_finish.placed(), "an early finish waits for placement");
+    }
 
     #[cfg(all(debug_assertions, target_os = "macos"))]
     #[test]

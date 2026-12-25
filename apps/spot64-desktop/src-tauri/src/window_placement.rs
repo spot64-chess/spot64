@@ -140,9 +140,7 @@ pub(crate) fn restore(window: &WebviewWindow, minimum: LogicalSize<f64>) -> taur
             fit_window(window, saved, screen, minimum)?;
         }
     }
-    window.restore_state(StateFlags::MAXIMIZED | StateFlags::FULLSCREEN)?;
-    window.show()?;
-    window.set_focus()
+    window.restore_state(StateFlags::MAXIMIZED | StateFlags::FULLSCREEN)
 }
 
 fn fit_window(
