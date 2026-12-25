@@ -321,7 +321,7 @@ Open **Train** after one or more owned games have generated eligible lessons. **
 - Opening Explorer missions are checked on the board and not recorded, so they do not change this profile path.
 - An empty training screen means Spot64 has no eligible owned lesson for the active player; lessons appear once a played or imported game has been reviewed.
 
-Choose **Show on the board** beside a lesson sentence to see the position or line it describes. Use **Previous move** and **Next move** to step through a line. **Hide on the board** closes the example. Choose **Return to lesson** to restore your board without changing your answer or spending a try.
+Choose **Show evidence** beside a lesson sentence to see the position or line it describes. Use **Previous move** and **Next move** to step through a line. **Hide evidence** closes the example. Choose **Return to lesson** to restore your board without changing your answer or spending a try.
 
 Select **Safe or blunder** to choose between the move you actually played and a good move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. The three-try limit is shared with other training modes. Spot64 offers the drill only when the endgame tables or saved engine analysis can show that your game move was worse. It does not start a new engine search to find a drill. Already-exhausted, retired, unsupported or ambiguous positions are not offered.
 
