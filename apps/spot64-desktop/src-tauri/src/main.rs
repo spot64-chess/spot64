@@ -495,7 +495,11 @@ fn build_main_window(
     let (Some(min_width), Some(min_height)) = (config.min_width, config.min_height) else {
         return Err("Main window minimum size is required".into());
     };
-    window_placement::restore(&window, LogicalSize::new(min_width, min_height))?;
+    // A saved place is a comfort: without it the window opens centred at its normal size.
+    if let Err(error) = window_placement::restore(&window, LogicalSize::new(min_width, min_height))
+    {
+        eprintln!("Cannot restore the window's place: {error}");
+    }
     if app.state::<StartupReveal>().placed() {
         reveal_startup_window(&window.as_ref().window());
     } else {
