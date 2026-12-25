@@ -116,7 +116,7 @@ async function capture() {
   const turning = scene('turning-point');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gameLink.click();
-  await page.getByRole('heading', { name: 'Key moments' }).waitFor();
+  await page.getByRole('heading', { name: 'Your mistakes' }).waitFor();
   await page.getByTestId(`review-move-${ply}`).click();
   await page.getByTestId('review-accuracy').evaluate(element => element.closest('.analysis-desk__panel')?.scrollTo(0, 0));
   await top();
@@ -126,8 +126,8 @@ async function capture() {
   await toTop(moment);
   await turning.frame(5);
   await page.screenshot({ path: `${args.out}/screenshot-game-review.png` });
-  await moment.getByRole('button', { name: 'Retry this moment' }).click();
-  const retry = page.getByRole('region', { name: `Retry key moment at ply ${ply}` });
+  await moment.getByRole('button', { name: 'Retry', exact: true }).click();
+  const retry = moment.getByRole('region', { name: /^Retry \d/ });
   await retry.waitFor();
   await page.waitForLoadState('networkidle');
   await toTop(retry);

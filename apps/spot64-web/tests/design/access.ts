@@ -179,7 +179,7 @@ test('review online lookup', async ({ page }) => {
   const { player, path } = await seedOnlineLookupReview(page.request);
   await signIn(page, player);
   await page.goto(path);
-  await expect(page.getByRole('button', { name: 'Look up the exact result online' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send this move’s positions to look up the result online' })).toBeVisible();
   await settle(page);
   expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
 });

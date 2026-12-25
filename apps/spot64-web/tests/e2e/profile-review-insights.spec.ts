@@ -24,14 +24,14 @@ test('Good moment selects the actual board while mistake retries remain availabl
   await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: review }));
   await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
   await page.goto(`/games/${gameId}/analysis`);
-  await page.getByRole('button', { name: 'Good moment at ply 7: Qxf7#' }).click();
+  await page.getByRole('button', { name: '4. Qxf7#', exact: true }).click();
   await expect(page.getByTestId('review-move-7')).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByTestId('review-selected-position')).toContainText('Qxf7# (final position)');
+  await expect(page.getByTestId('review-selected-position')).toContainText('4. Qxf7#');
   const board = page.getByTestId('review-board');
   await expect.poll(() => board.locator('piece.white.queen').evaluateAll(pieces =>
     pieces.some(piece => (piece as HTMLElement & { cgKey?: string }).cgKey === 'f7'),
   )).toBe(true);
-  await expect(page.getByRole('button', { name: 'Retry this moment' })).toBeVisible();
-  await page.getByRole('button', { name: 'Key moment at ply 3' }).click();
+  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '2. Bc4', exact: true }).click();
   await expect(page.getByTestId('review-move-3')).toHaveAttribute('aria-current', 'step');
 });

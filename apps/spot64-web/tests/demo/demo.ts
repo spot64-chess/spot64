@@ -52,9 +52,9 @@ test('offline demo', async ({ page, browser, request, baseURL }, info) => {
     await photograph(empty, 'empty-games-phone');
 
     await page.goto(`/games/${data.games[0]}/analysis?ply=20`);
-    await expect(page.getByRole('heading', { name: 'Key moments', exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('heading', { name: 'Your mistakes', exact: true })).toBeVisible({ timeout: 60_000 });
     await page.locator('main [aria-expanded="false"]').filter({ hasText: /retry/i }).first().click();
-    await expect(page.getByRole('region', { name: /Retry key moment/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: /^Retry \d/ })).toBeVisible();
     await photograph(page, 'review-retry');
 
     await page.goto('/analysis');

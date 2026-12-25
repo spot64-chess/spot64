@@ -127,7 +127,7 @@ test.describe('Coach interruption interaction', () => {
     await expect(lessonBoard).toHaveAttribute('aria-busy', 'false');
     await movePiece(page, lessonBoard, 'e2', 'e4');
 
-    await expect(page.getByRole('alert')).toHaveText('Correct.');
+    await expect(page.getByTestId('critical-moment-review').getByText('Correct.', { exact: true })).toBeVisible();
     await attemptMovePiece(page, gameBoard, 'g1', 'f3');
     await expect(gameBoard.locator('square.selected')).toHaveCount(0);
     await expectBoardPosition(gameBoard, ['e4', 'e5']);
@@ -147,11 +147,9 @@ test.describe('Coach interruption interaction', () => {
       }),
     );
 
-    await page.getByTestId('next-step-btn').click();
-    await page.getByTestId('next-step-btn').click();
-    await page.getByTestId('request-cue-btn').click();
-    await page.getByTestId('replay-btn').click();
-    await page.getByTestId('complete-btn').click();
+    const answer = page.getByRole('button', { name: 'Show answer' });
+    if (await answer.isVisible()) await answer.click();
+    await page.getByRole('button', { name: 'Finish retry' }).click();
     await expect(page.getByTestId('critical-moment-review')).not.toBeVisible();
     await movePiece(page, gameBoard, 'g1', 'f3');
     await expectBoardPosition(gameBoard, ['f3', 'c6']);

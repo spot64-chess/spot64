@@ -76,9 +76,9 @@ const showFactors = async (page: Page) => {
 };
 /** Opening a key moment selects its move without spending any of its lifetime attempts. */
 const openReviewRetry = async (page: Page) => {
-  await page.getByRole('region', { name: 'Trusted key moments' })
-    .getByRole('button', { name: 'Retry this moment', exact: true }).first().click({ timeout: 30_000 });
-  await expect(page.getByRole('region', { name: /^Retry key moment at ply / })).toBeVisible();
+  await page.getByRole('region', { name: 'Your mistakes' })
+    .getByRole('button', { name: 'Retry', exact: true }).first().click({ timeout: 30_000 });
+  await expect(page.getByRole('region', { name: /^Retry \d/ })).toBeVisible();
   await healthRows(page);
 };
 /** Starts a Daily puzzle, or keeps the one an earlier size already started: the round resumes on load. */
@@ -123,7 +123,7 @@ const SCREENS: Screen[] = [
   { name: 'review exact endgame', setup: seedEndgameReview, board: true,
     open: page => expect(page.getByText('Exact: winning → drawn')).toBeVisible() },
   { name: 'review online lookup', setup: seedOnlineLookupReview, board: true,
-    open: page => expect(page.getByRole('button', { name: 'Look up the exact result online' })).toBeVisible() },
+    open: page => expect(page.getByRole('button', { name: 'Send this move’s positions to look up the result online' })).toBeVisible() },
   { name: 'review retry', path: data => `/games/${data.games[0]}/analysis?ply=20`, board: true, opensBoard: true, open: openReviewRetry },
   { name: 'analysis', path: () => '/analysis', board: true, open: showFactors },
   { name: 'import', path: () => '/import' },

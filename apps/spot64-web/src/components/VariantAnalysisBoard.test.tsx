@@ -112,7 +112,7 @@ describe('VariantAnalysisBoard', () => {
       await screen.findByText(/to move\./);
       enter(uci);
     }
-    await screen.findByRole('button', { name: 'e5' });
+    await screen.findByRole('button', { name: '1... e5' });
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
     await screen.findByText('Black to move.');
     enter('e7e5');
@@ -174,7 +174,7 @@ describe('VariantAnalysisBoard', () => {
       await screen.findByText(/to move\./);
       enter(uci);
     }
-    await screen.findByRole('button', { name: 'e5' });
+    await screen.findByRole('button', { name: '1... e5' });
     fireEvent.click(screen.getByRole('button', { name: 'First' }));
     await screen.findByText('White to move.');
     const read = vi.mocked(ApiClient.variantPosition).getMockImplementation()!;

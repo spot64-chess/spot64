@@ -110,7 +110,7 @@ test('each engine line is one Tab stop', async ({ page }) => {
   await page.goto('/analysis');
   await expect(page.getByLabel('Line 1 evaluation +0.25')).toBeVisible();
   await page.getByRole('switch', { name: 'Engine' }).focus();
-  for (const name of ['Play line 1 through 1', 'Show all of line 1', 'Play line 2 through 1', 'Show all of line 2', 'Play line 3 through 1']) {
+  for (const name of ['Play line 1 to 1.', 'Show all of line 1', 'Play line 2 to 1.', 'Show all of line 2', 'Play line 3 to 1.']) {
     await page.keyboard.press('Tab');
     await expect(page.locator(':focus')).toHaveAttribute('aria-label', new RegExp(`^${name}`));
   }
@@ -180,7 +180,7 @@ test('analysis board accepts a real pointer move before starting a player-owned 
   const fenInput = page.getByPlaceholder('Paste FEN here');
   await fenInput.fill('rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq c6 0 2');
   await page.getByRole('button', { name: 'Load FEN' }).click();
-  await expect(page.getByText('Position loaded. Started a new variation tree.')).toBeVisible();
+  await expect(page.getByText('New position. White to move.', { exact: true })).toBeAttached();
   await movePiece(page, page.locator('.cg-wrap'), 'e4', 'e5');
   await expect(fenInput).toHaveValue(
     'rnbqkbnr/pp1ppppp/8/2p1P3/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2',
@@ -260,7 +260,7 @@ for (const source of ['lichess', 'chesscom']) {
     await expect(page.getByLabel('PGN game text')).toBeVisible();
     expect(imports).toBe(0);
     await page.getByRole('button', { name: 'Import online games', exact: true }).click();
-    await expect(page.getByText('1 new · 0 duplicate · 1 skipped')).toBeVisible();
+    await expect(page.getByText('1 of 2 games added')).toBeVisible();
     await page.getByRole('button', { name: 'Review Alice vs Bob' }).click();
     await expect(page).toHaveURL(new RegExp(`/games/${gameId}/analysis$`));
     await expect(page.getByRole('heading', { name: 'Game review' })).toBeVisible();
@@ -270,7 +270,7 @@ for (const source of ['lichess', 'chesscom']) {
     await page.getByLabel('Username', { exact: true }).fill('Alice');
     await page.getByLabel('Number of games').fill('3');
     await page.getByRole('button', { name: 'Import online games', exact: true }).click();
-    await expect(page.getByText('0 new · 1 duplicate · 1 skipped')).toBeVisible();
+    await expect(page.getByText('0 of 2 games added')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Review Alice vs Bob' })).toHaveCount(0);
     expect(jobs).toBe(0);
   });
@@ -296,7 +296,7 @@ test('shows three White-perspective engine lines and commits a clicked PV prefix
   await expect(engine.getByLabel('Line 2 evaluation -0.20')).toBeVisible();
   await expect(engine.getByLabel('Line 3 evaluation −M7')).toBeVisible();
   expect(authorization).toBe('Bearer test-token');
-  await engine.getByRole('button', { name: 'Play line 3 through 3: g3' }).click();
+  await engine.getByRole('button', { name: 'Play line 3 to 2. g3' }).click();
   const game = new Chess();
   game.move('Nf3'); game.move('d5'); game.move('g3');
   await expect(page.getByLabel('FEN', { exact: true })).toHaveValue(game.fen());
@@ -310,7 +310,7 @@ test('retains sibling lines and downloads setup PGN with black-to-move variation
   const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 17';
   await page.getByLabel('FEN', { exact: true }).fill(fen);
   await page.getByRole('button', { name: 'Load FEN' }).click();
-  await expect(page.getByText('Position loaded. Started a new variation tree.')).toBeVisible();
+  await expect(page.getByText('New position. Black to move.', { exact: true })).toBeAttached();
   await movePiece(page, page.locator('.cg-wrap'), 'e7', 'e5');
   await expect(page.getByLabel('FEN', { exact: true })).toHaveValue(
     'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 18',
@@ -351,7 +351,7 @@ test('keeps the board usable and asks a busy engine again without a Retry press'
     await route.fulfill({ status: 503, json: { detail: 'Engine busy. Retry shortly.' } });
   });
   await page.goto('/analysis');
-  await expect(page.getByText('Waiting for the engine to finish the previous position…')).toBeVisible();
+  await expect(page.getByText('Analysing this position…')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Make move' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Line 1 evaluation +0.25')).toBeVisible();
@@ -483,9 +483,9 @@ for (const [device, viewport] of [
     await page.goto('/analysis');
     await page.getByRole('button', { name: 'Explain lines' }).click();
     const first = page.getByRole('list', { name: 'Explanation claims' }).getByRole('listitem').first();
-    const evidence = first.getByRole('button', { name: 'Show evidence' });
+    const evidence = first.getByRole('button', { name: 'Show on the board' });
     await evidence.press('Enter');
-    const hide = first.getByRole('button', { name: 'Hide evidence' });
+    const hide = first.getByRole('button', { name: 'Hide on the board' });
     await expect(hide).toBeFocused();
     const clip = first.getByRole('group', { name: 'Example: Evidence for line 1' });
     await expect(clip.getByRole('status')).toHaveText('Start of the example. Move 0 of 1.');
@@ -510,18 +510,18 @@ for (const [device, viewport] of [
     await page.setViewportSize(viewport);
     await page.goto(`/games/${gameId}/analysis?ply=3`);
     await page.getByRole('button', { name: 'Explain my move' }).click();
-    const preferred = page.getByRole('group', { name: 'The engine preferred' });
-    await preferred.getByRole('button', { name: 'Show evidence' }).click();
+    const preferred = page.getByRole('group', { name: 'Better move' });
+    await preferred.getByRole('button', { name: 'Show on the board' }).click();
     await expect(page.getByTestId('review-selected-position')).toHaveText('Before your move');
-    const clip = preferred.getByRole('group', { name: 'Example: Evidence: The engine preferred' });
+    const clip = preferred.getByRole('group', { name: 'Example: Evidence: Better move' });
     await expect(clip.getByRole('status')).toHaveText('Start of the example. Move 0 of 1.');
     if (device === 'phone') await expect(clip.locator('.line-playback__bar')).toHaveCSS('position', 'fixed');
     await clip.getByRole('button', { name: 'Next move' }).click();
     await expect(page.getByTestId('review-selected-position')).toHaveText('Preview after 2. Nf3');
     await expect(clip.getByRole('button', { name: 'Next move' })).toBeDisabled();
     await clip.getByRole('button', { name: 'Return to game' }).click();
-    await expect(page.getByTestId('review-selected-position')).toHaveText('Ply 3: Bc4');
-    await expect(preferred.getByRole('button', { name: 'Show evidence' })).toBeFocused();
+    await expect(page.getByTestId('review-selected-position')).toHaveText('2. Bc4');
+    await expect(preferred.getByRole('button', { name: 'Show on the board' })).toBeFocused();
   });
 }
 
@@ -536,7 +536,7 @@ for (const retry of ['open', 'closed'] as const) {
       route.fulfill({ json: reviewComparison(review.moves[2].source_fen) }));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/games/${gameId}/analysis`);
-    await page.getByRole('button', { name: 'Retry this moment' }).click();
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(page.getByTestId('critical-moment-review')).toBeVisible();
     if (retry === 'closed') await page.getByRole('button', { name: 'Close retry' }).click();
     await page.getByRole('button', { name: 'Explain my move' }).click();

@@ -40,21 +40,19 @@ const lastControlCovered = (page: Page) => page.evaluate(() => {
 });
 
 /** First seeded game at ply 25: retry the key moment and step the lesson on to its answer, which has an example line. */
-async function openLessonExample(page: Page, data: Seed): Promise<Locator> {
+async function openLessonExample(page: Page, data: Seed): Promise<{ lesson: Locator; show: Locator }> {
   await signIn(page, data.player);
   await page.goto(`/games/${data.games[0]}/analysis?ply=25`);
-  await page.getByRole('region', { name: 'Trusted key moments' })
-    .getByRole('button', { name: 'Retry this moment', exact: true }).first().click({ timeout: 30_000 });
-  const retry = page.getByRole('region', { name: /^Retry key moment at ply / });
+  await page.getByRole('region', { name: 'Your mistakes' })
+    .getByRole('button', { name: 'Retry', exact: true }).first().click({ timeout: 30_000 });
+  const retry = page.getByRole('region', { name: /^Retry \d/ });
   await expect(retry).toBeVisible();
   const lesson = retry.getByRole('group', { name: /^Example: / }).first();
-  const next = retry.getByTestId('next-step-btn').or(retry.getByTestId('request-cue-btn')).or(retry.getByTestId('request-assist-btn'));
-  for (let step = 0; step < 8 && !await lesson.isVisible(); step++) {
-    await next.first().click();
-    await expect(lesson.or(next.first())).toBeVisible({ timeout: 30_000 });
-  }
-  await expect(lesson).toBeVisible();
-  return lesson;
+  await retry.getByRole('button', { name: 'Show answer' }).click();
+  const show = retry.getByRole('button', { name: 'Show on the board' }).first();
+  await show.click();
+  await expect(lesson.getByRole('status')).toBeVisible();
+  return { lesson, show };
 }
 
 /** A real click on an example's Next move. On a phone the board stays at the top of the window, so a player
@@ -65,14 +63,14 @@ async function next(example: Locator) {
   await button.click();
 }
 
-async function pair(page: Page, lesson: Locator, review: Locator, label: RegExp) {
+async function pair(page: Page, { lesson, show }: { lesson: Locator; show: Locator }, review: Locator, label: RegExp) {
   const status = (example: Locator) => example.getByRole('status');
   // Lesson first, then the review example: the lesson stops, and only the review bar shows.
   await next(lesson);
   await expect(status(lesson)).toContainText(/^Move 1 of \d+/);
   await next(review);
   await expect(status(review)).toContainText(/^Move 1 of \d+/);
-  await expect(status(lesson)).toContainText(/^\d+-move example\./);
+  await expect(show).toBeVisible();
   expect(await fixedBars(page)).toEqual([expect.stringMatching(label)]);
   // The review bar is on top: its own controls take real clicks.
   await review.getByRole('button', { name: 'Previous move' }).click();
@@ -89,6 +87,7 @@ async function pair(page: Page, lesson: Locator, review: Locator, label: RegExp)
   expect(board!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1);
 
   // Back to the lesson: the review example stops, and the room is the lesson bar's.
+  await show.click();
   await next(lesson);
   await expect(status(lesson)).toContainText(/^Move 1 of \d+/);
   await expect(status(review)).toContainText(/^\d+-move example\./);
@@ -96,7 +95,7 @@ async function pair(page: Page, lesson: Locator, review: Locator, label: RegExp)
   expect((await room(page)).room).not.toBe('');
 
   // The lesson stops on its own: no bar is left, the room is gone, and the page's last control is clear.
-  await page.getByRole('button', { name: 'Return to original position' }).click();
+  await page.getByRole('button', { name: 'Return to lesson' }).click();
   expect(await fixedBars(page)).toEqual([]);
   expect(await room(page)).toEqual({ room: '', padding: '0px' });
   expect(await lastControlCovered(page)).toEqual({ name: expect.any(String), covered: false });

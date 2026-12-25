@@ -125,11 +125,11 @@ for (const phone of [false, true]) {
       await page.getByRole('button', { name: 'Make move' }).click();
 
       const explanation = page.getByTestId('lesson-explanation');
-      const show = explanation.getByRole('button', { name: 'Show evidence' });
+      const show = explanation.getByRole('button', { name: 'Show on the board' });
       if (phone) await show.tap(); else await show.press('Enter');
-      await expect(explanation.getByText('Wording: AI model (fixture).')).toBeAttached();
-      if (!phone) await expect(explanation.getByRole('button', { name: 'Hide evidence' })).toBeFocused();
-      const clip = explanation.getByRole('group', { name: 'Example: Lesson evidence' });
+      await expect(explanation.getByText('Written by your local model')).toBeAttached();
+      if (!phone) await expect(explanation.getByRole('button', { name: 'Hide on the board' })).toBeFocused();
+      const clip = explanation.getByRole('group', { name: 'Example: Lesson line' });
       await expect(clip.getByRole('status')).toHaveText('Start of the example. Move 0 of 1.');
       await expect(clip.getByRole('button', { name: 'Play example' })).toHaveCount(0);
       const step = clip.getByRole('button', { name: 'Next move' });
@@ -148,8 +148,8 @@ for (const phone of [false, true]) {
 
       await page.getByTestId('next-lesson-button').click();
       await movePiece(page, board, 'e2', 'e4');
-      await expect(explanation.getByText('No wording source was recorded.')).toBeVisible();
-      await expect(explanation.getByText('Evidence unavailable')).toBeVisible();
+      await expect(explanation.getByText(historical.explanation.text)).toBeVisible();
+      await expect(explanation.getByText('Written by your local model')).toHaveCount(0);
       await expect(show).toHaveCount(0);
     });
   });

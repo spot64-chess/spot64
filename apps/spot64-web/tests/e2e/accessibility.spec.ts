@@ -63,7 +63,7 @@ test('keyboard-only analysis entry, errors, all promotions and direct board posi
     await page.keyboard.insertText('8/4P3/8/8/8/8/8/k6K w - - 0 1');
     await tabTo(page, page.getByRole('button', { name: 'Load FEN' }));
     await page.keyboard.press('Enter');
-    await expect(page.getByText('Position loaded. Started a new variation tree.', { exact: true })).toBeVisible();
+    await expect(page.getByText('New position. White to move.', { exact: true })).toBeAttached();
     await tabTo(page, input);
     await page.keyboard.insertText('e7e8');
     await tabTo(page, page.getByRole('button', { name: 'Make move' }));
