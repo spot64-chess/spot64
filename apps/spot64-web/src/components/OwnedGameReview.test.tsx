@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { Key } from 'chessground/types';
 import { Chess } from 'chess.js';
@@ -136,17 +136,16 @@ describe('owned move-by-move review', () => {
       source: 'online',
     });
     render(<AnalysisScreen gameId="game-1" initialPly={1} />);
-    const button = await screen.findByRole('button', { name: 'Look up the exact result online' });
-    expect(screen.getByText(/Sends the positions before and after this move to a public endgame table service/)).toBeVisible();
+    const button = await screen.findByRole('button', { name: 'Send this move’s positions to look up the result online' });
     expect(lookUp).not.toHaveBeenCalled();
     fireEvent.click(button);
     expect(await screen.findByText('Exact (online): winning → drawn')).toBeVisible();
     expect(lookUp).toHaveBeenCalledExactlyOnceWith('game-1', 1);
     expect(screen.getByText("The endgame tables show this move gave away the win; the engine's estimate rated it sound.")).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Look up the exact result online' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send this move’s positions to look up the result online' })).not.toBeInTheDocument();
     // A full board is never offered for lookup.
     fireEvent.click(screen.getByTestId('review-move-2'));
-    expect(screen.queryByRole('button', { name: 'Look up the exact result online' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send this move’s positions to look up the result online' })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -163,11 +162,11 @@ describe('owned move-by-move review', () => {
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     vi.spyOn(ApiClient, 'lookUpExactMoveOnline').mockRejectedValue(new ApiRequestError('lookup refused', status, code));
     render(<AnalysisScreen gameId="game-1" initialPly={1} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Look up the exact result online' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send this move’s positions to look up the result online' }));
     expect(await screen.findByText(words)).toBeVisible();
     expect(screen.queryByText(/^Exact/)).not.toBeInTheDocument();
     // The player may try again; nothing is retried without a click.
-    expect(screen.getByRole('button', { name: 'Look up the exact result online' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Send this move’s positions to look up the result online' })).toBeEnabled();
   });
 
   it('replays only the chosen sentence from before the move and restores the selected game ply', async () => {
@@ -178,17 +177,16 @@ describe('owned move-by-move review', () => {
     render(<AnalysisScreen gameId="game-1" initialPly={3} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Explain my move' }));
     const played = within(await screen.findByRole('group', { name: 'You played' }));
-    const preferred = within(screen.getByRole('group', { name: 'The engine preferred' }));
+    const preferred = within(screen.getByRole('group', { name: 'Better move' }));
 
-    fireEvent.click(played.getByRole('button', { name: 'Show evidence' }));
+    fireEvent.click(played.getByRole('button', { name: 'Show on the board' }));
     expect(played.getByText('Bc4 attacks f7.')).toBeVisible();
-    expect(played.getByText('Advice')).toBeVisible();
     expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: move.source_fen }));
 
-    const opener = preferred.getByRole('button', { name: 'Show evidence' });
+    const opener = preferred.getByRole('button', { name: 'Show on the board' });
     fireEvent.click(opener);
     expect(played.queryByText('Bc4 attacks f7.')).not.toBeInTheDocument();
-    const clip = within(preferred.getByRole('group', { name: 'Example: Evidence: The engine preferred' }));
+    const clip = within(preferred.getByRole('group', { name: 'Example: Evidence: Better move' }));
     expect(clip.getByRole('status')).toHaveTextContent('Move 0 of 1');
     fireEvent.click(clip.getByRole('button', { name: 'Next move' }));
     const expected = new Chess(move.source_fen).move('Nf3').after;
@@ -196,12 +194,12 @@ describe('owned move-by-move review', () => {
     expect(clip.getByRole('button', { name: 'Next move' })).toBeDisabled();
     fireEvent.click(clip.getByRole('button', { name: 'Return to game' }));
     expect(opener).toHaveFocus();
-    expect(screen.getByTestId('review-selected-position')).toHaveTextContent('Ply 3: Bc4');
+    expect(screen.getByTestId('review-selected-position')).toHaveTextContent('2. Bc4');
     expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: move.fen }));
 
     fireEvent.click(opener);
     fireEvent.click(screen.getByTestId('review-move-4'));
-    expect(screen.queryByRole('button', { name: 'Hide evidence' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hide on the board' })).not.toBeInTheDocument();
     expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: review.moves[3].fen }));
     expect(explain).toHaveBeenCalledExactlyOnceWith('game-1', 3);
   });
@@ -263,7 +261,7 @@ describe('owned move-by-move review', () => {
     expect(explain).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Explain my move' }));
     const played = await screen.findByRole('group', { name: 'You played' });
-    const preferred = screen.getByRole('group', { name: 'The engine preferred' });
+    const preferred = screen.getByRole('group', { name: 'Better move' });
     expect(within(played).getByText('White takes back.')).toBeVisible();
     expect(played.querySelector('details')!.open).toBe(false);
     expect(preferred.querySelector('details')!.open).toBe(false);
@@ -292,7 +290,7 @@ describe('owned move-by-move review', () => {
       ['Before your move', fen, 'black', 'Before your move'],
       ['Show 11. Kxf2', recapture.after, 'black', 'Preview after 11. Kxf2'],
       ['Show 10… Qe4+', new Chess(fen).move('Qe4+').after, 'white', 'Preview after 10... Qe4+'],
-      ['Return to game', capture.after, 'white', 'Ply 1: Qxf2+'],
+      ['Return to game', capture.after, 'white', '10... Qxf2+'],
     ]) {
       fireEvent.click(await screen.findByRole('button', { name }));
       expect(screen.getByTestId('review-selected-position')).toHaveTextContent(label);
@@ -407,15 +405,13 @@ describe('owned move-by-move review', () => {
     });
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     const view = render(<AnalysisScreen gameId="game-1" initialPly={3} />);
-    expect(await screen.findByRole('region', { name: 'Convert the win' })).toHaveTextContent('Historical result (not verified) · draw · 1/2-1/2');
+    expect(await screen.findByRole('region', { name: 'Convert the win' })).toHaveTextContent('1/2-1/2');
     fireEvent.click(screen.getByRole('button', { name: 'First' }));
     expect(screen.queryByRole('region', { name: 'Convert the win' })).not.toBeInTheDocument();
     view.unmount();
     render(<AnalysisScreen gameId="game-1" initialPly={3} />);
     const result = await screen.findByRole('region', { name: 'Convert the win' });
-    expect(result).toHaveTextContent('Source: game game-1, ply 3 · analysis analysis-1');
-    expect(result).toHaveTextContent('Next review: 2026-11-20T10:00:00Z');
-    expect(within(result).queryByText('Verified conversion practice')).not.toBeInTheDocument();
+    expect(within(result).getByText('You drew · 1/2-1/2 (not verified)')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Resume conversion practice' })).not.toBeInTheDocument();
   });
 
@@ -447,13 +443,12 @@ describe('owned move-by-move review', () => {
     }];
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     render(<AnalysisScreen gameId="game-1" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Good moment at ply 7: Qxf7#' }));
+    fireEvent.click(await screen.findByRole('button', { name: '4. Qxf7#' }));
     expect(screen.getByTestId('review-move-7')).toHaveAttribute('aria-current', 'step');
     await waitFor(() => expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(
       expect.objectContaining({ fen: review.moves[6].fen }),
     ));
-    expect(screen.getByRole('button', { name: 'Retry this moment' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Key good moments' })).toHaveTextContent('do not award skill credit');
+    expect(screen.getByRole('button', { name: /^Retry$/ })).toBeInTheDocument();
   });
 
   it.each([[3, 3], [999, 7], [Number.NaN, 0], [-1, 0]])('opens a linked source ply %s safely at %s', async (initialPly, expectedPly) => {
@@ -469,33 +464,10 @@ describe('owned move-by-move review', () => {
     render(<AnalysisScreen gameId="game-1" />);
     const moment = await screen.findByTestId('review-key-moment-3');
     expect(within(moment).getByRole('heading', { level: 4 })).toHaveTextContent('Hanging piece (provisional)');
-    expect(moment).toHaveTextContent('hasn’t passed Spot64’s accuracy check');
-    expect(within(moment).getByRole('button', { name: 'Retry this moment' })).toBeEnabled();
+    expect(screen.getByText('How this works').closest('details')).toHaveTextContent('passed Spot64’s accuracy check');
+    expect(within(moment).getByRole('button', { name: /^Retry$/ })).toBeEnabled();
   });
 
-  it('shows tactical proof and exclusions, links credited ply, and makes no external-independence claim', async () => {
-    const review = makeGameReview();
-    review.moves[0].credit = { skill_id: 'threat_processing.missed_capture', explanation: 'The legal line wins a pawn without merely restoring material.' };
-    review.moves[2].credit_exclusion = 'coach mode';
-    review.moves[4].credit_exclusion = 'per-game credit cap reached';
-    vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
-    render(<AnalysisScreen gameId="game-1" />);
-    const credits = await screen.findByRole('region', { name: 'Good move credit' });
-    expect(credits).toHaveTextContent('The legal line wins a pawn without merely restoring material.');
-    expect(credits).toHaveTextContent('not independence from external assistance');
-    expect(credits).toHaveTextContent('at most two per skill per game');
-    expect(screen.getByTestId('review-credit-1')).toHaveTextContent('no in-app hint');
-    // The credited skill and the key moment's lesson read as the server names them.
-    expect(within(credits).getByText('No in-app hint · Missed capture')).toBeInTheDocument();
-    expect(within(screen.getByTestId('review-key-moment-3')).getByRole('heading', { level: 4 })).toHaveTextContent(/^Hanging piece$/);
-    expect(screen.getByTestId('review-credit-3')).toHaveTextContent('coach mode');
-    expect(screen.getByTestId('review-credit-5')).toHaveTextContent('per-game credit cap reached');
-    expect(screen.queryByTestId('review-credit-2')).not.toBeInTheDocument();
-    fireEvent.click(within(credits).getByRole('button', { name: /Credited move at ply 1/ }));
-    expect(screen.getByTestId('review-move-1')).toHaveAttribute('aria-current', 'step');
-    await waitFor(() => expect(boards.get('review-board')).toBeDefined());
-    expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: review.moves[0].fen }));
-  });
 
   it('continues graph arrow navigation from the current selection while focus stays on one point', async () => {
     const review = makeGameReview();
@@ -531,8 +503,8 @@ describe('owned move-by-move review', () => {
       expect(screen.getByTestId(`review-graph-ply-${move.ply}`)).toHaveAttribute('aria-pressed', 'true');
       expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: move.fen }));
     }
-    expect(screen.getByTestId('review-selected-position')).toHaveTextContent('Qxf7# (final position)');
-    fireEvent.click(screen.getByRole('button', { name: 'Key moment at ply 3' }));
+    expect(screen.getByTestId('review-selected-position')).toHaveTextContent('4. Qxf7#');
+    fireEvent.click(screen.getByRole('button', { name: '2. Bc4' }));
     expect(screen.getByTestId('review-move-3')).toHaveAttribute('aria-current', 'step');
     expect(screen.getByTestId('review-graph-ply-3')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByTestId('review-graph-ply-4'));
@@ -546,35 +518,31 @@ describe('owned move-by-move review', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
-  it('shows server owner accuracy with all band counts, coverage, unscored and opponent labels', async () => {
+  it('shows your accuracy and distinguishes the grade of an individual move', async () => {
     render(<AnalysisScreen gameId="game-1" />);
     expect(await screen.findByTestId('review-accuracy')).toHaveTextContent('95.7%');
-    expect(screen.getByTestId('review-coverage')).toHaveTextContent('3 / 4 owner moves (75.0%)');
     const counts = screen.getByTestId('review-band-counts');
-    for (const label of ['Sound', 'Inaccuracy', 'Mistake', 'Blunder', 'Unscored']) expect(counts).toHaveTextContent(label);
-    expect(screen.getByTestId('review-move-1')).toHaveTextContent('Your move · Sound');
+    for (const label of ['Inaccuracies', 'Mistakes', 'Blunders']) expect(counts).toHaveTextContent(label);
+    expect(screen.getByTestId('review-move-1')).toHaveTextContent('Your move');
     expect(screen.getByTestId('review-move-2')).toHaveTextContent('Opponent move');
-    expect(screen.getByTestId('review-move-5')).toHaveTextContent('Your move · Unscored');
+    expect(screen.getByTestId('review-move-3')).toHaveAccessibleName(/Your move · inaccuracy/);
+    expect(screen.getByTestId('review-graph-ply-3')).toHaveAccessibleName('2. Bc4, inaccuracy, 40.0% White win probability, retry');
+    expect(screen.getByTestId('review-move-5')).toHaveTextContent('Your move');
     expect(screen.getByTestId('review-graph-ply-5')).toHaveAccessibleName(/probability unavailable/);
-    expect(screen.getByText(/not Elo ratings/)).toBeInTheDocument();
+    expect(screen.getByText('How this works').closest('details')).not.toHaveAttribute('open');
   });
 
-  it('marks only-moves by either side and counts yours, or says they are unavailable', async () => {
-    render(<AnalysisScreen gameId="game-1" />);
-    // The fixture review has no second engine line.
-    expect(await screen.findByTestId('review-only-moves')).toHaveTextContent('Unavailable for this analysis');
-    cleanup();
+  it('marks only-moves by either side', async () => {
     const review = makeGameReview();
     vi.mocked(ApiClient.getGameReview).mockResolvedValue({ ...review, moves: review.moves.map(move => ({
       ...move, best_gap: move.ply === 5 ? null : 0.4, only_move: move.ply === 5 ? null : move.ply === 6 || move.ply === 7,
     })) });
     render(<AnalysisScreen gameId="game-1" />);
-    expect(await screen.findByTestId('review-only-moves')).toHaveTextContent('1 found · 1 move unchecked');
-    expect(screen.getByTestId('review-move-7')).toHaveTextContent('□');
-    expect(screen.getByTestId('review-move-7')).toHaveTextContent('Your move · Sound · Only move');
+    expect(await screen.findByTestId('review-move-7')).toHaveTextContent('□');
+    expect(screen.getByTestId('review-move-7')).toHaveTextContent('Your move · Only move');
     expect(screen.getByTestId('review-move-6')).toHaveTextContent('Opponent move · Only move');
     expect(screen.getByTestId('review-move-1')).not.toHaveTextContent('□');
-    expect(screen.getByText('How only moves are found')).toBeInTheDocument();
+    expect(screen.getByText('How this works')).toBeInTheDocument();
   });
 
   it('keeps the graph White-perspective for a Black owner and uses only the server owner summary', async () => {
@@ -585,7 +553,6 @@ describe('owned move-by-move review', () => {
     });
     render(<AnalysisScreen gameId="game-1" />);
     expect(await screen.findByTestId('review-accuracy')).toHaveTextContent('80.0%');
-    expect(screen.getByTestId('review-coverage')).toHaveTextContent('2 / 3 owner moves');
     expect(screen.getByTestId('review-graph-ply-7')).toHaveAccessibleName(/100.0% White win probability/);
     await waitFor(() => expect(boards.get('review-board')?.set).toHaveBeenLastCalledWith(expect.objectContaining({ orientation: 'black' })));
     expect(screen.getByTestId('review-move-1')).toHaveTextContent('Opponent move');
@@ -597,10 +564,20 @@ describe('owned move-by-move review', () => {
       moves: review.moves.map(move => ({ ...move, is_owner_move: false, band: null })), key_moments: [], session_id: null,
     });
     render(<AnalysisScreen gameId="game-1" />);
-    expect(await screen.findByTestId('review-unknown-owner')).toHaveTextContent('Your side is unknown');
-    expect(screen.getByTestId('review-accuracy')).toHaveTextContent('Unavailable');
-    expect(screen.getByTestId('review-move-1')).toHaveTextContent('White · owner unknown');
-    expect(screen.queryByRole('button', { name: 'Retry this moment' })).not.toBeInTheDocument();
+    expect(await screen.findByTestId('review-unknown-owner')).toHaveTextContent('This game doesn’t say which side you played');
+    expect(screen.queryByTestId('review-accuracy')).not.toBeInTheDocument();
+    expect(screen.getByTestId('review-move-1')).toHaveTextContent('White');
+    expect(screen.queryByRole('button', { name: /^Retry$/ })).not.toBeInTheDocument();
+  });
+
+  it('says why an old game without a side offers no analysis', async () => {
+    const review = makeGameReview();
+    vi.mocked(ApiClient.getGameReview).mockResolvedValue({ ...review, owner_color: null, accuracy: null, scored_moves: 0,
+      moves: review.moves.map(move => ({ ...move, is_owner_move: false, band: null })), key_moments: [], session_id: null });
+    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'not_analysed' });
+    render(<AnalysisScreen gameId="game-1" />);
+    expect(await screen.findByTestId('review-unknown-owner')).toHaveTextContent('You can still replay it.');
+    expect(screen.queryByRole('button', { name: 'Analyse game' })).not.toBeInTheDocument();
   });
 
   it('offers explicit review-only backfill and then GETs the learning context separately', async () => {
@@ -613,7 +590,7 @@ describe('owned move-by-move review', () => {
     const action = await screen.findByTestId('backfill-review');
     expect(ApiClient.backfillGameReview).not.toHaveBeenCalled();
     expect(screen.getByTestId('review-move-list').children).toHaveLength(7);
-    expect(screen.getByTestId('review-accuracy')).toHaveTextContent('Unavailable');
+    expect(screen.getByTestId('review-accuracy')).toHaveTextContent('Accuracy needs more checked moves');
     fireEvent.click(action);
     await screen.findByTestId('review-key-moment-3');
     expect(ApiClient.backfillGameReview).toHaveBeenCalledTimes(1);
@@ -628,7 +605,7 @@ describe('owned move-by-move review', () => {
     review.key_moments[0].attempts_remaining = 2;
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     render(<AnalysisScreen gameId="game-1" />);
-    expect(await screen.findByText('1 lifetime attempt used; 2 remaining.')).toBeInTheDocument();
+    expect(await screen.findByText('Retry')).toBeInTheDocument();
   });
 
   it('starts retry at server lifetime counts and cannot reset the final attempt by reopening', async () => {
@@ -638,22 +615,21 @@ describe('owned move-by-move review', () => {
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     const record = vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({ id: 'attempt', success: false, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 3, judged_by: 'engine', reply_uci: null });
     render(<AnalysisScreen gameId="game-1" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry this moment' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Retry$/ }));
     const retry = screen.getByTestId('critical-moment-review');
-    expect(retry).toHaveTextContent('2 lifetime attempts used; 1 remaining.');
+    expect(retry).toHaveTextContent('Last try.');
     expect(retry).toHaveTextContent('Consider your knight.');
     fireEvent.click(screen.getByTestId('request-next-hint'));
     expect(screen.getByTestId('hint-2')).toHaveTextContent('Try Nf3.');
     fireEvent.click(screen.getByRole('button', { name: 'Close retry' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Retry this moment' }));
-    expect(screen.getByTestId('critical-moment-review')).toHaveTextContent('2 lifetime attempts used; 1 remaining.');
+    fireEvent.click(screen.getByRole('button', { name: /^Retry$/ }));
+    expect(screen.getByTestId('critical-moment-review')).toHaveTextContent('Last try.');
     expect(screen.getByTestId('hint-2')).toHaveTextContent('Try Nf3.');
     await act(async () => { boards.get('lesson-board')!.after!('g1', 'f3'); });
     await waitFor(() => expect(record).toHaveBeenCalledWith(expect.objectContaining({ session_id: 'study-1', lesson_id: 'opportunity-1', source_kind: 'persisted_opportunity', hints_used: 3 })));
     const moment = screen.getByTestId('review-key-moment-3');
-    expect(moment).toHaveTextContent('3 lifetime attempts used; 0 remaining.');
-    expect(moment).toHaveTextContent('Accepted moves: Nf3');
-    expect(within(moment).queryByRole('button', { name: 'Retry this moment' })).not.toBeInTheDocument();
+    expect(moment).toHaveTextContent('Better moves: 2. Nf3');
+    expect(within(moment).queryByRole('button', { name: /^Retry$/ })).not.toBeInTheDocument();
   });
 
   it('preserves Correct and the recorded result panel after success on the last lifetime attempt', async () => {
@@ -667,22 +643,21 @@ describe('owned move-by-move review', () => {
       reply_uci: null,
     });
     render(<AnalysisScreen gameId="game-1" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry this moment' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Retry$/ }));
     await act(async () => { boards.get('lesson-board')!.after!('g1', 'f3'); });
     const recorded = await screen.findByText('Correct.');
     expect(recorded).toBeVisible();
     const panel = screen.getByTestId('critical-moment-review');
     expect(panel).toBeVisible();
-    expect(within(panel).getByRole('alert')).toHaveTextContent('Correct.');
-    expect(within(panel).getByTestId('explanation')).toHaveTextContent('Accepted moves: Nf3');
-    expect(screen.getByTestId('review-key-moment-3')).toHaveTextContent('3 lifetime attempts used; 0 remaining.');
-    expect(screen.queryByRole('button', { name: 'Retry this moment' })).not.toBeInTheDocument();
+    expect(within(panel).getByText('Correct.')).toBeVisible();
+    expect(within(panel).getByTestId('explanation')).toHaveTextContent('Better moves: 2. Nf3');
+    expect(screen.queryByRole('button', { name: /^Retry$/ })).not.toBeInTheDocument();
     expect(boards.get('lesson-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({
       movable: { color: undefined, dests: undefined },
     }));
     await act(async () => { boards.get('lesson-board')!.after!('g1', 'f3'); });
     expect(record).toHaveBeenCalledTimes(1);
-    expect(within(panel).getByRole('alert')).toHaveTextContent('Correct.');
+    expect(within(panel).getByText('Correct.')).toBeVisible();
   });
 
   it('shows exhausted moments as explanations and accepted moves without a retry board', async () => {
@@ -693,9 +668,9 @@ describe('owned move-by-move review', () => {
     render(<AnalysisScreen gameId="game-1" />);
     const moment = await screen.findByTestId('review-key-moment-3');
     expect(moment).toHaveTextContent(reviewLesson.explanation.text);
-    expect(moment).toHaveTextContent('Accepted moves: Nf3');
+    expect(moment).toHaveTextContent('Better moves: 2. Nf3');
     expect(screen.queryByTestId('lesson-board')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Retry this moment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Retry$/ })).not.toBeInTheDocument();
   });
 
   it('preserves play-from-here at the selected replay position', async () => {
@@ -724,16 +699,16 @@ describe('owned move-by-move review', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Analyse game' })); });
     expect(screen.getByRole('progressbar', { name: 'Analysis progress' })).toHaveValue(0);
     await act(async () => { await vi.advanceTimersByTimeAsync(999); });
-    expect(screen.queryByText('Waiting for another analysis to finish')).not.toBeInTheDocument();
+    expect(screen.queryByText('Waiting to check your moves…')).not.toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(1); });
-    expect(screen.getByText('Waiting for another analysis to finish')).toBeVisible();
+    expect(screen.getByText('Waiting to check your moves…')).toBeVisible();
 
     await act(async () => { stream.push('running', partialReview); });
     expect(screen.getByText('1 of 6 moves checked')).toBeVisible();
     expect(screen.getByTestId('review-move-1')).toHaveAttribute('data-band', 'blunder');
-    expect(screen.getByTestId('review-graph-ply-1')).toHaveAccessibleName(/27\.0% White win probability/);
+    expect(screen.getByTestId('review-graph-ply-1')).toHaveAccessibleName(/blunder, 27\.0% White win probability/);
     expect(screen.queryByTestId('review-accuracy')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /^Key moments$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Your mistakes$/ })).not.toBeInTheDocument();
 
     await act(async () => { stream.push('failed'); });
     expect(screen.getByRole('alert')).toHaveTextContent('The analysis stopped before it finished.');
@@ -772,14 +747,14 @@ describe('owned move-by-move review', () => {
 
     await act(async () => { resumed.push('completed'); });
     expect(screen.getByTestId('review-accuracy')).toBeVisible();
-    expect(screen.getByRole('heading', { name: /^Key moments$/ })).toBeVisible();
+    expect(screen.getByRole('heading', { name: /^Your mistakes$/ })).toBeVisible();
     expect(screen.queryByRole('progressbar', { name: 'Analysis progress' })).not.toBeInTheDocument();
     expect(screen.getByTestId('review-move-3')).toHaveAttribute('aria-current', 'step');
     expect(screen.getByTestId('review-graph-ply-3')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it.each([
-    ['not_analysed', 'analysis-not-analysed'],
+    ['not_analysed', 'start-analysis'],
     ['pending', 'analysis-in-progress'],
     ['running', 'analysis-in-progress'],
     ['failed', 'analysis-failed'],
@@ -814,7 +789,7 @@ describe('owned move-by-move review', () => {
 
   it('opens the nearest move for a click anywhere on the graph', async () => {
     render(<AnalysisScreen gameId="game-1" />);
-    const plot = await screen.findByRole('group', { name: 'White-perspective win probability by ply' });
+    const plot = await screen.findByRole('group', { name: 'White’s chance of winning by move' });
     vi.spyOn(plot, 'getBoundingClientRect').mockReturnValue({ left: 100, width: 700 } as DOMRect);
     fireEvent.click(plot, { clientX: 510 });
     expect(screen.getByTestId('review-move-4')).toHaveAttribute('aria-current', 'step');
@@ -829,7 +804,7 @@ describe('owned move-by-move review', () => {
     expect(engine).not.toBeChecked();
     expect(analyse).not.toHaveBeenCalled();
     fireEvent.click(engine);
-    fireEvent.click(await screen.findByRole('button', { name: 'Play line 1 through 2: Nf3' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Play line 1 to 2. Nf3' }));
     const move = screen.getByRole('button', { name: 'Variation: 2. Nf3' });
     expect(move).toHaveAttribute('aria-current', 'step');
     expect(screen.getByTestId('review-move-list').children).toHaveLength(7);
@@ -839,7 +814,7 @@ describe('owned move-by-move review', () => {
     expect(screen.getByTestId('review-move-2')).toHaveAttribute('aria-current', 'step');
   });
 
-  it('keeps the explanation in Key moments and shows the better move after attempts are spent', async () => {
+  it('keeps the explanation in Your mistakes and shows the better move after attempts are spent', async () => {
     const review = makeGameReview();
     const view = render(<AnalysisScreen gameId="game-1" />);
     expect(await screen.findByTestId('review-move-list')).not.toHaveTextContent(reviewLesson.explanation.text);

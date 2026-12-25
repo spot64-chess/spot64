@@ -1,3 +1,4 @@
+import { numberedMove } from '../labels';
 import type { AnalysisProgress, GameReviewRead } from '../api/types';
 import { EvaluationGraph } from './EvaluationGraph';
 
@@ -18,7 +19,7 @@ export function ReviewProbabilityGraph({ review, completed, liveMoves, initialLi
       const verdict = completed ? move : liveMoves?.get(move.ply);
       return {
         id: move.ply, probability: verdict?.white_probability ?? null, band: move.is_owner_move ? verdict?.band : null, moment: moments?.has(move.ply),
-        label: `${move.source_fen.split(' ')[5]}${move.mover === 'white' ? '.' : '...'} ${move.san}`,
+        label: numberedMove(move.source_fen, move.san),
       };
     }),
   ]} />;

@@ -71,11 +71,10 @@ export function ReviewMoveExplanation({ gameId, move, preview, pinnedSentence, o
     {result === undefined && !loading && <Button onClick={() => { void explain(); }}>Explain my move</Button>}
     {loading && <LoadingLine>Explaining your move…</LoadingLine>}
     {error}
-    {result === null && <p>No saved line is available to explain this move.</p>}
+    {result === null && <p>No line is available for this move.</p>}
     {result && <>
-      {result.played.moves.length > 1 && <p>After your move, the line shows how the engine would continue.</p>}
-      {branch(result.preferred ? 'You played' : 'You played the engine’s choice', result.played)}
-      {result.preferred && branch('The engine preferred', result.preferred)}
+      {branch('You played', result.played)}
+      {result.preferred && branch('Better move', result.preferred)}
       <div className="review-explanation__moves">
         <Button aria-pressed={!pinnedSentence && preview?.length === 0} onClick={() => show([])}>Before your move</Button>
         {preview && !pinnedSentence && <Button onClick={() => show(null)}>Return to game</Button>}

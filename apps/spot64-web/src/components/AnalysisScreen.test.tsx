@@ -180,7 +180,7 @@ describe('AnalysisScreen', () => {
     render(<AnalysisScreen />);
     expect(await screen.findByLabelText('Line 1 evaluation +0.34')).toBeInTheDocument();
     expect(screen.getByLabelText('Line 2 evaluation −M4')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Play line 1 through 2: e5' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play line 1 to 1... e5' }));
     const position = new Chess();
     position.move('e4'); position.move('e5');
     await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenLastCalledWith({ player_id: 'player-1', fen: position.fen() }));
@@ -217,7 +217,7 @@ describe('AnalysisScreen', () => {
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: new Chess().fen() } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     await waitFor(() => expect(variations.getAllByRole('button')).toHaveLength(1));
-    expect(screen.getByText('Position loaded. Started a new variation tree.')).toBeInTheDocument();
+    expect(screen.getByText('New position. White to move.')).toBeInTheDocument();
   });
 
   it('ignores stale results even after returning to the same FEN (ABA)', async () => {
@@ -258,7 +258,7 @@ describe('AnalysisScreen', () => {
     try {
       vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(new ApiRequestError('All search slots are occupied. Retry shortly.', 503));
       render(<AnalysisScreen />);
-      expect(await screen.findByText('Waiting for the engine to finish the previous position…')).toBeInTheDocument();
+      expect(await screen.findByText('Analysing this position…')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Make move' })).toBeEnabled();
       expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
       await act(() => vi.advanceTimersByTimeAsync(BUSY_RETRY_DELAYS_MS[0]));
@@ -367,7 +367,7 @@ describe('AnalysisScreen', () => {
     render(<AnalysisScreen />);
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: '7k/4P3/8/8/8/8/8/K7 w - - 0 1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
-    await screen.findByText('Position loaded. Started a new variation tree.');
+    await screen.findByText('New position. White to move.');
     fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e7e8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     expect(screen.getByRole('group', { name: 'Choose promotion piece' })).toBeInTheDocument();
@@ -483,7 +483,7 @@ describe('AnalysisScreen', () => {
       depth: 12, score_cp: 34, mate: null, moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }],
     }] });
     render(<AnalysisScreen />);
-    const move = await screen.findByRole('button', { name: 'Play line 1 through 2: e5' });
+    const move = await screen.findByRole('button', { name: 'Play line 1 to 1... e5' });
     fireEvent.mouseEnter(move);
     expect(screen.getByText('e5: Black pawn')).toBeInTheDocument();
     expect(screen.getByText(/Line preview/)).toBeInTheDocument();
@@ -553,16 +553,16 @@ describe('AnalysisScreen', () => {
       depth: 12, score_cp: 34, mate: null, moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }, { uci: 'g1f3', san: 'Nf3' }],
     }] });
     render(<AnalysisScreen />);
-    const first = await screen.findByRole('button', { name: 'Play line 1 through 1: e4' });
+    const first = await screen.findByRole('button', { name: 'Play line 1 to 1. e4' });
     const line = screen.getByRole('group', { name: 'Engine line 1' });
     expect(within(line).getAllByRole('button').map(button => button.tabIndex)).toEqual([0, -1, -1]);
     first.focus();
     fireEvent.keyDown(first, { key: 'ArrowRight' });
-    const second = screen.getByRole('button', { name: 'Play line 1 through 2: e5' });
+    const second = screen.getByRole('button', { name: 'Play line 1 to 1... e5' });
     expect(second).toHaveFocus();
     expect(within(line).getAllByRole('button').map(button => button.tabIndex)).toEqual([-1, 0, -1]);
     fireEvent.keyDown(second, { key: 'End' });
-    expect(screen.getByRole('button', { name: 'Play line 1 through 3: Nf3' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Play line 1 to 2. Nf3' })).toHaveFocus();
     // The keys moved along the line, not through the game.
     expect(openMove()).toHaveTextContent('Initial position');
   });
@@ -637,7 +637,6 @@ describe('AnalysisScreen', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Explain lines' }));
       const claims = within(await screen.findByRole('list', { name: 'Explanation claims' }));
       expect(ApiClient.explainPosition).toHaveBeenCalledWith({ player_id: 'player-1', fen: startFen }, expect.any(AbortSignal));
-      expect(screen.getByText(/Template explanation from the engine lines/)).toBeInTheDocument();
       // The board shows exactly the explained lines.
       expect(screen.getByLabelText('Line 2 evaluation +0.30')).toBeInTheDocument();
       expect(cited()).toEqual([]);
@@ -679,13 +678,11 @@ describe('AnalysisScreen', () => {
       const claims = await screen.findByRole('list', { name: 'Explanation claims' });
       const row = within(claims).getAllByRole('listitem')[1];
       expect([...row.querySelectorAll('.sentence-evidence__text')].map(node => node.textContent).join(' ')).toBe(text);
-      expect(within(row).getByText('Evidence unavailable')).toBeVisible();
       expect(within(row).getByText('Two knights on each side.')).toBeVisible();
-      expect(within(row).getByText('Advice')).toBeVisible();
 
       const requests = vi.mocked(ApiClient.analyzePosition).mock.calls.length;
       // The line sentence first; the fact sentence has its own button.
-      const [disclosure, fact] = within(row).getAllByRole('button', { name: 'Show evidence' });
+      const [disclosure, fact] = within(row).getAllByRole('button', { name: 'Show on the board' });
       expect(fact).toHaveAttribute('aria-expanded', 'false');
       vi.useFakeTimers();
       try {
@@ -713,14 +710,14 @@ describe('AnalysisScreen', () => {
 
       fireEvent.click(disclosure);
       fireEvent.click(within(row).getByRole('button', { name: 'Play example' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Play line 1 through 1: e4' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Play line 1 to 1. e4' }));
       expect(screen.queryByRole('group', { name: 'Example: Evidence for line 2' })).not.toBeInTheDocument();
       expect(openMove()).toHaveAccessibleName('1. e4');
     });
 
     it.each([
-      ['narrator', /Your model chose the wording/],
-      ['mixed', /Your model chose some wording/],
+      ['narrator', /Written by your local model/],
+      ['mixed', /Some lines are written by your local model/],
     ] as const)('labels %s wording', async (source, label) => {
       vi.mocked(ApiClient.explainPosition).mockResolvedValue({ ...explained, source });
       render(<AnalysisScreen />);

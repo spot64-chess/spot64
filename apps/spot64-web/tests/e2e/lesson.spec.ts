@@ -82,11 +82,9 @@ test.describe('Lesson Review Flow', () => {
 
     // Flow through the steps
     // Step 1 -> 2
-    await page.getByTestId('next-step-btn').click();
     // Step 2 -> 3
-    await page.getByTestId('next-step-btn').click();
     // Step 3 -> 4
-    await page.getByTestId('request-cue-btn').click();
+    await page.getByRole('button', { name: 'Hint', exact: true }).click();
 
     // Hint 1 should be visible
     const hintEl0 = page.getByTestId('hint-0');
@@ -95,22 +93,16 @@ test.describe('Lesson Review Flow', () => {
 
     // Step 4 -> 5 -> 6 (Assist until Answer)
     for (let i = 1; i < lessonSpec.hints.length; i++) {
-      const hintBtn = page.getByTestId('request-assist-btn');
+      const hintBtn = page.getByRole('button', { name: 'Hint', exact: true });
       await hintBtn.click();
 
       const hintEl = page.getByTestId(`hint-${i}`);
       await expect(hintEl).toContainText(lessonSpec.hints[i].text);
 
-      if (lessonSpec.hints[i].visualizations) {
-        for (const vis of lessonSpec.hints[i].visualizations!) {
-          await expect(hintEl).toContainText(vis.command);
-          await expect(hintEl).toContainText(vis.description);
-        }
-      }
     }
     
     // We need one more click to move to Step 6 (Explanation)
-    const finalAssistBtn = page.getByTestId('request-assist-btn');
+    const finalAssistBtn = page.getByRole('button', { name: 'Show answer' });
     if (await finalAssistBtn.isVisible()) {
         await finalAssistBtn.click();
     }

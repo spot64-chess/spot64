@@ -179,7 +179,7 @@ export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: G
       {error && <div className="error" role="alert"><p>{error}</p>{games.length > 0 && nextCursor ? <Button onClick={() => void loadGames(nextCursor)}>Retry</Button> : null}</div>}
       {!loading && !error && games.length === 0 && (
         <EmptyState title="No games yet" action={<Button variant="primary" onClick={onImportGames}>Import games by username</Button>}>
-          <p>Import your public Lichess or Chess.com games by username, paste a PGN, or play a game to start your review record.</p>
+          <p>Import a game or play one to review your moves.</p>
         </EmptyState>
       )}
       {games.length > 0 && <>

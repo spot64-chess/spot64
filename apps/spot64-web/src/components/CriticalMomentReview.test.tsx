@@ -49,6 +49,16 @@ afterEach(() => {
 });
 
 describe('CriticalMomentReview', () => {
+  it.each([
+    ['Find a sound move.', 'Find a better move than 2. Bc4'],
+    ['Find a sound move that does not allow mate.', 'Find a better move than 2. Bc4: one that does not allow checkmate'],
+    ['Find a move that keeps the best endgame result.', 'Find a better move than 2. Bc4: one that keeps the best endgame result'],
+  ])('keeps the condition of the lesson “%s” in a retry', (instruction, task) => {
+    render(<CriticalMomentReview lesson={{ ...mockLesson, objective: { ...mockLesson.objective, instruction } }} opportunityId="lesson-1"
+      sessionId="session-1" onComplete={vi.fn()} playedMove="2. Bc4" />);
+    expect(screen.getByRole('heading', { name: task })).toBeInTheDocument();
+  });
+
   it('says when answers are not checked, and opens with the side to move at the bottom', () => {
     const blackToMove: LessonSpec = { ...mockLesson, source: { ...mockLesson.source, kind: 'player_game',
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1' },
@@ -56,6 +66,9 @@ describe('CriticalMomentReview', () => {
     const { rerender } = render(<CriticalMomentReview lesson={blackToMove} opportunityId="o" sessionId="s" />);
     expect(screen.getByTestId('lesson-trust')).toHaveTextContent('The answers are not checked.');
     expect(screen.getByTestId('submit-lesson-move')).toHaveAttribute('data-orientation', 'black');
+    const sourceLesson: LessonSpec = { ...mockLesson, verification: { ...mockLesson.verification, status: 'source_verified' } };
+    rerender(<CriticalMomentReview lesson={sourceLesson} opportunityId="o" sessionId="s" />);
+    expect(screen.getByTestId('lesson-trust')).toHaveTextContent('You can replay this line, but the answers are not checked.');
     rerender(<CriticalMomentReview lesson={mockLesson} opportunityId="o" sessionId="s" />);
     expect(screen.getByTestId('lesson-trust')).toHaveTextContent('Checked by an engine.');
     expect(screen.getByTestId('submit-lesson-move')).toHaveAttribute('data-orientation', 'white');
@@ -68,77 +81,28 @@ describe('CriticalMomentReview', () => {
       { level: 1, kind: 'nudge', text: 'Look at the centre.', visualizations: [region] },
     ] } as LessonSpec;
     render(<CriticalMomentReview lesson={lesson} opportunityId="o" sessionId="s" />);
-    fireEvent.click(screen.getByTestId('next-step-btn'));
-    fireEvent.click(screen.getByTestId('next-step-btn'));
-    fireEvent.click(screen.getByTestId('request-cue-btn'));
-    expect(screen.getByTestId('hint-0')).toHaveTextContent('Hint 1: Look at the centre.');
+    fireEvent.click(screen.getByRole('button', { name: /^Hint$/ }));
+    expect(screen.getByTestId('hint-0')).toHaveTextContent('Look at the centre.');
     expect(screen.queryByTestId('hint-1')).toBeNull();
     expect(JSON.parse(screen.getByTestId('submit-lesson-move').dataset.visualizations!)).toEqual([region]);
     fireEvent.click(screen.getByTestId('request-next-hint'));
-    expect(screen.getByTestId('hint-1')).toHaveTextContent('Hint 2: Play e4.');
+    expect(screen.getByTestId('hint-1')).toHaveTextContent('Play e4.');
   });
 
-  it('flows through the 7-step sequence', () => {
-    const onComplete = vi.fn();
-    render(
-      <CriticalMomentReview
-        lesson={mockLesson}
-        opportunityId="opportunity-1"
-        sessionId="study-1"
-        onComplete={onComplete}
-      />,
-    );
-    
-    // Step 1: Restore
-    expect(screen.getByTestId('step-1-restore')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('next-step-btn'));
-
-    // Step 2: Inspect
-    expect(screen.getByTestId('step-2-inspect')).toBeTruthy();
-    fireEvent.change(screen.getByTestId('intent-input'), { target: { value: 'I wanted to attack.' } });
-    fireEvent.click(screen.getByTestId('next-step-btn'));
-
-    // Step 3: Request
-    expect(screen.getByTestId('intent-display').textContent).toBe('Your intent: I wanted to attack.');
-    expect(screen.getByTestId('step-3-request')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('request-cue-btn'));
-
-    // Step 4: Cue (Hint 1)
-    expect(screen.getByTestId('hint-0').textContent).toContain('Hint 1');
-    expect(screen.queryByTestId('hint-1')).toBeNull();
-    fireEvent.click(screen.getByTestId('request-assist-btn')); // Show Answer
-
-    // Step 5 -> skips because we only have 2 hints. Wait, length is 2. hintIndex=0. length - 2 = 0. So 0 < 0 is false.
-    // So it should go to step 6 (Answer) showing hint 2.
-    expect(screen.getByTestId('hint-1').textContent).toContain('Hint 2');
-    expect(screen.getByText(mockLesson.explanation!.text)).toBeVisible();
-    expect(screen.queryByText('Show continuation')).toBeNull();
-
-    // Step 6 -> 7
-    fireEvent.click(screen.getByTestId('replay-btn'));
-    expect(screen.getByTestId('step-7-replay')).toBeTruthy();
-
-    // Step 7 -> Complete
-    fireEvent.click(screen.getByTestId('complete-btn'));
-    expect(onComplete).toHaveBeenCalled();
-  });
   it('stops taking moves before it shows the answer and the explanation', async () => {
     const recordAttempt = vi.spyOn(ApiClient, 'recordLessonAttempt');
     const lesson: LessonSpec = { ...mockLesson, interaction: { ...mockLesson.interaction, maximum_attempts: 3 } };
     render(<CriticalMomentReview lesson={lesson} opportunityId="o" sessionId="s" />);
-    fireEvent.click(screen.getByTestId('next-step-btn'));
-    fireEvent.click(screen.getByTestId('next-step-btn'));
-    fireEvent.click(screen.getByTestId('request-cue-btn'));
-    // Before Show Answer: the board takes moves and the explanation is hidden.
+    fireEvent.click(screen.getByRole('button', { name: /^Hint$/ }));
+    // Before showing the answer, the board takes moves and the explanation is hidden.
     expect(screen.getByTestId('submit-lesson-move')).toBeEnabled();
     expect(screen.queryByTestId('explanation')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('request-assist-btn')); // Show Answer
+    fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
     expect(screen.getByTestId('explanation')).toBeVisible();
     expect(screen.getByTestId('submit-lesson-move')).toBeDisabled();
-    expect(screen.getByTestId('request-next-hint')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Hint' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('submit-lesson-move'));
-    fireEvent.click(screen.getByTestId('replay-btn'));
     expect(screen.getByTestId('submit-lesson-move')).toBeDisabled();
     await waitFor(() => expect(recordAttempt).not.toHaveBeenCalled());
   });
@@ -151,11 +115,8 @@ describe('CriticalMomentReview', () => {
         sessionId="study-1"
       />,
     );
-    fireEvent.click(screen.getByTestId('next-step-btn'));
-    fireEvent.click(screen.getByTestId('next-step-btn'));
-    fireEvent.click(screen.getByTestId('request-cue-btn'));
-    expect(screen.queryByTestId('explanation')).toBeNull();
-    expect(screen.getByTestId('replay-btn')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
+    expect(screen.getByText(/Better moves:/)).toBeVisible();
   });
   it('records a rejected game lesson against the supplied study context', async () => {
     const recordAttempt = vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({
@@ -187,10 +148,10 @@ describe('CriticalMomentReview', () => {
         hints_used: 0,
       });
     });
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(screen.getByText(/That is not a better move/)).toHaveTextContent(
       'That is not a better move.',
     );
-    expect(screen.getByTestId('hint-0')).toHaveTextContent('Hint 1');
+    expect(screen.getByTestId('hint-0')).toHaveTextContent(mockLesson.hints[0].text);
     const submitMove = screen.getByTestId('submit-lesson-move');
     expect(submitMove).toBeDisabled();
     fireEvent.click(submitMove);
@@ -238,7 +199,7 @@ describe('CriticalMomentReview', () => {
     const record = vi.spyOn(ApiClient, 'recordLessonAttempt');
     render(<CriticalMomentReview lesson={mockLesson} opportunityId="opp" sessionId="study" />);
     fireEvent.click(screen.getByTestId('request-next-hint'));
-    expect(screen.getByTestId('hint-0')).toHaveTextContent('Hint 1');
+    expect(screen.getByTestId('hint-0')).toHaveTextContent(mockLesson.hints[0].text);
     expect(record).not.toHaveBeenCalled();
     expect(screen.getByTestId('submit-lesson-move')).not.toBeDisabled();
   });

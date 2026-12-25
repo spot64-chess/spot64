@@ -116,7 +116,7 @@ async function capture() {
   const turning = scene('turning-point');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gameLink.click();
-  await page.getByRole('heading', { name: 'Key moments' }).waitFor();
+  await page.getByRole('heading', { name: 'Your mistakes' }).waitFor();
   await page.getByTestId(`review-move-${ply}`).click();
   await page.getByTestId('review-accuracy').evaluate(element => element.closest('.analysis-desk__panel')?.scrollTo(0, 0));
   await top();
@@ -126,8 +126,8 @@ async function capture() {
   await toTop(moment);
   await turning.frame(5);
   await page.screenshot({ path: `${args.out}/screenshot-game-review.png` });
-  await moment.getByRole('button', { name: 'Retry this moment' }).click();
-  const retry = page.getByRole('region', { name: `Retry key moment at ply ${ply}` });
+  await moment.getByRole('button', { name: 'Retry', exact: true }).click();
+  const retry = moment.getByRole('region', { name: /^Retry \d/ });
   await retry.waitFor();
   await page.waitForLoadState('networkidle');
   await toTop(retry);
@@ -143,7 +143,7 @@ async function capture() {
   await lines.getByRole('button', { name: 'Explain lines' }).waitFor();
   await page.getByPlaceholder('Paste FEN here').fill(before.fen());
   await page.getByRole('button', { name: 'Load FEN' }).click();
-  await page.getByText('Position loaded. Started a new variation tree.').waitFor();
+  await page.getByText(`New position. ${before.turn() === 'w' ? 'White' : 'Black'} to move.`, { exact: true }).waitFor({ state: 'attached' });
   await lines.getByRole('button', { name: 'Explain lines' }).waitFor();
   await top();
   await board.frame(3);

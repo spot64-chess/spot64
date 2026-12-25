@@ -5,8 +5,8 @@ import { ApiClient, DuplicateGameError, ensurePlayerAuthorization, getOrCreatePl
 import type { GameLearningSessionRead, LessonSpec, OnlineGameImportResponse, OnlineGameSource } from '../api/types';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { skillLabel } from '../labels';
-import { Button, LoadingLine, Panel } from './Primitives';
 import { mistakeName, ProvisionalNote } from './provisional';
+import { Button, Panel } from './Primitives';
 import './PgnImportScreen.css';
 import { variantLabel } from '../variants';
 
@@ -17,6 +17,13 @@ interface PgnImportScreenProps {
 
 /** Explanation wording before a session loads. */
 const NO_WORDING = { explanation_outcomes: {}, explanation_sentences: {} };
+
+/** What an online import did, and why some games were not added. */
+function importSummary({ imported_count: added, duplicate_count: known, skipped_count: skipped }: OnlineGameImportResponse): string {
+  if (added + known + skipped === 0) return 'No games found.';
+  return [`${added} ${added === 1 ? 'game' : 'games'} added.`, known ? `${known} already in Your Games.` : '',
+    skipped ? `${skipped} skipped: not standard chess.` : ''].filter(Boolean).join(' ');
+}
 
 export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScreenProps) {
   const [source, setSource] = useState<OnlineGameSource>('lichess');
@@ -79,7 +86,6 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
   // The saved copy when the pasted game is already in Your games.
   const [duplicateGameId, setDuplicateGameId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [statusText, setStatusText] = useState<string | null>(null);
   const [notice, setNotice] = useState<ReactNode>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -119,7 +125,6 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
     setError(null);
     setDuplicateGameId(null);
     setNotice(null);
-    setStatusText('Creating game...');
     setLessons([]);
     setWording(NO_WORDING);
     
@@ -128,26 +133,21 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       playerId = await ensurePlayerAuthorization(playerId);
       const game = await ApiClient.createGame({ pgn, player_id: playerId, owner_color: ownerColor });
       if (signal.aborted) return;
-      if (game.variant !== 'chess') {
-        setNotice(`Saved the ${variantLabel(game.variant)} game to Your Games. Game analysis, lessons and diagnosis cover standard chess only, so it is not analysed.`);
-        return;
-      }
+      setNotice(game.variant === 'chess' ? '1 game added.'
+        : `1 game added. Spot64 doesn’t analyse ${variantLabel(game.variant)}, but you can replay the game in Your Games.`);
+      if (game.variant !== 'chess') return;
 
-      setStatusText('Starting analysis job...');
       const job = await ApiClient.createAnalysisJob(game.id);
       if (signal.aborted) return;
 
       const currentJob = job.status === 'completed' || job.status === 'failed' ? job
-        : await ApiClient.watchAnalysisJob(job.id, next => {
-          if (!signal.aborted) setStatusText(`Analyzing game (status: ${next.status})...`);
-        }, signal);
+        : await ApiClient.watchAnalysisJob(job.id, () => {}, signal);
       if (signal.aborted) return;
 
       if (currentJob.status === 'failed') {
         throw new Error('Analysis job failed');
       }
 
-      setStatusText('Fetching learning opportunities...');
       const learningSession = await ApiClient.getLearningOpportunities(game.id);
       if (signal.aborted) return;
 
@@ -160,7 +160,6 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       setProvisional(learningSession.provisional_lesson_ids);
       setLessons(verifiedLessons);
       setWording({ explanation_outcomes: learningSession.explanation_outcomes, explanation_sentences: learningSession.explanation_sentences });
-      setStatusText(null);
     } catch (e: unknown) {
       if (!signal.aborted) {
         if (e instanceof DuplicateGameError) setDuplicateGameId(e.gameId);
@@ -169,7 +168,6 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
     } finally {
       if (!signal.aborted) {
         setLoading(false);
-        setStatusText(null);
       }
     }
   };
@@ -197,10 +195,8 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
   return (
     <section className="pgn-import working-screen" data-testid="pgn-import">
       <h1>Import games</h1>
-      <p className="pgn-import__lead">Bring your games to the table. Spot64 analyses standard games and finds the lessons in them.</p>
       <Panel className="import-controls" aria-label="Import public online games">
         <h2>Import public online games</h2>
-        <p>Fetch recent standard games only when you submit. Your side is matched to the username; analysis is queued automatically.</p>
         <form noValidate onSubmit={event => { event.preventDefault(); void handleOnlineImport(); }}>
           <fieldset disabled={onlinePending}>
             <legend className="visually-hidden">Online source</legend>
@@ -213,17 +209,15 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
             <input id="online-username" value={username} onChange={event => setUsername(event.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby="online-privacy" />
             <label htmlFor="online-count">Number of games</label>
             <input id="online-count" type="number" min={1} max={50} step={1} value={maxGames} onChange={event => setMaxGames(event.target.value)} />
-            <p id="online-privacy">On submit, Spot64 sends this username and requested count to lichess.org or api.chess.com. Public games only; no OAuth, private games or background sync.</p>
+            <p id="online-privacy">Spot64 sends this username to the site you choose.</p>
             <Button variant="primary" type="submit" disabled={onlinePending}>{onlinePending ? 'Importing online games…' : 'Import online games'}</Button>
           </fieldset>
         </form>
-        {onlinePending && <LoadingLine>Fetching public games and queuing analysis…</LoadingLine>}
         {onlineError && <p className="error" role="alert">{onlineError}</p>}
         {onlineResult && (
           <>
             <div role="status">
-              <p>{onlineResult.imported_count} new · {onlineResult.duplicate_count} duplicate · {onlineResult.skipped_count} skipped</p>
-              <p>{onlineResult.message}</p>
+              <p>{importSummary(onlineResult)}</p>
             </div>
             <ul>
               {onlineResult.games.map(game => (
@@ -265,7 +259,6 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
         {loading ? 'Importing...' : 'Import PGN'}
       </Button>
       
-      {statusText && <div className="status" role="status" data-testid="import-status">{statusText}</div>}
       {notice && <p role="status" data-testid="import-notice">{notice}</p>}
 
       {error && <div className="error" role="alert" data-testid="import-error">{error}{duplicateGameId && onOpenGame
@@ -283,16 +276,14 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       </Panel>
       {lessons.length > 0 && (
         <Panel data-testid="lessons-list">
-          <h2>Learning opportunities found</h2>
-          <p>Work through each one on the board.</p>
+          <h2>Your mistakes</h2>
           {lessons.some(lesson => provisional.includes(lesson.lesson_id)) ? <ProvisionalNote /> : null}
           <ul>
             {lessons.map(lesson => (
               <li key={lesson.lesson_id}>
                 {lesson.diagnosis ? (
                   <>
-                    <span className="pgn-import__lesson">{mistakeName(skillLabel(lesson.diagnosis.primary, skillNames), provisional.includes(lesson.lesson_id))}
-                      <small>Confidence {Math.round(lesson.diagnosis.confidence * 100)}%</small></span>
+                    <span className="pgn-import__lesson">{mistakeName(skillLabel(lesson.diagnosis.primary, skillNames), provisional.includes(lesson.lesson_id))}</span>
                   </>
                 ) : lesson.objective.instruction}
                 <button 

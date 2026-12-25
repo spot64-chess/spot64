@@ -146,9 +146,9 @@ describe('DailyTrainingScreen', () => {
     });
     render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const board = await screen.findByTestId('submit-daily-move');
-    expect(screen.queryByRole('button', { name: 'Show evidence' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show on the board' })).not.toBeInTheDocument();
     fireEvent.click(board);
-    const show = await screen.findByRole('button', { name: 'Show evidence' });
+    const show = await screen.findByRole('button', { name: 'Show on the board' });
     const answer = board.getAttribute('data-fen');
     expect(board).toHaveAttribute('data-last-move', 'e2e4');
 
@@ -169,7 +169,7 @@ describe('DailyTrainingScreen', () => {
 
     fireEvent.click(show);
     fireEvent.click(screen.getByTestId('next-lesson-button'));
-    expect(screen.queryByRole('group', { name: 'Example: Lesson evidence' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Example: Lesson line' })).not.toBeInTheDocument();
     expect(screen.getByTestId('submit-daily-move')).toHaveAttribute('data-fen', mockLesson.source.fen);
   });
 
@@ -578,8 +578,7 @@ describe('DailyTrainingScreen', () => {
       fireEvent.click(submit);
 
       expect(await screen.findByTestId('lesson-explanation')).toHaveTextContent('The central pawn move is sound.');
-      expect(screen.getByText('Evidence unavailable')).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'Show evidence' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Show on the board' })).not.toBeInTheDocument();
       expect(screen.getByTestId('lesson-feedback')).toHaveTextContent(
         mode === 'review' ? 'is not one of the good moves here.' : 'd4 is the move from your game.',
       );

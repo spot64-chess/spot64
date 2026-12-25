@@ -578,7 +578,8 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     await mount(run({ state: 'solved' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Your mistakes' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Retry move 2' }));
-    expect(await screen.findByTestId('critical-moment-review')).toHaveTextContent('1 lifetime attempt used; 2 remaining.');
+    expect(await screen.findByTestId('critical-moment-review')).toBeVisible();
+    expect(screen.queryByText('Last try.')).not.toBeInTheDocument();
     expect(ApiClient.startPuzzleMistake).toHaveBeenCalledExactlyOnceWith(reviewLesson.lesson_id);
     const panel = screen.getByRole('region', { name: 'Retry move 2' });
     await waitFor(() => expect(panel).toHaveFocus());

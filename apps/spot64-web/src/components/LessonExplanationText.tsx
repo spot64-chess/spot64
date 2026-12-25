@@ -17,9 +17,7 @@ export function LessonExplanationText({ lesson, evidence, returnLabel = 'Return 
     : [{ text, kind: 'unavailable' as const, moves: [], detail: null, origin_fen: null, squares: [], premises: [] }];
   const outcome = evidence?.explanation_outcome;
   return <>
-    <ExplanationSentences {...playback} sentences={sentences} label="Lesson evidence" returnLabel={returnLabel} />
-    <p className="meta">{outcome?.kind === 'accepted'
-      ? `Wording: AI model${outcome.model ? ` (${outcome.model})` : ''}.`
-      : outcome ? 'Wording: built-in.' : 'No wording source was recorded.'}</p>
+    <ExplanationSentences {...playback} sentences={sentences} label="Lesson line" returnLabel={returnLabel} />
+    {outcome?.kind === 'accepted' && <p className="meta">Written by your local model</p>}
   </>;
 }

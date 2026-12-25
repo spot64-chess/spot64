@@ -22,12 +22,12 @@ import { openBoardAnchor } from './useBoardFit';
 import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
 import { ReviewMoveExplanation } from './ReviewMoveExplanation';
 import { reviewTurningPoints } from './turningPoints';
-import { exactResultWords, exactReviewDisagreement, skillLabel } from '../labels';
+import { exactResultWords, exactReviewDisagreement, numberedMove, skillLabel } from '../labels';
+import { mistakeName, ProvisionalRule } from './provisional';
 import { gamePlayers } from './gameLabel';
 import { GameDeletionDialog } from './GameDeletionDialog';
 import './OwnedGameReview.css';
 import { LoadingLine, Panel } from './Primitives';
-import { mistakeName, ProvisionalNote } from './provisional';
 import './WorkingScreens.css';
 import './AnalysisScreen.css';
 
@@ -52,26 +52,13 @@ function onlineTablesHold(fen: string): boolean {
   return castling === '-' && [...placement].filter(char => /[a-z]/i.test(char)).length <= 7;
 }
 
+const UNKNOWN_SIDE = 'This game doesn’t say which side you played, so Spot64 can’t show your accuracy or mistakes. You can still replay it.';
+
 function moveRole(review: GameReviewRead, move: ReviewMove, band?: ReviewBand | null, onlyMove?: boolean | null): string {
   const only = onlyMove ? ' · Only move' : '';
-  if (review.owner_color === null) return `${move.mover === 'white' ? 'White' : 'Black'} · owner unknown${only}`;
-  const label = band ? ` · ${BAND_LABELS[band]}` : '';
+  if (review.owner_color === null) return `${move.mover === 'white' ? 'White' : 'Black'}${only}`;
+  const label = band && BAND_MARKS[band] ? ` · ${band}` : '';
   return `${move.is_owner_move ? `Your move${label}` : 'Opponent move'}${only}`;
-}
-
-/** Your only-moves, or why there is no count: an analysis without a second engine line has no gaps. */
-function onlyMovesText(review: GameReviewRead): string {
-  if (review.owner_color === null) return 'Unavailable: your side is unknown';
-  // A forced move (one legal move) is never an only-move and needs no engine line.
-  const yours = review.moves.filter(move => move.is_owner_move && !(move.only_move === false && move.best_gap == null));
-  const unchecked = yours.filter(move => move.only_move == null).length;
-  if (yours.length && unchecked === yours.length) return 'Unavailable for this analysis';
-  const found = yours.filter(move => move.only_move).length;
-  return `${found} found${unchecked ? ` · ${unchecked} ${unchecked === 1 ? 'move' : 'moves'} unchecked` : ''}`;
-}
-
-function creditText(move: ReviewMove): string {
-  return move.credit ? 'Skill credit · no in-app hint' : `No skill credit: ${move.credit_exclusion ?? 'credit history unavailable'}`;
 }
 
 /** The better moves of a spent key moment are no longer an answer to find, so the sheet shows them. */
@@ -82,9 +69,7 @@ function withBetterMoves(tree: AnalysisTree, review: GameReviewRead): AnalysisTr
     }, current), tree);
 }
 
-const BAND_LABELS: Record<ReviewBand, string> = {
-  sound: 'Sound', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder', unscored: 'Unscored',
-};
+const BAND_LABELS = { inaccuracy: 'Inaccuracies', mistake: 'Mistakes', blunder: 'Blunders' } as const;
 
 async function readReviewState(gameId: string, signal: AbortSignal) {
   // A completed status must not be paired with a replay read before the job committed.
@@ -342,14 +327,14 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     onGameDeleted?.(ids);
   };
 
-  const momentMove = (ply: number) => {
-    const move = review?.moves.find(item => item.ply === ply);
-    return move && `${move.source_fen.split(' ')[5]}${move.mover === 'white' ? '.' : '...'} ${move.san}`;
+  const momentMove = (ply: number, san?: string) => {
+    const move = review?.moves[ply - 1];
+    return move && numberedMove(move.source_fen, san ?? move.san);
   };
   const movesChecked = review || progress ? `${progress?.moves.length ?? 0} of ${progress?.moves_total ?? lastPly} moves checked` : undefined;
   const progressLine = active && <div className="review-progress" data-testid="analysis-in-progress">
     <progress aria-label="Analysis progress" aria-valuetext={queued ? undefined : movesChecked} max={1} value={queued ? 0 : progress?.share ?? 0} />
-    {queued ? showWaiting && !connectionError && <p role="status">Waiting for another analysis to finish</p>
+        {queued ? showWaiting && !connectionError && <p role="status">Waiting to check your moves…</p>
       : movesChecked && <p>{movesChecked}</p>}
   </div>;
 
@@ -357,7 +342,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     <header className="analysis-header">
       <div className="analysis-header__title">
         <h2 ref={reviewHeading} tabIndex={-1}>Game review</h2>
-        {review?.owner_color && <p className="meta">You played {review.owner_color === 'white' ? 'White' : 'Black'}.<span className="visually-hidden"> Bands and accuracy include only your moves.</span></p>}
+            {review?.owner_color && <p className="meta">You played {review.owner_color === 'white' ? 'White' : 'Black'}.</p>}
       </div>
       {!deleted && (review || status) && <button type="button" disabled={busy !== null} onClick={() => void requestDeletion()}>
         Delete game…
@@ -371,7 +356,6 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     {connectionError && <p role="status">{connectionError}</p>}
     {busy === 'load' && <LoadingLine>Loading…</LoadingLine>}
     {status?.status === 'not_analysed' && <>
-      <p data-testid="analysis-not-analysed">This game has not been analysed yet.</p>
       {(review === null || review.owner_color !== null) && <button className="btn btn--primary" type="button" data-testid="start-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse game</button>}
     </>}
     {!review && progressLine}
@@ -387,6 +371,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         board={(bar, flipped) => <div className="owned-review-board">
           <CoachBoard controls={bar} flipped={flipped} fen={lessonExample?.fen ?? review.initial_fen}
             pgn={lessonExample ? undefined : replay.pgn} selectedPly={lessonExample ? undefined : replay.selectedPly}
+            positionLabel={selected === 0 ? 'Start of the game.' : `${analysisMoveLabel(tree, selected)}.`}
             preview={lessonExample !== null || preview?.id === selected} lastMove={lessonExample?.lastMove}
             orientation={review.owner_color ?? 'white'} disabled testId="review-board" showMoves={false} frameRef={boardFrame}
             visualizations={lessonExample ? lessonExample.marks : preview?.id === selected ? preview.marks : undefined} />
@@ -413,14 +398,13 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                     {exactDifference && <p>{exactDifference}</p>}
                     {canLookUpOnline && <p className="review-move-note__online">
                       <button type="button" disabled={lookingUp !== null} onClick={() => void lookUpOnline(selectedMove.ply)}>
-                        {lookingUp === selectedMove.ply ? 'Looking up…' : 'Look up the exact result online'}
-                      </button>{' '}
-                      Sends the positions before and after this move to a public endgame table service.
+                        {lookingUp === selectedMove.ply ? 'Looking up…' : 'Send this move’s positions to look up the result online'}
+                      </button>
                     </p>}
                     {online && 'error' in online && online.error}
                     <p aria-hidden="true">{selectedMove
-                      ? `${moveRole(review, selectedMove, selectedBand, completed && selectedMove.only_move)}${completed && selectedMove.is_owner_move ? `. ${creditText(selectedMove)}` : ''}`
-                      : onGame ? `?! inaccuracy, ? mistake, ?? blunder${completed ? `, ${ONLY_MOVE_MARK} only move, ★ key moment` : ''}` : 'A variation. Press ↑ to return to the game.'}</p>
+                      ? moveRole(review, selectedMove, selectedBand, completed && selectedMove.only_move)
+                      : onGame ? `?! inaccuracy, ? mistake, ?? blunder${completed ? `, ${ONLY_MOVE_MARK} only move, ★ retry` : ''}` : 'Press ↑ to return to the game.'}</p>
                   </div>}>
             <NotationPane tree={tree} selected={selected} onSelect={select} data-testid="review-move-list" aria-label="Game moves"
               extras={ply => {
@@ -436,9 +420,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                     {mark && <span className="notation-symbol" data-symbol={mark} aria-hidden="true">{mark}</span>}
                     {only && <span className="notation-symbol" data-symbol={ONLY_MOVE_MARK} aria-hidden="true">{ONLY_MOVE_MARK}</span>}
                     {' '}<span className="visually-hidden">{moveRole(review, move, band, only)}</span>
-                    {moment && <span className="review-move__star" role="img" aria-label="Key moment">★</span>}
+                    {moment && <span className="review-move__star" role="img" aria-label="Retry">★</span>}
                   </>,
-                  note: completed && move.is_owner_move && <p className="visually-hidden" data-testid={`review-credit-${ply}`}>{creditText(move)}</p>,
                 };
               }} />
             </NotationFrame>
@@ -455,48 +438,35 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                 if (moves !== null) lessonPlayback.clear();
                 setPreview(moves && { id: selected, from: selected - 1, moves, marks, sentence });
               }} />}
-          {completed && <section className="review-summary" aria-label="Owner move summary">
-        <div><h3>Accuracy</h3><p data-testid="review-accuracy">{review.owner_color === null || review.accuracy === null
-          ? 'Unavailable' : `${review.accuracy.toFixed(1)}%`}</p></div>
-        <div><h3>Coverage</h3><p data-testid="review-coverage">{review.owner_color === null ? 'Unavailable: your side is unknown'
-          : `${review.scored_moves} / ${review.total_owner_moves} owner moves${review.total_owner_moves > 0 ? ` (${(100 * review.scored_moves / review.total_owner_moves).toFixed(1)}%)` : ''}`}</p></div>
-        <div><h3>Only moves</h3><p data-testid="review-only-moves">{onlyMovesText(review)}</p></div>
-        <dl className="review-band-counts" data-testid="review-band-counts">
-          {Object.entries(BAND_LABELS).map(([band, label]) => <div key={band} data-band={band}>
-            <dt>{label}</dt><dd>{review.owner_color === null ? '—' : review.band_counts[band as ReviewBand]}</dd>
-          </div>)}
-        </dl>
-      </section>}
-      {review.owner_color === null && <p className="review-notice" data-testid="review-unknown-owner">
-        Your side is unknown for this game. Replay and White-perspective scores remain available; owner bands, accuracy and learning attribution are unavailable. Spot64 does not infer or repair your colour.
-      </p>}
+          {review.owner_color === null ? <p className="review-notice" data-testid="review-unknown-owner">{UNKNOWN_SIDE}</p>
+            : completed && <section className="review-summary" aria-label="Your moves">
+            <div><h3>Accuracy</h3><p data-testid="review-accuracy">{review.accuracy === null
+              ? 'Accuracy needs more checked moves' : `${review.accuracy.toFixed(1)}%`}</p></div>
+            <dl className="review-band-counts" data-testid="review-band-counts">
+              {Object.entries(BAND_LABELS).map(([band, label]) => <div key={band} data-band={band}>
+                <dt>{label}</dt><dd>{review.scored_moves === 0 ? '—' : review.band_counts[band as keyof typeof BAND_LABELS]}</dd>
+              </div>)}
+            </dl>
+          </section>}
       {completed && <>
       {review.backfill_required && <section className="review-notice" aria-label="Missing move review">
-        <p>This older analysis is missing per-move scores. Every move can still be replayed.</p>
-        <p>Review-only backfill runs one 10,000-node fast pass. It adds review scores and their position/analysis provenance, not lessons, evidence, diagnoses or profile updates.</p>
-        <button type="button" data-testid="backfill-review" onClick={backfill} disabled={busy !== null}>
-          {busy === 'backfill' ? 'Backfilling review...' : 'Backfill review scores'}
+          <button type="button" data-testid="backfill-review" onClick={backfill} disabled={busy !== null}>
+            {busy === 'backfill' ? 'Checking moves…' : 'Check missing moves'}
         </button>
       </section>}
-      <section className="review-key-moments" aria-label="Trusted key moments" ref={keyMoments}>
-        <h3>Key moments</h3>
-        {review.key_moments.length === 0 && <p>No trusted key moments are available. A scored mistake does not always have a verified lesson.</p>}
+        {review.key_moments.length > 0 && <section className="review-key-moments" aria-label="Your mistakes" ref={keyMoments}>
+          <h3>Your mistakes</h3>
         {review.key_moments.map(moment => <article className="ui-panel" key={moment.lesson_id} data-testid={`review-key-moment-${moment.ply}`}>
-          <p className="review-moment__move" aria-hidden="true">{momentMove(moment.ply)}</p>
-          <button type="button" aria-current={selectedPly === moment.ply ? 'step' : undefined} onClick={() => select(moment.ply)}>Key moment at ply {moment.ply}</button>
-          {moment.lesson.diagnosis && <h4>{mistakeName(skillLabel(moment.lesson.diagnosis.primary, review.skill_names), moment.provisional)}</h4>}
-          {moment.provisional ? <ProvisionalNote /> : null}
+            <button type="button" aria-current={selectedPly === moment.ply ? 'step' : undefined} onClick={() => select(moment.ply)}>{momentMove(moment.ply)}</button>
+            {moment.lesson.diagnosis && <h4>{mistakeName(skillLabel(moment.lesson.diagnosis.primary, review.skill_names), moment.provisional)}</h4>}
           <LessonExplanationText lesson={moment.lesson} evidence={moment} board={boardFrame}
             selected={lessonExample?.sentence} returnLabel="Return to game"
             onPreview={(moves, sentence, marks) => {
               if (moves !== null) setPreview(null);
               lessonPlayback.onPreview(moves, sentence, marks);
             }} />
-          <p>{moment.attempts_used} lifetime {moment.attempts_used === 1 ? 'attempt' : 'attempts'} used; {moment.attempts_remaining} remaining.</p>
-          {moment.attempts_remaining === 0 ? <>
-            <p>Attempts exhausted. This moment is available for study, not another retry.</p>
-            <p>Accepted moves: {moment.lesson.interaction.accepted_moves.map(move => move.san).join(', ')}</p>
-          </> : review.session_id === null ? <p>Retry is unavailable without an owned study session.</p> :
+            {moment.attempts_remaining === 0 ? <p>Better moves: {moment.lesson.interaction.accepted_moves.map(move => momentMove(moment.ply, move.san)).join(', ')}</p>
+              : review.session_id === null ? null :
             <button type="button" className="btn btn--secondary" aria-expanded={retryLessonId === moment.lesson_id}
               aria-controls={openedRetries.includes(moment.lesson_id) ? `retry-${moment.lesson_id}` : undefined}
               onClick={event => {
@@ -504,16 +474,16 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
               select(moment.ply);
               setRetryLessonId(retryLessonId === moment.lesson_id ? null : moment.lesson_id);
               setOpenedRetries(ids => ids.includes(moment.lesson_id) ? ids : [...ids, moment.lesson_id]);
-            }}>{retryLessonId === moment.lesson_id ? 'Close retry' : 'Retry this moment'}</button>}
+              }}>{retryLessonId === moment.lesson_id ? 'Close retry' : 'Retry'}</button>}
           {openedRetries.includes(moment.lesson_id) && review.session_id !== null && <div
             id={`retry-${moment.lesson_id}`} ref={retryLessonId === moment.lesson_id ? retryPanel : undefined}
-            tabIndex={-1} data-board-anchor role="region" aria-label={`Retry key moment at ply ${moment.ply}`}
+              tabIndex={-1} data-board-anchor role="region" aria-label={`Retry ${momentMove(moment.ply)}`}
             hidden={retryLessonId !== moment.lesson_id} onKeyDown={event => {
               if (event.key === 'Escape' && !event.defaultPrevented) setRetryLessonId(null);
             }}>
             <CriticalMomentReview key={moment.lesson_id}
               lesson={moment.lesson} opportunityId={moment.lesson_id} sessionId={review.session_id}
-              evidence={moment} visible={retryLessonId === moment.lesson_id}
+                evidence={moment} visible={retryLessonId === moment.lesson_id} playedMove={momentMove(moment.ply)}
               initialAttemptsUsed={moment.attempts_used} initialAttemptsRemaining={moment.attempts_remaining}
               onAttemptRecorded={attemptsUsed => setReview(current => current === null ? null : {
                 ...current, key_moments: current.key_moments.map(item => item.lesson_id !== moment.lesson_id ? item : {
@@ -523,36 +493,25 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
               onComplete={() => setRetryLessonId(null)} />
           </div>}
         </article>)}
-        <details className="review-rules"><summary>How key moments work</summary><p>Up to three stored, reverified lessons explain one trusted cause each. Retry starts before the selected move and shares Daily Training's lifetime attempt cap and hinted half credit.</p></details>
-      </section>
-      <div className="review-good">
-      <section className="ui-panel" aria-label="Key good moments">
-        <h3>Key good moments</h3>
-        {review.good_moments.length === 0 && <p>No proved good moments are available.</p>}
+        </section>}
+        {review.good_moments.length > 0 && <div className="review-good">
+        <section className="ui-panel" aria-label="Good moves">
+          <h3>Good moves</h3>
         <ul>{review.good_moments.map(moment => <li key={moment.ply}>
           <button type="button" aria-current={selectedPly === moment.ply ? 'step' : undefined}
-            onClick={() => select(moment.ply)}>Good moment at ply {moment.ply}: {moment.san}</button>
+              onClick={() => select(moment.ply)}>{momentMove(moment.ply)}</button>
           <p>{moment.explanation}</p>
         </li>)}</ul>
-        <details className="review-rules"><summary>How good moments work</summary><p>Up to three owner moves with verified stored tactical proof, including imported games.
-          Display only: these highlights do not award skill credit or change its eligibility and caps.</p></details>
       </section>
-      <section className="ui-panel" aria-label="Good move credit">
-        <h3>Good move credit</h3>
-        {!review.moves.some(move => move.is_owner_move && move.credit) && <p>No credited moves in this review.</p>}
-        <ul>{review.moves.filter(move => move.is_owner_move && move.credit).map(move => <li key={move.ply}>
-          <button type="button" aria-current={selectedPly === move.ply ? 'step' : undefined}
-            onClick={() => select(move.ply)}>Credited move at ply {move.ply}: {move.san}</button>
-          <p>No in-app hint · {typeof move.credit?.skill_id === 'string'
-            ? skillLabel(move.credit.skill_id, review.skill_names) : 'Tactical skill'}</p>
-          <p>{typeof move.credit?.explanation === 'string' ? move.credit.explanation : 'Stored tactical proof is available for this credited move.'}</p>
-        </li>)}</ul>
-        <details className="review-rules"><summary>How credit works</summary><p>Only supported tactical best moves earn skill credit, at most two per skill per game. Credits favor the strongest proofs; other qualifying moves show “per-game credit cap reached”. “No in-app hint” describes Spot64's records, not independence from external assistance.</p></details>
-      </section>
-      </div>
-      <details className="review-rules"><summary>How to read this graph</summary><p>Always White's perspective, including when you played Black. Gaps and hollow points mean unavailable scores, not equal chances. Rings mark trusted key moments.</p></details>
-      <details className="review-rules"><summary>How accuracy works</summary><p>Coarse 10,000-node fast-pass estimates, not Elo ratings. Missing scores are unscored, never zero loss. Accuracy excludes opponent moves and unscored owner moves; read it alongside coverage and all five band counts.</p></details>
-      <details className="review-rules"><summary>How only moves are found</summary><p>An only move is the engine's best move when the second-best move loses 30 points or more of the chance of winning. The move list marks it {ONLY_MOVE_MARK} for either side, and Auto stops there. Analysis checks the position before every move with a second engine line. When an analysis has no second line, for example a game analysed before this check, only moves are unavailable for this analysis.</p></details>
+      </div>}
+      <details className="review-rules"><summary>How this works</summary>
+        <p>Accuracy only counts your checked moves.</p>
+        <p>A move appears in Your mistakes only when Spot64 can check why it lost ground.</p>
+        <p>The graph shows White’s winning chances and leaves gaps for moves without scores.</p>
+        <p>{ONLY_MOVE_MARK} marks a move that is much better than any other move.</p>
+        <p>Retry takes you back to the position before that move.</p>
+        {review.key_moments.some(moment => moment.provisional) ? <ProvisionalRule /> : null}
+      </details>
       </>}
           {readHealthPanel() && <Panel className="analysis-health">
           <PositionHealthPanel learner={review.owner_color ?? undefined} fen={selectedFen!}
@@ -561,7 +520,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         </>}
         tools={<>
           <p data-testid="review-selected-position">{replay.previewLabel ?? (selected === 0 ? 'Initial position'
-            : selectedMove ? `Ply ${selected}: ${selectedMove.san}${selected === lastPly ? ' (final position)' : ''}`
+            : selectedMove ? momentMove(selected)
               : `Variation: ${analysisMoveLabel(tree, selected)}`)}</p>
           <div className="analysis-tools">
             <button className={status?.status === 'not_analysed' || status?.status === 'failed' || retryLessonId !== null ? 'btn btn--secondary' : 'btn btn--primary'} type="button" data-testid="play-from-here" disabled={busy !== null || !onPlayFromHere} onClick={playFromHere}>{busy === 'play' ? 'Starting...' : 'Play from here'}</button>
@@ -577,14 +536,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
           </div>
           {(sparringEligible || sparring) && <section aria-label="Convert the win" className="working-controls__section">
             <h3>Convert the win</h3>
-            <p>Conversion practice keeps your original side and leaves this game unchanged. Custom starts do not earn ordinary strength credit.</p>
             {sparring && <>
-              <p>{sparring.verification_status === 'historical' ? 'Historical result (not verified)' : 'Verified conversion practice'}
-                {' · '}{sparring.outcome ?? 'In progress'}{sparring.result ? ` · ${sparring.result}` : ''}</p>
-              <p>Source: game {sparring.source_game_id}, ply {sparring.source_ply} · analysis {sparring.source_analysis_id}</p>
-              <p>Practice session {sparring.play_session_id} · seed {sparring.seed}</p>
-              {sparring.completed_at && <p>Completed: <time dateTime={sparring.completed_at}>{sparring.completed_at}</time></p>}
-              {sparring.next_review_at && <p>Next review: <time dateTime={sparring.next_review_at}>{sparring.next_review_at}</time></p>}
+              {sparring.result && <p>{sparring.outcome && { win: 'You won', draw: 'You drew', loss: 'You lost' }[sparring.outcome]} · {sparring.result}{sparring.verification_status === 'historical' && ' (not verified)'}</p>}
               {!sparring.completed_at && sparring.verification_status === 'verified' && <button type="button"
                 disabled={busy !== null || !onPlayFromHere} onClick={() => void convertTheWin(true)}>Resume conversion practice</button>}
             </>}

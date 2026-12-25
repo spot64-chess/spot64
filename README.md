@@ -18,7 +18,7 @@
 
 ### Import and analyse a game
 
-![Import a PGN, choose your side and see the learning opportunities Spot64 found.](assets/demo-import.gif)
+![Import a PGN, choose your side and see the mistakes Spot64 found.](assets/demo-import.gif)
 
 ### Review a key moment and retry it
 

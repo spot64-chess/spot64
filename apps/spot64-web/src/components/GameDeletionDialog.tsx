@@ -35,9 +35,9 @@ export function GameDeletionDialog({ title, description, onDelete, onDeleted, on
   }
   const cancel = () => { if (!locked.current) onClose(); };
   return <Dialog open title={title} description={description} onClose={cancel} closeDisabled={pending} aria-busy={pending}>
-    <p>This permanently deletes the selected games and their related analysis and learning records. This cannot be undone.</p>
+    <p>The games go for good, with their reviews, lessons and practice results.</p>
     <Button variant="primary" disabled={pending} onClick={() => void confirm()}>{pending ? 'Deleting…' : 'Permanently delete'}</Button>
     <Button disabled={pending} onClick={cancel}>Cancel</Button>
-    {error ? <StatusLine kind="error">Deletion failed: {error} No automatic retry was made. Refresh your games before retrying if the response was interrupted.</StatusLine> : null}
+    {error ? <StatusLine kind="error">{error}</StatusLine> : null}
   </Dialog>;
 }

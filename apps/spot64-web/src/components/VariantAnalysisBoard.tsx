@@ -1,3 +1,4 @@
+import { numberedMove } from '../labels';
 import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -253,7 +254,6 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         {read && <>
           <details>
             <summary>Read board position</summary>
-            <p>Coordinates identify each occupied square. Board viewed from White.</p>
             <ul aria-label="Pieces by square">
               {piecesBySquare(read.fen).map(piece => <li key={piece.square}>
                 {piece.square}: {piece.color} {piece.name}
@@ -261,8 +261,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
             </ul>
           </details>
           <details>
-            <summary>Legal moves and notation help</summary>
-            <p>UCI uses source and destination squares, with q, r, b or n for promotion; a drop is the piece letter, @ and the square, such as N@f3.</p>
+            <summary>Legal moves</summary>
             <p data-testid="variant-legal-moves">{read.legal_moves.join(', ') || 'No legal moves.'}</p>
           </details>
         </>}
@@ -300,31 +299,26 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         aria-busy={evaluation.state === 'loading'}>
         <h3>Engine evaluation</h3>
         <p className="visually-hidden">White perspective: positive favours White.</p>
-        {evaluation.state === 'loading' && <p role="status">Analysing current position… You can keep moving.</p>}
+        {evaluation.state === 'loading' && <p role="status">Analysing this position…</p>}
         {evaluation.state === 'error' && <>
           <p role="alert">{evaluation.message}</p>
           <Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>
         </>}
-        {evaluation.state === 'unsupported' && <p role="status">
-          {evaluation.message} You can still make moves and step through them here.
-        </p>}
-        {read?.outcome && <p>The game has ended; there is nothing to analyse.</p>}
+        {evaluation.state === 'unsupported' && <p role="status">{evaluation.message}</p>}
         {evaluation.state === 'ready' && <ol className="analysis-engine-lines">
           {evaluation.lines.map((line, index) => <li key={index}>
             <strong aria-label={`Line ${index + 1} evaluation ${evaluationLabel(line)}`}>{evaluationLabel(line)}</strong>
             <div className="working-actions" aria-label={`Engine line ${index + 1}`}>
               {line.moves.map((move, moveIndex) => <Button key={moveIndex}
-                aria-label={`Play line ${index + 1} through ${moveIndex + 1}: ${move.san}`}
+                aria-label={`Play line ${index + 1} to ${numberedMove(evaluation.fen, move.san, moveIndex)}`}
                 onClick={() => {
                   if (read?.fen !== evaluation.fen) return;
                   play(line.moves.slice(0, moveIndex + 1).map(item => item.uci));
-                }}><San>{move.san}</San></Button>)}
+                }}><San>{numberedMove(evaluation.fen, move.san, moveIndex)}</San></Button>)}
             </div>
           </li>)}
         </ol>}
-        <details className="review-rules"><summary>How this board works</summary>
-          <p>The engine lines need an engine that plays {VARIANT_NAMES[variant]}, such as Fairy-Stockfish.</p>
-          <p>Explanations, diagnosis, lessons and puzzles cover standard chess only.</p>
+        <details className="review-rules"><summary>How this works</summary>
           <p>A move from an earlier position replaces the moves after it.</p>
         </details>
       </section>
@@ -333,13 +327,13 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         <ol className="analysis-variations" aria-label="Move list">
           {moves.map((uci, index) => <li key={index}>
             <Button aria-current={selected === index + 1 ? 'step' : undefined}
-              onClick={() => goTo(index + 1)}>{index % 2 === 0 ? `${index / 2 + 1}. ` : ''}<San>{sans[index] ?? uci}</San></Button>
+              onClick={() => goTo(index + 1)}><San>{`${Math.floor(index / 2) + 1}${index % 2 ? '...' : '.'} ${sans[index] ?? uci}`}</San></Button>
           </li>)}
         </ol>
       </section>
       <section className="working-controls__section analysis-fen">
         <h3>Enter a move</h3>
-        <p className="meta">UCI, such as e2e4, e7e8q, or a drop such as N@f3.</p>
+        <p className="meta">Enter the squares, such as e2e4, or drop a piece with N@f3.</p>
         <Field label="Move (UCI)" id="variant-move" type="text" value={moveInput}
           onChange={event => setMoveInput(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter') enterMove(); }} />

@@ -24,7 +24,7 @@ describe('fact sentence evidence', () => {
       onPreview={onPreview} />);
     // The fact's words stay beside the sentence.
     expect(screen.getByText(fact.detail!)).toBeVisible();
-    const show = screen.getByRole('button', { name: 'Show evidence' });
+    const show = screen.getByRole('button', { name: 'Show on the board' });
     expect(show).toHaveAccessibleDescription(fact.text);
     fireEvent.click(show);
     expect(onPreview).toHaveBeenCalledWith([], fact, [
@@ -34,9 +34,9 @@ describe('fact sentence evidence', () => {
 
     view.rerender(<ExplanationSentences sentences={[fact]} selected={fact} label="Lesson evidence" returnLabel="Return to lesson"
       onPreview={onPreview} />);
-    const hide = screen.getByRole('button', { name: 'Hide evidence' });
+    const hide = screen.getByRole('button', { name: 'Hide on the board' });
     expect(hide).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent('The position is shown with c6, e5 marked.');
+    expect(screen.getByRole('status')).toHaveTextContent('Marked squares: c6, e5.');
     fireEvent.click(screen.getByRole('button', { name: 'Return to lesson' }));
     expect(onPreview).toHaveBeenLastCalledWith(null);
     expect(hide).toHaveFocus();
@@ -47,8 +47,7 @@ describe('fact sentence evidence', () => {
     const plain = { ...fact, squares: [] };
     render(<ExplanationSentences sentences={[plain]} selected={plain} label="Lesson evidence" returnLabel="Return to lesson"
       onPreview={onPreview} />);
-    expect(screen.getByRole('status')).toHaveTextContent('The position is shown.');
-    fireEvent.click(screen.getByRole('button', { name: 'Hide evidence' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide on the board' }));
     expect(onPreview).toHaveBeenCalledWith(null);
   });
 });
@@ -58,7 +57,7 @@ describe('sentence premises', () => {
     const onPreview = vi.fn();
     render(<ExplanationSentences sentences={[capture]} selected={capture} label="Lesson evidence" returnLabel="Return to lesson"
       onPreview={onPreview} />);
-    const premises = screen.getByRole('list', { name: 'Evidence behind this sentence' });
+    const premises = screen.getByRole('list', { name: 'Positions to show on the board' });
     const line = screen.getByRole('button', { name: 'The engine’s line' });
     const score = screen.getByRole('button', { name: 'The score before your move' });
     expect(premises).toContainElement(score);
@@ -72,7 +71,6 @@ describe('sentence premises', () => {
     expect(onPreview).toHaveBeenLastCalledWith([], capture, []);
     expect(score).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText(before)).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('The position is shown.');
     expect(screen.queryByRole('group', { name: 'Example: Lesson evidence' })).not.toBeInTheDocument();
 
     fireEvent.click(line);
@@ -85,6 +83,6 @@ describe('sentence premises', () => {
   it('shows no list for a sentence with a single piece of evidence', () => {
     render(<ExplanationSentences sentences={[fact]} selected={fact} label="Lesson evidence" returnLabel="Return to lesson"
       onPreview={vi.fn()} />);
-    expect(screen.queryByRole('list', { name: 'Evidence behind this sentence' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Positions to show on the board' })).not.toBeInTheDocument();
   });
 });

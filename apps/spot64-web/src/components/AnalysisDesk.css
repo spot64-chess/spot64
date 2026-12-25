@@ -73,10 +73,10 @@
 }
 /* Three columns: nothing on the desk needs the page to scroll. The panel has its own scroll. */
 @media (min-width: 1280px) {
-  .app-canvas .analysis-desk.board-workspace:not([data-panel='beside'], :has([aria-label^='Retry key moment']:not([hidden]))) { grid-template-columns: minmax(248px, 1fr) minmax(0, calc(max(380px, min(var(--board-max), calc(var(--board-available-height, 800px) - var(--under-board)), calc(100vw - 840px))) + var(--bar) + var(--space-2))) minmax(344px, 1.5fr); }
-  .analysis-desk:not([data-panel='beside'], :has([aria-label^='Retry key moment']:not([hidden]))) > .analysis-desk__panel { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); max-height: var(--desk-panes); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); padding-inline-end: 4px; }
+  .app-canvas .analysis-desk.board-workspace:not([data-panel='beside'], :has([data-board-anchor]:not([hidden]))) { grid-template-columns: minmax(248px, 1fr) minmax(0, calc(max(380px, min(var(--board-max), calc(var(--board-available-height, 800px) - var(--under-board)), calc(100vw - 840px))) + var(--bar) + var(--space-2))) minmax(344px, 1.5fr); }
+  .analysis-desk:not([data-panel='beside'], :has([data-board-anchor]:not([hidden]))) > .analysis-desk__panel { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); max-height: var(--desk-panes); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); padding-inline-end: 4px; }
   .analysis-desk > .analysis-desk__panel > * { min-width: 0; }
-  .analysis-desk:not([data-panel='beside'], :has([aria-label^='Retry key moment']:not([hidden]))) > .analysis-desk__panel > .analysis-health { order: 0; }
+  .analysis-desk:not([data-panel='beside'], :has([data-board-anchor]:not([hidden]))) > .analysis-desk__panel > .analysis-health { order: 0; }
   .app-canvas:has(.analysis-desk) > .section-nav { margin-bottom: calc(-48px); position: relative; z-index: 1; }
   .app-canvas:has(.analysis-desk) > .section-nav button { min-height: 36px; }
   .analysis-screen:has(.analysis-desk) > .analysis-header { min-height: 48px; }

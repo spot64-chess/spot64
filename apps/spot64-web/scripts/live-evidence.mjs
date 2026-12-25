@@ -61,7 +61,7 @@ try {
       await page.getByTestId('coach-mode-toggle').uncheck();
       await expect(page.getByTestId('start-btn')).toBeEnabled();
       await page.getByTestId('start-btn').click();
-      await expect(page.getByTestId('session-info')).toContainText('Status: active');
+      await expect(page.getByTestId('chessground-board')).toBeVisible();
       const move = page.getByRole('textbox', { name: 'Move (UCI or SAN)', exact: true });
       await expect(move).toBeEnabled();
       await move.fill('e2e4');

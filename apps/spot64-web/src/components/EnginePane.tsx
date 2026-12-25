@@ -1,3 +1,4 @@
+import { numberedMove } from '../labels';
 import { useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { Chess } from 'chess.js';
 import type { PositionExplanationClaim, SentenceEvidence, Visualization } from '../api/types';
@@ -25,11 +26,6 @@ interface Props {
 
 const engineLineId = (index: number) => `line-${index + 1}`;
 
-const explanationSources = {
-  template: 'Template explanation from the engine lines.',
-  narrator: 'Your model chose the wording. Spot64 supplied the facts from the engine lines and board.',
-  mixed: 'Your model chose some wording. Other lines use the built-in wording. Spot64 supplied the facts from the engine lines and board.',
-};
 
 /** "12." before a White move, and "12…" when a line opens with Black. */
 function moveNumber(fen: string, index: number): string | null {
@@ -105,10 +101,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinn
     <p className="visually-hidden">White perspective: positive favours White; negative favours Black. M means mate.</p>
     <p id={keysHint} className="visually-hidden">The left and right arrow keys move along a line.</p>
     <div className="analysis-engine__body">
-      {evaluation.state === 'off' && <p className="visually-hidden">The engine is off.</p>}
-      {evaluation.state === 'loading' && <p role="status" className="analysis-engine__note">{evaluation.waiting
-        ? 'Waiting for the engine to finish the previous position…'
-        : 'Analysing current position… You can keep moving.'}</p>}
+      {evaluation.state === 'loading' && <p role="status" className="analysis-engine__note">Analysing this position…</p>}
       {evaluation.state === 'error' && <div className="analysis-engine__error">
         <p role="alert">{evaluation.busy ? 'The engine is still busy or unavailable. ' : ''}{evaluation.message}</p>
         {evaluation.retryable && <Button onClick={engine.retry}>Retry</Button>}
@@ -127,7 +120,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinn
                 {number && <span className="engine-line__number" aria-hidden="true">{number}</span>}
                 <Button className={cites(index, moveIndex) ? 'analysis-line-move--cited' : ''}
                   data-cited={cites(index, moveIndex) ? 'true' : undefined}
-                  aria-label={`Play line ${index + 1} through ${moveIndex + 1}: ${move.san}`}
+                  aria-label={`Play line ${index + 1} to ${numberedMove(fen, move.san, moveIndex)}`}
                   tabIndex={moveIndex === (lineStops[index] ?? 0) ? 0 : -1}
                   onMouseEnter={() => { if (!pinnedSentence) onPreview(prefix(), selected); }}
                   onFocus={() => {
@@ -189,10 +182,9 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinn
               </li>;
             })}
           </ol>
-          <p className="analysis-line-explanation__source">
-            {explanationSources[result.source]}
-            {' '}Select a line label to preview it.
-          </p>
+          {result.source !== 'template' && <p className="analysis-line-explanation__source">
+            {result.source === 'mixed' ? 'Some lines are written by your local model' : 'Written by your local model'}
+          </p>}
         </>}
       </section>}
     </div>

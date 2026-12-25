@@ -221,9 +221,9 @@ describe('CoachBoard', () => {
 
   it('keeps controlled replay read-only for both entry and pointer', async () => {
     const onMove = vi.fn();
-    render(<CoachBoard fen={new Chess().fen()} pgn="1. e4 e5 *" selectedPly={1} onMove={onMove} />);
+    render(<CoachBoard fen={new Chess().fen()} pgn="1. e4 e5 *" selectedPly={1} positionLabel="1. e4." onMove={onMove} />);
     expect(screen.queryByRole('textbox', { name: 'Move (UCI or SAN)' })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Review position 1. Black to move.');
+    expect(screen.getByRole('status')).toHaveTextContent('1. e4. Black to move.');
     await move('e7', 'e5');
     expect(onMove).not.toHaveBeenCalled();
   });
@@ -233,16 +233,16 @@ describe('CoachBoard', () => {
     for (const san of ['Nf3', 'Nf6', 'Ng1', 'Ng8', 'Nf3', 'Nf6', 'Ng1', 'Ng8']) game.move(san);
     const props = { fen: new Chess().fen(), pgn: game.pgn(), editableReplay, onMove: vi.fn() };
     const view = render(<CoachBoard {...props} selectedPly={8} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Review position 8. Draw.');
+    expect(screen.getByRole('status')).toHaveTextContent('Draw.');
 
     view.rerender(<CoachBoard {...props} selectedPly={4} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Review position 4. White to move.');
+    expect(screen.getByRole('status')).toHaveTextContent('White to move.');
     expect(screen.getByRole('status')).not.toHaveTextContent('Draw.');
 
     view.rerender(<CoachBoard {...props} selectedPly={0} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Review position 0. White to move.');
+    expect(screen.getByRole('status')).toHaveTextContent('White to move.');
     view.rerender(<CoachBoard {...props} selectedPly={8} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Review position 8. Draw.');
+    expect(screen.getByRole('status')).toHaveTextContent('Draw.');
   });
 
   it('edits only the selected position when controlled replay explicitly opts in', async () => {
@@ -279,12 +279,12 @@ describe('accessible board announcements and focus', () => {
     expect(screen.getByRole('status')).toHaveTextContent('White played e4. Black to move.');
 
     view.rerender(<CoachBoard editableReplay fen={initial} pgn={game.pgn()} selectedPly={0} onMove={onMove} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Review position 0. White to move.');
+    expect(screen.getByRole('status')).toHaveTextContent('White to move.');
     expect(screen.getByRole('status')).not.toHaveTextContent('played e4');
 
     game.move('e5');
     view.rerender(<CoachBoard editableReplay fen={initial} pgn={game.pgn()} selectedPly={2} onMove={onMove} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Review position 2. White to move.');
+    expect(screen.getByRole('status')).toHaveTextContent('White to move.');
     expect(screen.getByRole('status')).not.toHaveTextContent('played e4');
 
     view.rerender(<CoachBoard editableReplay fen={game.fen()} pgn="" selectedPly={0} onMove={onMove} />);

@@ -88,7 +88,7 @@ test('Review uses the move list layout and size saved in Settings', async ({ pag
   await expect(moves.locator('.notation-head')).toHaveCount(0);
   await moves.getByTestId('review-move-3').click();
   const note = moves.locator('.review-move-note p');
-  await expect(note).toContainText('No skill credit');
+  await expect(note).toContainText('Your move');
   expect(await note.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 

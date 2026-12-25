@@ -217,21 +217,21 @@ test.describe('review and analysis', () => {
 
   test('review and review-retry', async ({ page, data }, info) => {
     await page.goto(`/games/${data.games[0]}/analysis?ply=20`);
-    await expect(page.getByRole('heading', { name: 'Key moments', exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('heading', { name: 'Your mistakes', exact: true })).toBeVisible({ timeout: 60_000 });
     await photograph(page, info, 'review');
     const retry = page.locator('main [aria-expanded="false"]').filter({ hasText: /retry/i }).first();
     await retry.click();
-    await expect(page.getByRole('region', { name: /Retry key moment/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: /^Retry \d/ })).toBeVisible();
     await photograph(page, info, 'review-retry');
   });
 
   test('review-only-move', async ({ page, data }, info) => {
     // The third seeded game has only-moves; select the first and open the rule behind it.
     await page.goto(`/games/${data.games[2]}/analysis`);
-    await expect(page.getByTestId('review-only-moves')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('review-accuracy')).toBeVisible({ timeout: 60_000 });
     await page.locator('button[data-testid^="review-move-"]').filter({ hasText: '□' }).first().click();
     await expect(page.getByText(/· Only move/).filter({ visible: true }).first()).toBeVisible();
-    const rule = page.getByText('How only moves are found');
+    const rule = page.getByText('How this works');
     await rule.click();
     await rule.scrollIntoViewIfNeeded();
     await photograph(page, info, 'review-only-move');

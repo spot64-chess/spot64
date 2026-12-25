@@ -19,9 +19,9 @@ Pick one of eight relative bot levels, a colour and an optional clock. Untimed g
 
 ### Turn a reviewed mistake into practice
 
-Replay every move with Spot64 accuracy and coverage, an evaluation graph, and up to three trusted key moments to retry. Daily Training brings your eligible lessons back on a review schedule, through hints to a server-verified answer. The Analysis Board also lets you explore up to three engine lines and save variations as PGN.
+Replay every move with your accuracy, an evaluation graph and up to three mistakes to retry. Daily Training brings your eligible lessons back on a review schedule, through hints to a server-verified answer. The Analysis Board also lets you explore up to three engine lines and save variations as PGN.
 
-![Game review shows the board, move list and evaluation for a key moment.](../assets/screenshot-game-review.png)
+![Game review shows the board, move list and evaluation for a mistake.](../assets/screenshot-game-review.png)
 
 ![The Analysis Board shows a position and its engine continuations.](../assets/screenshot-analysis-board.png)
 
@@ -36,7 +36,7 @@ Solve multi-move puzzles from the free Lichess puzzle database. Spot64 keeps a s
 | Eight bot levels; untimed or 1+0, 3+2, 5+0 and 10+5 | Engine-checked lessons; FSRS-scheduled lesson and eligible puzzle reviews | Game insights by phase, colour and opening; clock-pressure coverage when available |
 | Three-step hints, Candidates and opt-in blunder guard | **Safe or blunder**: choose a sound move over your played mistake | Recurring patterns with source positions, game counts and scored coverage |
 | **Review → Import games**: Lichess/Chess.com username or PGN | **Convert the win**: separate sparring from eligible review positions | Before/after pattern recurrence with game/move counts, intervals and insufficient-data states—not a causal claim |
-| Per-move review, key moments and an Analysis Board with engine lines | Daily puzzles, theme runs, missed-puzzle retries and a separate puzzle rating | Daily goals, calendar streaks, named skills and bot results by level and time control, excluding assisted games |
+| Per-move review, mistakes to retry and an Analysis Board with engine lines | Daily puzzles, theme runs, missed-puzzle retries and a separate puzzle rating | Daily goals, calendar streaks, named skills and bot results by level and time control, excluding assisted games |
 | Premoves, annotations, keyboard moves and board appearance choices | Import a repertoire PGN, practise due decisions and compare imported-game deviations | Download a local coach packet with a pattern summary and annotated PGN evidence |
 
 **Library → Community lesson packs** installs local JSON packs and re-verifies their solver moves with your engine. Pack play **never changes progress or review schedules**; keep the original files because player exports exclude packs. Optional [Maia opponents](maia.md) require operator-provided weights.

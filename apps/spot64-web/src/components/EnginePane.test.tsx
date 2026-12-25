@@ -35,7 +35,7 @@ describe('EnginePane example', () => {
     expect(onPreview).toHaveBeenLastCalledWith(CLAIM.moves);
     fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
     expect(onPreview).toHaveBeenLastCalledWith(['e2e4']);
-    const move = screen.getByRole('button', { name: 'Play line 1 through 2: e5' });
+    const move = screen.getByRole('button', { name: 'Play line 1 to 1... e5' });
     fireEvent.mouseEnter(move);
     expect(onPreview).toHaveBeenLastCalledWith(['e2e4', 'e7e5']);
     fireEvent.mouseLeave(move.closest('ol')!);

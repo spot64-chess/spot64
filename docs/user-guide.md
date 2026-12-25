@@ -144,7 +144,7 @@ Coach shows ratings for students who share their progress.
 - Use the board's labelled move field for strict UCI (`e2e4`, `e1g1`, `e7e8n`) or canonical English SAN (`e4`, `Nf3`, `O-O`). UCI is trimmed and lowercased; SAN is trimmed but case-sensitive and must match the generated legal notation, including disambiguation, capture, check or mate suffixes. Ambiguous `Nd2` is rejected when `Nbd2` is required. Non-English SAN piece letters are not supported.
 - Submit a legal move with Enter or the submit button. Illegal/ambiguous input announces an error without spending a server attempt. Promotion without a UCI piece suffix opens the promotion picker on the board with focus on the queen; the arrow keys move between the pieces, and Escape takes the move back without playing, so you can correct the entry. Input stays unavailable during opponent turns, pending requests, promotion and read-only replay/line previews. Pointer drag and source/destination taps remain available.
 - Hints announce their revealed step. Candidate previews are study-only: return to the game position before moving. **Close hints** or Escape inside the hint panel clears the preview and restores the Hint control. Lesson hints and server feedback are announced separately from graphical annotations; arrows/highlights have coordinate-based text equivalents.
-- In Review, use move buttons, replay controls or keyboard graph points (Enter/Space; Left/Right changes ply). The move list is the full-size touch/keyboard equivalent of the graph's small points; labelled bands and key moments do not rely on colour. **Retry this moment** opens a named region; **Close retry**, **Finish Review**, or Escape inside it returns focus to the opener (or review heading if attempts exhausted). Imported lesson review similarly returns to its Review button. Famous Game study keeps its board read-only; use its separate prediction field for UCI/SAN.
+- In Review, use the move list, replay buttons or graph. Press Enter or Space to select a graph point. **Retry** opens the position before the move. Close it with **Close retry**, **Finish retry** or Escape. Focus returns to **Retry**, or to the review heading if no tries remain. In Import, closing a retry returns focus to its **Review** button. In Famous Games, use the separate prediction field to enter a move.
 - These controls cover Play, Review/owned analysis, free Analysis, Daily Training, Puzzles, Opening Explorer, Your repertoires and Famous games. Today, Library, Import, Profile, Coach and onboarding use the same navigation, labels, focus and responsive shell. At narrow widths/zoom controls and text reflow rather than requiring horizontal scrolling in the document or main area; the two-dimensional board fits its container. Reduced-motion preference disables decorative animation/transitions.
 
 **Acceptance limits:** WCAG 2.2 AA is the target across shipped routes, not a certification. The human macOS Safari/VoiceOver position, move, promotion, hint, review and puzzle pass is **pending owner observation**. Keyboard/role-name and emulated touch/reflow checks do not substitute for that pass or establish support for every screen reader, real iPhone or browser. Record actual OS/Safari/VoiceOver versions and results before treating assistive-technology acceptance as complete; no unavailable AT results are claimed.
@@ -222,10 +222,10 @@ Run `uv run python -m spot64.learning.evaluation.hint_coverage` to report tactic
 ## Import and analyse a PGN
 
 1. Open **Review → Import games** (or **Library → Import games**).
-2. Paste a game, choose **Your side** (White or Black), and import it as the active player. A matching PGN player id or display name pre-selects your side. Lessons and profile observations use only your moves; older games without a stored side cannot be analysed. Pasting the same game again for the same side (every tag and move the same) does not import it twice: the page says "This game is already in your games." with **Open the saved game**. The same moves for your other side, or with a different event, round or date, are a new game.
-3. Open **Review**, select the imported game, then select **Analyse game** when it has not already been analysed.
-4. The import screen starts the analysis itself and shows its progress, then the learning opportunities it found. In **Review**, the move list and graph fill in as moves are checked. You can replay the game while it runs. Accuracy and key moments appear automatically when the analysis finishes. If it stops early, select **Analyse again**.
-5. Replay every move on the analysis board, including unflagged moves and the final position. Select a move, a graph point or a key-moment marker to keep the board and move list linked. **Autoplay** plays the game by itself at the speed on the button beside it, which Spot64 remembers: **1×** (1.4 seconds a move), **2×**, or **Auto**, which plays quiet moves at 2×, slows to 1× for the move into a turning point and stops there. Turning points are mistakes and blunders by either side, only-moves by either side, key moments, good moments, moves that change White's chance of winning by 15 points or more, and the final position. An only-move is the engine's best move when the second-best move loses 30 points or more of the chance of winning; analysis finds them with a second engine line for every position, the move list marks them □, and the summary counts yours. When an analysis has no second engine line, for example a game analysed before only-moves existed, the summary shows **Unavailable for this analysis**. Analysis keeps at most five lessons at distinct source positions, ranked by win-probability loss and diagnostic confidence, with a penalty for skills already represented by kept lessons. A deeper source search can discard a flagged move when the move actually played is sound; lower-ranked mistakes then fill the available slots without a skill penalty for discarded candidates. Only kept lessons have review schedules; evidence and profile observations still include all diagnosed owner opportunities.
+2. Paste a game or choose a PGN file. Choose **Your side** and select **Import PGN**. If the game is already saved, choose **Open the saved game**.
+3. Open **Review** and select the game. Choose **Analyse game** if the button appears.
+4. Import shows how many games you added and lists **Your mistakes** when they are ready. In Review, you can replay the game while the move list and graph fill in.
+5. Select a move, a graph point or a retry marker to see the position. **Autoplay** uses the speed you choose: **1×**, **2×** or **Auto**. **Auto** slows down for important moves and stops at them. □ marks an only move.
 
 PGN analysis progress arrives through a live authenticated stream. Leaving Import or Review stops its listener without cancelling the saved analysis job. Import reports a disconnected stream or too many open streams; Review reconnects and checks the job's status while it waits. Deleting the player closes their open analysis streams.
 
@@ -242,15 +242,6 @@ For a deterministic manual diagnosis walkthrough, import this game:
 
 The analysis identifies the hanging queen as `board_awareness.hanging_piece`. Lesson answers depend on the engine analysis, not a hard-coded move.
 
-### Good move credit
-
-Review lists credited moves with a plain-language proof and a button selecting their ply on the board. Each owner move also shows credit or its exclusion reason. A credit updates the score Daily Training uses to choose lessons; Profile does not show that score.
-
-Credit is deliberately conservative: only a newly tracked, completed game's scored sound owner move that exactly matches the stored first engine line can qualify. Supported tactics are profitable captures (not while in check, not mere recaptures restoring material, with a known preceding move) and checks whose legal line proves material gain or a positive mate score. Capture takes precedence when both apply. Each player/game/canonical source/skill earns at most one +1 success update; repeated positions cannot farm credit. A player earns at most **two credits per skill per game**. When more qualify, proven mate comes first; otherwise higher proven net capture gain or checking-line material gain comes first, then the earliest ply. Other qualifying moves show **“per-game credit cap reached”**. Archives exceeding two credits for one player/game/skill are rejected rather than silently trimmed. Same-source lessons, attempts and failed observations exclude positive credit rather than changing existing failure or practice semantics.
-
-“No in-app hint” means only that Spot64 recorded no hint at that source; external assistance cannot be established. Imported games, old archives and unknown assistance history do not establish eligibility. Coach mode, custom-FEN starts (“started from a studied position”), hinted sources and analysis performed before the game ended receive no positive credit. Review reads and review-only backfill never award it later. Other lesson practice and hinted half-credit are unchanged.
-
-Not every good move earns credit. Unsupported, untrusted, retired or incomplete proofs earn none. Low-budget engine lines are coarse evidence, not measured improvement, a playing-strength rating or an independently validated positive-tactic precision claim.
 
 ### Back up before upgrading or rolling back
 
@@ -260,7 +251,7 @@ The desktop app refuses to downgrade a live database, and a release from before 
 
 ### When a mistake says provisional
 
-Spot64 checked how often it names a mistake correctly, separately for each engine. The engines it comes with passed for every kind of mistake it names. If you chose another engine or version, or an old analysis doesn't say which engine made it, the mistake's name ends in **(provisional)**: it may be wrong more often. Its lesson and practice work as usual. [Which engines were checked](engines.md#which-engines-diagnoses-are-measured).
+A mistake or a pattern can end in **(provisional)** if the engine that found it has not passed Spot64’s check. You can still practise its lesson. [Which engines were checked](engines.md#which-engines-diagnoses-are-measured).
 
 ### Measure diagnosis precision offline
 
@@ -293,7 +284,7 @@ Open **Train** after one or more owned games have generated eligible lessons. **
 - Opening Explorer missions are checked on the board and not recorded, so they do not change this profile path.
 - An empty training screen means Spot64 has no eligible owned lesson for the active player; lessons appear once a played or imported game has been reviewed.
 
-Choose **Show evidence** beside a lesson sentence to see the position or line it describes. Use **Previous move** and **Next move** to step through a line. **Hide evidence** closes the example. Choose **Return to lesson** to restore your board without changing your answer or spending a try.
+When a saved lesson's explanation is visible, choose **Show on the board** next to a sentence to open the moves that support it. The example starts paused at the checked position. Use **Previous move** and **Next move** to step through it; with reduced motion, these replace automatic play. **Return to lesson** restores your board without changing your answer or spending a try. A checked fact without a line shows its detail beside the sentence, and its **Show on the board** puts the position the fact describes on the board, with no moves to play. A sentence that rests on more than one piece of evidence lists each one under **Show on the board**, for example the mating line and the position before your move; choose one to show its moves or its position on the board. The one that matches the sentence is shown first. A sentence without evidence has no button. Text written by your local model says so.
 
 Select **Safe or blunder** to choose between the move you actually played and a good move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. The three-try limit is shared with other training modes. Spot64 offers the drill only when the endgame tables or saved engine analysis can show that your game move was worse. It does not start a new engine search to find a drill. Already-exhausted, retired, unsupported or ambiguous positions are not offered.
 
@@ -317,7 +308,7 @@ Today shows recurring diagnoses when there is a pattern to practise; Profile alw
 
 **See the cost of these moves** adds up the winning chances the scored moves lost, and says how many of the moves have a score. It is a description of a few of your moves, not of every mistake in your games: Spot64 keeps at most five lessons a game.
 
-Each supporting link opens your owned Review at that move. The pattern supplies its diagnosis template; only Review's existing top-three key moments supply a detailed explanation or retry there. Other supporting moves remain inspectable without expanding that limit. Linked coaches can see the pattern, observed cost and coverage, but receive no student Review or practice actions.
+Each supporting link opens your owned Review at that move. The pattern supplies its diagnosis template; the moves in **Your mistakes** have an explanation and may offer **Retry**. Other supporting moves remain inspectable without expanding that limit. Linked coaches can see the pattern, observed cost and coverage, but receive no student Review or practice actions.
 
 Pattern practice tries available same-code **Your mistakes** retries, then a mapped **Theme** puzzle run as unrated related practice, not diagnosis or mastery evidence. When related supply is unavailable or exhausted, the plain Daily link says **may be unrelated**. It does not select or reorder today's slots, regenerate the set, or extend retry budgets. Failure observations, practice results and capped positive game-move credit remain distinct.
 
@@ -661,7 +652,7 @@ historical awards under new policy or refreshed catalog ratings.
 
 ## Review games and content
 
-In **Key moments**, the same [lesson evidence controls](#train-from-diagnosed-positions) preview the example on the review board, including the list of evidence behind a sentence that rests on more than one piece. **Return to game** restores the move you were reviewing.
+In **Your mistakes**, **Show on the board** previews the line. **Return to game** restores the selected position.
 
 - **Review → Your games** lists player-owned played and imported games. Every game has an analysis deep link.
 - **Review → Analysis board** distinguishes a game that has not been analysed, an analysis in progress or failed, and an analysed game with per-move review. A move can have a review score without a trusted lesson.
@@ -702,7 +693,7 @@ Use **First**, **Previous**, **Next**, **Last**, the board move list or **Variat
 
 The analysis stays while the browser tab or app window is open: leaving the Analysis board, opening it again or reloading the page brings back the moves, variations, symbols, comments and selected move. Closing the tab ends it, and **Settings → Reset learning progress** clears it. It is kept only in this tab and never sent to the server.
 
-**Load FEN** validates the candidate on the server before replacing the tree; the existing board stays usable in the meantime. A valid position starts a new tree, even if the engine is busy: the board then asks the engine again as it does after a move. The note under the field reminds you that loading replaces the current moves. An invalid FEN, authorization error or network failure leaves the tree intact, and the message shows beside the FEN field. Moving or selecting another position cancels a pending load. Analysis runs in a bounded server search, one position at a time, and the board stays usable while it is evaluating. If the engine is still busy with the previous position, the engine panel says "Waiting for the engine to finish the previous position…" and asks again by itself three times over about four seconds; only then does it say the engine is still busy or unavailable, with the server's reason, and offer **Retry**. An engine that cannot analyse at all is reported at once. Ended positions have no legal continuation; the engine panel says how the game ended. Free analysis does not record live-game hint assistance or award learning progress. Owned-game review and puzzle replay remain read-only.
+**Load FEN** replaces the current moves with the position you enter. If the position cannot load, your moves stay on the board. You can keep moving while the engine analyses the position. If the engine is still busy after trying again, select **Retry**.
 
 If your profile asks for more lines than the engine supports, the engine panel
 shows both counts and asks you to choose a profile within the limit. Open
@@ -741,21 +732,21 @@ Below the engine lines, select **Explain lines** to have the current position's 
 
 Each claim names its line. Hover over a claim or focus its line label to highlight the moves it cites. Select the line label to keep its moves highlighted even when the pointer passes over another claim. Select it again to clear the highlight. In Game Review, selecting a game move or opening another replay also clears the selection. Numerical scores in the wording use White’s perspective, just like the engine rows. Moving to another position discards the explanation.
 
-Every sentence shows where it comes from. A sentence the engine line proves has **Show evidence**: it opens the fact behind that sentence and an example of just the moves it describes, paused at its start on the board, and **Return to position** (or **Return to game** in Game Review) puts the board back where it was. A sentence that states a fact about the position also has **Show evidence**: it shows that position on the board without moves, with the squares the fact names marked when Spot64 knows them (in Game Review, the piece and the weak square it can use), and the same return button puts the board back. A lead-in such as "Look at the position after the move." is marked **Advice**; it is not an engine finding. A sentence whose proof could not be recovered says **Evidence unavailable** and has no example. Game Review links each sentence of a played or preferred line to that line, replayed from the position before your move. With reduced motion turned on, an evidence example has no **Play example**; step through it with **Previous move** and **Next move**.
+**Show on the board** opens an example at the position the sentence describes. Squares named in a fact may be marked on the board even when there are no moves to play. Choose **Return to position** in Analysis or **Return to game** in Review to put the board back. A sentence without **Show on the board** has no example to play. With reduced motion on, use **Previous move** and **Next move** to step through it.
 
-Each candidate gets one explanation. Stockfish supplies the line and score, and Spot64 checks the board and writes the chess facts. An optional narrator chooses from wordings offered for that candidate. If its choice is missing or unusable, the board keeps the built-in wording for that entry. The panel identifies the wording source. A model explanation can take tens of seconds; the board stays usable while it runs. Moving to another position discards the running explanation, and the new position shows no explanation until you select **Explain lines** again. Spot64 runs one model explanation at a time for each player: selecting **Explain lines** again stops the model's work on the previous request, and that request, for example in another tab, returns an error saying a newer request replaced it. The explanation uses the same bounded search as the engine lines, so a busy engine returns an error and **Explain lines** can be selected again.
+Each line gets one explanation. **Written by your local model** appears when your model supplied the wording. **Some lines are written by your local model** appears when some use the built-in wording. You can keep moving while an explanation is prepared. Moving to another position clears it.
 
 The API is `POST /v1/analysis/position/explanation` with `player_id`, `fen` and optional `multipv` (1 up to the hint MultiPV, default 3), `nodes` (up to the hint node budget) and `depth`; a larger budget is rejected with 422, an ended position with 409. Explanations cover standard chess only: a request with any other `variant` is rejected with 422.
 
 ### Chess variants on the Analysis board
 
-Pick a **Variant** above the Analysis board (crazyhouse, three-check, atomic, antichess, king of the hill, horde or racing kings) and select **Open … board**. The Standard board keeps its moves while a variant board is open; a variant board starts from the variant's start position each time it is opened. The server applies the variant's rules: the board offers only its legal moves, shows whose move it is, check, and how the game ended. Crazyhouse shows each side's **Pieces in hand**: select a piece, then a square, to drop it, or type the drop as UCI (`N@f3`). Three-check shows how many checks each side still needs. Enter moves on the board or with **Move (UCI)**; a move from an earlier position replaces the moves after it. While the next position loads, the board takes no move. **Read board position** lists every occupied square and **Legal moves and notation help** lists the legal moves in UCI, drops included, so the board can be used without seeing it.
+Pick a **Variant** above the Analysis board and open its board. Your moves stay on the Standard board. Other boards start again when you reopen them. In Crazyhouse, select a piece under **Pieces in hand**, then choose a square to drop it. Three-check shows how many checks each side still needs. Enter moves on the board or in **Move (UCI)**. **Read board position** lists occupied squares. **Legal moves** lists your choices, including drops.
 
-Engine lines need an engine that plays the variant, such as Fairy-Stockfish (see `docs/engines.md`, "Chess variants"). With another engine the board still works, and the engine panel says which engine the variant needs and where to set it up, without a **Retry** that could not help. Explanations, diagnosis, lessons, puzzles and bot play cover standard chess only. An imported variant game is saved to Your Games, labelled with its variant and "not analysed".
+Engine lines need an engine that plays the variant, such as Fairy-Stockfish. You can still play through the game without engine lines. Imported variant games appear in Your Games.
 
 ### Move-by-move game review
 
-Select one of your scored moves and choose **Explain my move**. Both lines start just before your move. **You played** shows your move and how the engine would continue. **The engine preferred** shows its first choice when that differs. Each branch can show its own coaching idea. In Morphy–Barnes, the shorter saved line shows Black’s pawn reaching e2 with the rook behind it. Review points out that e1 is empty and the pawn is one move from promotion. You can see how far that line goes by replaying it. Open **Show moves on the board** under either explanation and select a move to see it on the board, or choose **Before your move** to compare the starting position. Each explanation also has example controls ([Watch an example](#watch-an-example)); **Return to game** puts the game position back.
+Select one of your scored moves and choose **Explain my move**. **You played** shows the line beginning with your move. **Better move** shows another line when one is available. Both start before your move. Open **Show moves on the board** and select a move to see it. **Before your move** takes you back to the starting position. **Return to game** restores the selected game position.
 
 On both **Explain my move** and **Analysis board → Explain lines**, the voice you choose in **Settings → Explanations** can change how a verified idea is worded. In Blackburne–Wilson, Black plays `19...Bxd1`. White can then check on e6. Here is how the same line reads in three voices.
 
@@ -767,34 +758,31 @@ On both **Explain my move** and **Analysis board → Explain lines**, the voice 
 
 All three explain why the square is weak. “After that move, no black pawn guards e6, and none can reach a square that guards it just by moving straight ahead.” You can replay both moves in every version. If the model is unavailable or its wording fails the check, Spot64 uses the built-in version.
 
-In **Settings → Moves and notation**, choose **Notation** for a running move list or **Score sheet** for side-by-side moves. Use **Notation size** to change the text size. In Game Review, a star marks a key moment. Read its explanation in **Key moments**.
+In **Settings → Moves and notation**, choose **Notation** for a running move list or **Score sheet** for side-by-side moves. Use **Notation size** to change the text size. In Game Review, a star marks a move you can retry. Read its explanation in **Your mistakes**.
 
-The board, move list, probability graph and key-moment markers share one selection. Use **Previous** and **Next** to step through the game, including the starting and final positions. On desktop, **First** and **Last** jump to either end. With a keyboard, press **Home** to return to the starting position. **Play from here** starts a new game from the selected position. **Copy FEN** and **Download PGN** export the selected position or replay. The graph always shows White's win probability, even when you played Black. Missing scores appear as gaps and hollow points, not 50% or zero loss.
+The board, move list, probability graph and retry markers share one selection. Use **Previous** and **Next** to step through the game, including the starting and final positions. On desktop, **First** and **Last** jump to either end. With a keyboard, press **Home** to return to the starting position. **Play from here** starts a new game from the selected position. **Copy FEN** and **Download PGN** export the selected position or replay. The graph always shows White's win probability, even when you played Black. Missing scores appear as gaps and hollow points, not 50% or zero loss.
 
 Spot64 scores only your stored owner-colour moves. Let `p_before` and `p_after` be the fast-pass win probabilities for the side to move before and after your move. The side to move switches, so your loss is:
 
 `L = clamp(p_before - (1 - p_after), 0, 1)`
 
-The Spot64 bands are **Sound** for `L ≤ 0.08`, **Inaccuracy** for `0.08 < L ≤ 0.15`, **Mistake** for `0.15 < L ≤ 0.30`, and **Blunder** above `0.30`. Missing either score makes an owner move **Unscored**, not sound. Opponent moves are labelled separately and never enter your accuracy.
+In the move list, ?! marks an inaccuracy, ? marks a mistake, and ?? marks a blunder. A move with no score has no grade. Opponent moves do not count towards your accuracy.
 
-**Spot64 accuracy** is `100 * (1 - mean(L))` over scored owner moves only. It is unavailable when no owner move is scored. Read it beside **Coverage** (scored owner moves / all owner moves) and the Sound, Inaccuracy, Mistake, Blunder and Unscored counts; these counts cover your moves, not your opponent's. Older games with unknown owner colour remain explicit: no inferred colour, owner bands, accuracy or learning attribution.
+The grade follows the winning chance a move gave away: more than 8 points is an **inaccuracy**, more than 15 a **mistake** and more than 30 a **blunder**.
 
-These are coarse **10,000-node fast-pass** estimates, not Elo estimates or a validated measure of improvement. Deeper lesson searches do not replace the fast-pass accuracy inputs. When local endgame tables cover the positions before and after a move, the move panel shows **Exact**: what the player making the move could achieve before and after it, such as **Exact: winning → drawn**. The tables show when a draw needs to be claimed under the fifty-move rule. If the tables show a move gave away the result but the engine rated it sound or only an inaccuracy, or the tables show it kept the result but the engine rated it a mistake or blunder, review explains the difference. The exact result does not change your scores, bands or accuracy. Exact checkmate and automatic draws can still appear at the final position; resigning or claiming a draw does not overwrite the engine score.
+**Accuracy** is 100 minus the average of what your checked moves gave away, so a perfect game scores 100%. It uses only your checked moves. **Inaccuracies**, **Mistakes** and **Blunders** count your moves in each grade. If the score is missing, you see **Accuracy needs more checked moves**. A game that doesn’t say which side you played has no accuracy or mistakes; you can still replay it.
 
-When the local tables do not cover a move whose positions have at most seven pieces and no castling rights, the move panel offers **Look up the exact result online**. Only that button sends the positions to a public endgame table service, one move at a time; the answer shows as **Exact (online)** and is not saved. If the service cannot be reached or holds no result, the panel says so and you can try again.
+When local endgame tables cover the positions before and after a move, **Exact** shows what the player making it can achieve. For example, **Exact: winning → drawn** means the move lets the opponent draw. The exact result does not change the grade or accuracy.
 
-For an older completed analysis without move-review rows, select **Backfill review scores** explicitly. Merely opening the review never searches the engine. Backfill runs one same-budget review-only pass and writes only review rows and position/analysis provenance: no extra learning writes to evidence, diagnoses, observations, lessons or skill state. The subsequent review read may reverify lessons from stored analysis and create an owned retry study session, without an engine search or new lessons.
+When the local tables do not cover a move whose positions have at most seven pieces and no castling rights, the move panel offers **Send this move’s positions to look up the result online**. Only that button sends the positions to a public endgame table service, one move at a time; the answer shows as **Exact (online)** and is not saved. If the service cannot be reached or holds no result, the panel says so and you can try again.
 
-Up to three key moments explain one trusted cause each, rather than diagnosing every scored error. **Retry this moment** restores the position before that move and uses the same lesson attempt endpoint and three-step hint ladder as Daily Training. The displayed attempts used/remaining are lifetime counts shared with training; reopening a retry does not reset them. Hinted success keeps half credit. Exhausted moments show the explanation and accepted moves, with no further retry.
+Choose **Check missing moves** if an older review has no move scores.
 
-**Key good moments** separately highlights up to three owner moves with a pure,
-legally replayed stored tactical proof, ranked mate first, then material gain and
-ply. Imported games qualify. Selecting a highlight loads the actual position
-after that move; the existing mistake lessons and retries remain unchanged.
-Highlights are display-only: no engine search, skill award, assistance claim or
-credit-cap change is made.
+In **Your mistakes**, select a move to see it on the board. **How this works** explains why the list may not include every graded move. **Retry** takes you to the position before that move. Select **Hint** or **Show answer** if you need help. **Last try.** appears when you have one try left.
 
-A confirmed move allowing mate is never relabelled as a hanging piece, missed direct material threat or missed capture. If **Allowed checkmate** has not cleared its measured trust gate, that move remains scored but the trusted diagnosis pipeline abstains. If it is trusted and selected, the lesson starts before the mistake. Its explanation identifies the threat. **Show continuation** reveals the legally replayed mating line. Ignoring an avoidable existing mate threat qualifies; playing on when mate was already forced does not.
+In **Good moves**, select a move to see the position after it.
+
+A move that allows checkmate can get an **Allowed checkmate** explanation. Choose **Show on the board** beside the explanation to see its line.
 
 #### Watch an example
 
@@ -806,7 +794,7 @@ Hints, **Explain my move**, **Explain lines** and lessons with a line show the l
 
 ### Delete games
 
-To remove one saved game, open it in **Review** and choose **Delete game**. To remove several, open **Review → Your games**, select the games individually or select all games shown by the current filter, then choose **Delete selected**. The confirmation identifies the game by title or shows the selected count and date range. Cancel if you want to keep any of them.
+To remove a saved game, open it in **Review** and choose **Delete game…**. To remove several, select them in Your Games, then choose **Delete selected games**. Choose **Permanently delete** to confirm or **Cancel** to keep them.
 
 Deletion is permanent and all selected games are removed together or none are. Spot64 removes their analyses and analysis jobs, diagnoses, lesson opportunities, game-specific attempts and review schedules, profile observations and pattern evidence. Content also used by remaining games or puzzles is kept. Profile, pattern and strength figures are recalculated without the removed games; deleted games and their lessons no longer appear in Review, Today, Train, Profile or new coach packets.
 
@@ -816,9 +804,9 @@ You can also delete an unfinished game: its active play session and clock end, a
 
 Select a winning position in an owned game's review, choose a conversion bot level and select **Convert the win**. Eligibility uses that exact position's stored analysis: at least +300 centipawns from your colour's perspective or a winning mate score, with a legal principal-variation move. A good-moment highlight alone does not qualify. Terminal, unscored and foreign positions cannot start conversion practice. Your original game stays unchanged; the new game preserves the selected FEN, side to move and your owner colour.
 
-Retry the same position against the selected bot until you win.
+The review shows the result of your practice game. Retry the same position against the selected bot until you win.
 
-The review retains the latest result and review date after restart and can resume an unfinished attempt. Imported attempts are explicitly historical, including unfinished attempts that are played to completion after restoration: they never become verified outcomes, create review observations or change the review schedule. Start a new conversion from the source for a verified result. Ordinary continuation from an active conversion creates a separate game, leaving that conversion's board, side and player colour unchanged. Resetting progress clears conversion attempts and schedules while retaining saved source games, reviews and play sessions unless you opt to delete all games; finishing a retained pre-reset session does not recreate deleted learning.
+The review keeps the latest result. Choose **Resume conversion practice** to finish a game you started there. Restored practice games do not change your review schedule.
 
 ### Profile game insights
 
@@ -850,11 +838,11 @@ No result in Spot64 proves that it improves over-the-board chess performance; th
 
 ## Data and privacy
 
-**Look up the exact result online** in game review sends the move's positions (no game, player token or progress) to the Lichess endgame table service at `https://tablebase.lichess.ovh` only when you select it; the host also receives normal connection information such as your IP address. **Download five-piece tables** in the desktop app fetches the table files from the same host only when you select it.
+**Send this move’s positions to look up the result online** in game review sends the move's positions (no game, player token or progress) to the Lichess endgame table service at `https://tablebase.lichess.ovh` only when you select it; the host also receives normal connection information such as your IP address. **Download five-piece tables** in the desktop app fetches the table files from the same host only when you select it.
 
 Puzzle downloads contact Lichess only after **Download puzzles** is selected. The host receives normal connection information such as your IP address; Spot64 does not send games, player tokens or progress. A desktop app that can update itself checks GitHub Releases ten seconds after launch and every 24 hours when **Automatically check for updates** is on. With it off, it contacts GitHub for updates only when you manually check for updates, download an available update or change channels. **Get Preview builds** selects the Preview feed instead of the Stable feed. These requests carry only normal connection information. Linux `.deb`, read-only or macOS App Translocation installations, and browser and container installs never check for updates.
 
-In **Review → Import games** (also **Library → Import games**, or the button on an empty Review screen), choose **Lichess** or **Chess.com**, enter the public username and a whole-number count from 1 to 50, then select **Import online games**. Spot64 reports new, duplicate and skipped games; **Review** opens each new owned game with analysis already queued. Up to four games are analysed at a time, and the rest wait their turn while the app stays usable; repeated analysis requests for one game wait without delaying other games. Repeating an import does not add duplicate games. PGN paste and its manual side selection remain available below.
+In **Review → Import games** (also **Library → Import games**, or the button on an empty Review screen), choose **Lichess** or **Chess.com**, enter the public username and a whole-number count from 1 to 50, then select **Import online games**. The result shows how many games were added, how many you already had and how many were skipped because they are not standard chess. **Review** opens a new game. You can also paste a PGN and pick your side.
 
 Online game import contacts only `https://lichess.org/api/games/user/{username}` or `https://api.chess.com/pub/player/{username}/games/…`, server-side and **only on explicit online form submission**. Opening Import, typing, changing the source or fetching the local player profile does not contact these hosts. The local API receives your selected source, public username and requested count; the selected host receives that username and public-game requests (with the count used to bound retrieval), plus normal connection information such as your IP address. Your Spot64 player token, progress and local games are not sent upstream. Only standard public games are imported: no OAuth, private games or background sync.
 
@@ -897,7 +885,7 @@ The generated API reference at `http://127.0.0.1:8001/docs` documents browser/so
 2. Create a player and play `e2` to `e4`; confirm the opponent reply arrives.
 3. Navigate to **Review** and back; confirm the active session resumes.
 4. Resign; confirm the game becomes visible in history and completes analysis.
-5. Import the hanging-queen PGN above, analyse it, and confirm a diagnosis marker and engine evaluations appear.
+5. Import the hanging-queen PGN above, analyse it, and check that **Your mistakes** lists the queen move.
 6. Complete its Daily Training lesson with an accepted move; confirm **Correct** and recorded success, and that **Profile** names the skill.
 7. Start a coach-mode game, make a diagnosed tactical error, complete the interruption, and confirm the profile updates.
 8. Run the full local gate:
