@@ -25,7 +25,8 @@ const TRENDS = { improving: 'better than', steady: 'about the same as', declinin
 type Cohort = StrengthRead['bot_cohorts'][number];
 
 function cohortTitle(cohort: Cohort): string {
-  return `Bot level ${cohort.bot_level} · ${cohort.time_control ? clockText(cohort.time_control.initial_seconds, cohort.time_control.increment_seconds) : 'No clock'}`;
+  // Two engines can play the same level; only another engine than Spot64's own needs its name.
+  return `${cohort.engine === 'Stockfish' ? 'Bot' : cohort.engine} level ${cohort.bot_level} · ${cohort.time_control ? clockText(cohort.time_control.initial_seconds, cohort.time_control.increment_seconds) : 'No clock'}`;
 }
 
 /** A player's ratings; `forCoach` words them about the student instead of to the player. */

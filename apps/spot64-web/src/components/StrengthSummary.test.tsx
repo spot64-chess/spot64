@@ -42,14 +42,15 @@ describe('StrengthSummary', () => {
       { ...cohort, time_control: { initial_seconds: 90, increment_seconds: 0 } },
       { ...cohort, time_control: { initial_seconds: 300, increment_seconds: 0 } },
       { ...cohort, bot_policy_version: 'v2', time_control: { initial_seconds: 180, increment_seconds: 2 } },
+      { ...cohort, engine: 'Maia', bot_policy_version: 'maia-v1' },
     ] }} />);
-    for (const name of ['Bot level 3 · No clock', 'Bot level 3 · 90 s + 0 s', 'Bot level 3 · 5 min + 0 s']) {
+    for (const name of ['Bot level 3 · No clock', 'Maia level 3 · No clock', 'Bot level 3 · 90 s + 0 s', 'Bot level 3 · 5 min + 0 s']) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     }
     for (const version of [cohort.bot_policy_version, 'v2']) {
       expect(screen.getByRole('heading', { name: `Bot level 3 · 3 min + 2 s · bot version ${version}` })).toBeInTheDocument();
     }
-    expect(screen.getAllByText('10 games: 5 won, 2 drawn, 3 lost.')).toHaveLength(5);
+    expect(screen.getAllByText('10 games: 5 won, 2 drawn, 3 lost.')).toHaveLength(6);
   });
 
   it('shows an unset level and empty history without inventing a rating', () => {
