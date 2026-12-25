@@ -66,7 +66,7 @@
 /* The variant board: four keys under its board, and the same toolbar at phone width. */
 .board-workspace:not(.analysis-desk) > .board-workspace__board .replay-rail { margin-bottom: var(--space-1); justify-content: space-between; }
 .board-workspace:not(.analysis-desk) > .board-workspace__board .replay-rail > button { flex: 1 1 0; }
-.app-shell[data-viewport='phone'] .analysis-screen .board-workspace:not(.analysis-desk) > .board-workspace__board .replay-rail { position: fixed; inset: auto 0 var(--phone-navigation); z-index: 5; max-width: none; min-height: var(--phone-board-controls); margin: 0; padding-inline-end: calc(var(--control) + var(--space-2)); border: 0; border-top: 1px solid var(--accent); border-radius: 0; }
+.app-shell[data-viewport='phone'] .analysis-screen .board-workspace:not(.analysis-desk) > .board-workspace__board .replay-rail { position: fixed; inset: auto 0 var(--phone-navigation); z-index: 5; max-width: none; min-height: var(--phone-board-controls); margin: 0; padding-inline-end: calc(var(--space-8) + var(--space-3) + var(--space-2)); border: 0; border-top: 1px solid var(--accent); border-radius: 0; }
 .app-shell[data-viewport='phone'][data-board] .analysis-screen .analysis-header { display: contents; }
 .app-shell[data-viewport='phone'][data-board] .analysis-screen .analysis-header__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .app-shell[data-viewport='phone'][data-board] .analysis-screen .analysis-header > .ui-menu { position: fixed; z-index: 6; inset: auto var(--space-2) calc(var(--space-1) + var(--phone-navigation)) auto; }

@@ -40,10 +40,15 @@ export function ReviewMistakes({ entries, move, band, moment, good, pending, com
     <div className="review-mistakes__choices">
       {entries.length ? <fieldset>
         <legend className="visually-hidden">Choose a mistake</legend>
-        {entries.map(entry => <label key={entry.move.ply} data-testid={`review-key-moment-${entry.move.ply}`}>
-          <input type="radio" name={name} checked={entry.move.ply === move?.ply} onChange={() => onSelect(entry.move.ply)} />
-          <span>{mistakeName(numberedMove(entry.move.source_fen, entry.move.san), entry.provisional ?? false)}<span className="visually-hidden"> {reviewGrade(entry.band)}</span></span>
-        </label>)}
+        {entries.map(entry => {
+          const label = mistakeName(numberedMove(entry.move.source_fen, entry.move.san), entry.provisional ?? false);
+          const grade = reviewGrade(entry.band);
+          return <label key={entry.move.ply} data-testid={`review-key-moment-${entry.move.ply}`}>
+            <input type="radio" name={name} aria-label={grade ? `${label}, ${grade}` : label}
+              checked={entry.move.ply === move?.ply} onChange={() => onSelect(entry.move.ply)} />
+            <span>{label}</span>
+          </label>;
+        })}
       </fieldset> : <p>{pending ? 'Checking your moves…' : complete ? 'No mistakes to explain.' : 'Analyse the game to see your mistakes.'}</p>}
     </div>
     {(detail || (move && (moment || good || reviewGrade(band)))) && <div className="review-mistakes__detail">
