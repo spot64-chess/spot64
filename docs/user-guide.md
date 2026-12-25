@@ -104,7 +104,7 @@ Choose **Analyse game** if needed. Replay or leave while Spot64 checks your move
 
 ### Read a review
 
-Choose a move or graph point to see the position. The graph shows White's winning chances. A gap means no score. **Autoplay** uses **Replay speed**. **Auto** slows down and stops at important moves. A square marks an only move.
+Choose a move or graph point to see the position. The graph shows White's winning chances. A gap means no score. **Autoplay** uses **Replay speed**: **1×**, **2×** or **Auto**. **Auto** slows down and stops at important moves. A square marks an only move.
 
 A star marks a retry. Select a plus to read about a good move. `?!`, `?` and `??` mark an inaccuracy, a mistake and a blunder. **Accuracy** counts only your checked moves. If your side is unknown, you see neither accuracy nor mistakes.
 
@@ -215,7 +215,7 @@ Choose **Opening Explorer**, then an opening. Play your own moves for both sides
 
 ### Your repertoires
 
-Under **Add a repertoire**, paste or choose a PGN file. Choose **Add repertoire** to save your lines and variations. Open a repertoire and choose **Practise this position** or **Practise next due**. A move outside your repertoire counts as a miss. That position comes back sooner.
+Under **Add a repertoire**, paste or choose a PGN file. Choose **Add repertoire** to save your lines and variations. Open a repertoire and choose **Practise this position** or **Practise next due**. A move outside your repertoire counts as a miss. That position comes back sooner. The list shows how many positions you have practised and how many are due. The last position of a line has nothing to practise, so it does not count.
 
 Choose **Compare with your games** to see where imported games leave your lines. Choose **Practise before Nf3**, for example, to practise the preceding position.
 
@@ -289,7 +289,7 @@ In the desktop app, open **Updates → Check for updates**. On a Mac, **Check fo
 
 **Get Preview builds** starts off. Preview brings changes sooner. Spot64 tests Stable releases on every platform. Changing this choice checks for an update. Turning Preview off keeps your version until a newer Stable release arrives. Keep your own [backup](#back-up) as well as Spot64's.
 
-Browser and Docker copies do not update themselves. Linux `.deb`, read-only installations and Mac apps running from a temporary location never check for updates. Use **Download Spot64** when the updates row offers it. On a Mac, move Spot64 to a writable **Applications** folder and reopen it. See [what GitHub receives](#what-leaves-your-computer) when Spot64 checks or downloads.
+Browser and Docker copies do not update themselves. Linux `.deb`, read-only installations and Mac apps running from a temporary location never check for updates, so their two update boxes are off. Use **Download Spot64** when the updates row offers it. On a Mac, move Spot64 to a writable **Applications** folder and reopen it. See [what GitHub receives](#what-leaves-your-computer) when Spot64 checks or downloads.
 
 <a id="optional-local-explanation-wording"></a>
 
