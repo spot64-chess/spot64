@@ -42,9 +42,9 @@ The desktop app opens on the **Play** board the first time, without asking for a
 
 `logs/server.log`, the database backups and the temporary puzzle downloads live under the same directory. Keep the app's local storage to retain your player token; on Linux it is in the same directory, in `localstorage/`, and on Windows it is in `%LOCALAPPDATA%\org.spot64.desktop\EBWebView`. The shell uses a fixed origin, so a different server port does not sign you out. Data from the older desktop app is not migrated.
 
-Puzzles and **Settings → Puzzle library** offer **Download puzzles** and **Choose a file…**. Return there to check or cancel an import. Puzzle downloads always require a click.
+In **Settings → Downloads**, use **Puzzle library** to download puzzles or **Import a puzzle file** to add a local file. Return there to check or cancel an import. Puzzle downloads always require a click.
 
-**Settings → Endgame tables** offers an optional [five-piece download](#endgame-tables). Positions with up to four pieces are already included.
+**Settings → Downloads → Endgame tables** offers an optional [five-piece download](#endgame-tables). Positions with up to four pieces are already included.
 
 The desktop window cannot shrink below 960 logical pixels wide. Navigation stays on the left, including when zooming; bottom navigation is reserved for narrow browser windows. The chevron button under the Spot64 logo toggles the sidebar: **Expand sidebar** reveals button labels and **Collapse sidebar** returns to icons; hovering shows which one it does. In compact windows, labels open over the content without shrinking the board; Escape, the backdrop, or a navigation selection closes the drawer. Wide windows remember your expanded/collapsed preference.
 
@@ -52,20 +52,20 @@ An empty puzzle library shows setup across the main content area. During practic
 
 ### Board appearance
 
-Open **Settings → Chessboard** and choose a piece thumbnail and a board swatch. The preview changes as you choose. Without a saved choice, you see Classic Staunton on Walnut and maple.
+Open **Settings → Board** and select the current **Piece set** or **Board palette** to open its picture choices. Your choice applies as soon as you select it. Without a saved choice, you see Classic Staunton on Walnut and maple.
 
-For the board artwork, standards and credits, open **Read software and artwork licences** under **Settings → About and licences**.
+For board standards, artwork credits and software licences, open **Settings → About → Licences**.
 
 ### Board controls
 
 - **Premove (Play only):** while the bot thinks, drag your next move. It is queued locally, then checked against the bot's reply and submitted only if legal. An illegal premove is discarded. Use **Cancel premove**, Escape inside the board controls, or right-click the board to cancel. Promotion choices appear when the premove becomes legal. Premoves are disabled during coach interruptions, hint previews, offline play or queued-move synchronization, and in puzzles and lessons.
 - **Your annotations:** right-drag on any board for a purple arrow; right-click a square for a purple circle. Click the board to clear your drawings. These unnumbered marks stay on your device and are separate from numbered coach/hint arrows; clearing them does not remove server annotations.
 - **Flip board:** Play, Review, Analysis and Puzzles each have a **Flip board** button. It reverses the pieces and coordinates for that board without changing the position, your playing colour or legal moves. **Read board position** reports the same position and viewing side.
-- **Move sounds:** **Settings → Sound and position health → Move sounds** is off by default. Moves, captures, checks and game endings use quiet, locally synthesised sounds, with no audio files or downloads. Sound starts after a keyboard or pointer interaction. Turn it on to hear them; the setting survives restarts.
+- **Move sounds:** **Settings → Board → Move sounds** is off by default. Moves, captures, checks and game endings use quiet, locally synthesised sounds, with no audio files or downloads. Sound starts after a keyboard or pointer interaction. Turn it on to hear them; the setting survives restarts.
 
 ### Endgame tables
 
-Endgame tables give the exact result of positions with few pieces. Spot64 includes positions with up to four pieces. In the desktop app, go to **Settings → Endgame tables** to add positions with five pieces. The download is 934 MiB. It only starts when you choose **Download five-piece tables**. When some of the files are already installed, Settings shows how much is left to download.
+Endgame tables give the exact result of positions with few pieces. Spot64 includes positions with up to four pieces. In the desktop app, go to **Settings → Downloads → Endgame tables** to add positions with five pieces. The download is 934 MiB. It only starts when you choose **Download five-piece tables**. When some of the files are already installed, Settings shows how much is left to download.
 
 You can leave Settings while it downloads. After **Cancel**, choose **Download five-piece tables** again to get the rest. Use **Remove five-piece tables** and confirm to free the space. This does not remove the included tables, and resetting learning progress or deleting player data does not remove the download. Drills from five-piece endings that the tables graded pause until you download the tables again.
 
@@ -73,7 +73,7 @@ If you use Spot64 in a browser, whoever runs it can [place the files in the data
 
 ### Reset learning progress
 
-Open **Settings → Reset learning progress** to start fresh without deleting your account, imported libraries or settings. Reset clears puzzle and lesson results, learning ratings and strength estimates, streaks, mastery, achievements and review schedules, including active learning sessions. Configured goals are kept. By default, saved games and analyses are also kept. To remove them as part of the reset, tick **Also delete all games** (off by default). The confirmation screen explicitly lists whether games will be deleted and requires the exact phrase **RESET PROGRESS** before **Permanently reset learning progress** becomes available.
+Open **Settings → You → Start over** to start fresh without deleting your account, imported libraries or settings. Reset clears puzzle and lesson results, learning ratings and strength estimates, streaks, mastery, achievements and review schedules, including active learning sessions. Configured goals are kept. By default, saved games and analyses are also kept. To remove them as part of the reset, tick **Also delete all games** (off by default). The confirmation lists whether games will be deleted and requires the exact phrase **RESET PROGRESS** before **Permanently reset learning progress** becomes available.
 
 Reset cannot be undone. After success, choose **Continue and reload** to load fresh state; reload other open Spot64 tabs too.
 
@@ -83,13 +83,13 @@ When games are kept, historical games remain reviewable. Reanalysing or finishin
 
 Updates work in the desktop app. Browser and container installs do not update themselves.
 
-In the desktop app, open **Settings → Updates** to **Check for updates** or read the release notes. In a browser, the panel links to the release notes and the Spot64 download. **Check for Updates…** is also in the Spot64 application menu on macOS and the Help menu on Windows/Linux. Linux `.deb` installs, read-only installations and macOS App Translocation cannot update themselves and never check. There, **Check for updates** and both checkboxes are disabled, and the panel gives the reason and a download link; the menu item stays available but does not check.
+In the desktop app, open **Settings → Downloads → Updates** to **Check for updates**. Find your installed version and release notes in **Settings → About → Version**. **Check for Updates…** is also in the Spot64 application menu on macOS and the Help menu on Windows/Linux. Linux `.deb` installs, read-only installations and macOS App Translocation cannot update themselves and never check. There, the updates row gives the reason and a download link, and both update checkboxes are disabled. Browser users can find the desktop download under **About**.
 
 **Automatically check for updates** is on by default. The app checks ten seconds after launch and every 24 hours while it stays open, and downloads signed updates in the background. Turn the box off to check only when you choose **Check for updates**, use the application menu or change the update channel; then use **Download** for an available version. You must always explicitly choose **Restart to update**, which stops the local server before installation and relaunch.
 
 **Get Preview builds** is off by default. Stable builds are tested on every platform before release, usually every few weeks. Preview brings the newest features, usually every day or two. Your data is backed up before every update. Changing this choice checks the selected channel immediately. When you switch back to Stable, Spot64 stays on your installed Preview version until a newer Stable release is available. Both checkboxes are saved across launches.
 
-You can leave **Settings → Updates** while an update downloads. Return there to check its progress.
+You can leave **Settings → Downloads → Updates** while an update downloads. Return there to check its progress.
 
 If checking, downloading or installation fails, the Updates panel explains the failure and offers **Retry**. Linux `.deb` installs cannot self-update; choose **Download Spot64** in the panel to open the release page, then install the newer package. A read-only installation or macOS App Translocation also shows an explanation and a download link. On macOS, move the app to a writable Applications folder and launch it there.
 
@@ -103,7 +103,7 @@ The development-only `scripts/run.sh` instead uses the API on port 8001 and Vite
 
 The one-port source command is `uv run spot64-cli serve` after building the web client. It serves the UI, API and API reference at `http://127.0.0.1:8001`; use `--port PORT` to choose another port and `--no-browser` to suppress browser launch. Docker serves the same application on container port 8001 and keeps its database in `/data/spot64.db`; retain the `/data` volume. Source operation defaults to `database.db` in the working directory unless `SPOT64_DATABASE_URL` is set. Browser identity is tied to the exact browser origin, so changing hostname or port does not carry the stored token across.
 
-Spot64 opens on **Play** the first time. Select **Start game** to play the level 1 bot, or change **Bot level**. Spot64 keeps the last level you chose; your results never change it. To add, change or clear your name, use **Settings → Display name**. Your games and progress stay with the same player. Spot64 creates that player once and keeps its key in this browser's local storage, so use a separate browser profile for a separate player.
+Spot64 opens on **Play** the first time. Select **Start game** to play the level 1 bot, or change **Bot level**. Spot64 keeps the last level you chose; your results never change it. To add, change or clear your name, open **Settings → You → Your name**. Your games and progress stay with the same player. Spot64 creates that player once and keeps its key in this browser's local storage, so use a separate browser profile for a separate player.
 
 If Spot64 says it can’t find your saved player here, choose **Try again** to check again or **Start as a new player** to open Play with a new player.
 
@@ -208,7 +208,7 @@ Live hints are recorded on the server before they are revealed. Any hint step ex
 
 ![Health meters during play show You and Opponent columns, category readings and the options to show or count them.](../assets/play-health-meters.png)
 
-The meters appear when you open **Tools**. Clear **Show health meters** to hide them; the choice persists. This switch is separate from **Settings → Sound and position health → Position health panel**, which controls the Analysis board and game review.
+The meters appear when you open **Tools**. Clear **Show health meters** to hide them; the choice persists. This switch is separate from **Settings → Board → Position health panel**, which controls the Analysis board and game review.
 
 By default, reading the meters does not count as taking a hint: hint statistics and good-move credit are unchanged. Turn on **Count the meters as a hint** to count them. Then, with you to move, the server records the position as the first hint level before the meters show, like the first **Hint** press. This excludes good-move credit for that position. A position is counted once, however long the meters stay on screen. If the meters cannot be read, the position is not counted. If the position cannot be counted, its meters stay hidden and the panel says why; you can still move. If you move while the position is being recorded, it stays counted. Counting a position does not clear an open Candidates or blunder guard result: you can still play it. The API is `POST /v1/play-sessions/{session_id}/health-hint` with `player_id` and `fen`.
 
@@ -254,7 +254,7 @@ Run `uv run python -m spot64.learning.evaluation.real_games` from the repository
 
 Game analysis and coach interruptions show exactly one measured primary cause, with no secondary codes. Only the frozen trusted codes generate these lessons, explanations and diagnosis-derived profile updates. Untrusted detections remain stored evidence; existing skill rows are not deleted. Game lessons without the required real-game fast-proof marker are hidden even when their code is trusted. Patterns, weekly summaries and opening error rates use the same visibility policy. Hidden rows remain stored but reserve neither lesson slots nor source positions. A hanging-piece lesson must replay a legal fast reply that wins its named piece in the target-local exchange, with whole-line profit only a secondary check. Calculation signals remain explicitly unvalidated hypotheses, not claims about where a human stopped thinking. Curated Opening Explorer and famous games use author-assigned teaching codes, not detector diagnoses.
 
-The committed `tests/fixtures/real_games/real_games.pgn` contains the first 40 qualifying games from the January 2013 Lichess CC0 archive: both ratings 600–1600 and at least 20 plies. `recorded.json` records the source URL, published source checksum, selection rule, engine identity and fixed node limits. Reference labels use only the first principal variation from separate **1,000,000-node, MultiPV-4** source and reply searches. The hardened detectors use **10,000-node** signals instead. The oracle module does not import evidence composition or detector predicates. For a capture, only consecutive captures on its target square establish the named piece's exchange-local gain; profit elsewhere later in the line cannot justify calling an evenly traded piece hanging. Whole-line material gain is only a secondary check. Each detector is arbitrated separately for measurement, so competitors cannot conceal false positives. This remains an engine-derived operational reference, not independent coach review or proof of rating gains. Calculation is operationalised as material lost only later in a line; development as an engine move developing a home minor while at least three remain home in the first ten moves. These labels do not reveal where a person stopped thinking or prove that an opening choice caused a loss.
+The committed `tests/fixtures/real_games/real_games.pgn` contains the first 40 qualifying games from the January 2013 Lichess CC0 archive: both ratings 600–1600 and at least 20 plies. `recorded.json` records the source URL, published source checksum, selection rule, engine identity and fixed node limits. Reference labels use only the first principal variation from separate **1,000,000-node, MultiPV-4** source and reply searches. The hardened detectors use 10,000-node signals instead. The oracle module does not import evidence composition or detector predicates. For a capture, only consecutive captures on its target square establish the named piece's exchange-local gain; profit elsewhere later in the line cannot justify calling an evenly traded piece hanging. Whole-line material gain is only a secondary check. Each detector is arbitrated separately for measurement, so competitors cannot conceal false positives. This remains an engine-derived operational reference, not independent coach review or proof of rating gains. Calculation is operationalised as material lost only later in a line; development as an engine move developing a home minor while at least three remain home in the first ten moves. These labels do not reveal where a person stopped thinking or prove that an opening choice caused a loss.
 
 To reproduce recordings, download the compressed source named in provenance and run `uv run python scripts/record_diagnosis_reference.py SOURCE.pgn.zst` with Stockfish and `zstd` on PATH. The recorder verifies the published archive SHA256 before streaming decompression. `--augment-before` preserves existing output and records only missing deep source positions.
 
@@ -283,7 +283,7 @@ Open **More about this move** after a lesson. Choose **Show on the board** besid
 
 Select **Safe or blunder** to choose between the move you actually played and a good move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. The three-try limit is shared with other training modes. Spot64 offers the drill only when the endgame tables or saved engine analysis can show that your game move was worse. It does not start a new engine search to find a drill. Already-exhausted, retired, unsupported or ambiguous positions are not offered.
 
-Open **Your progress → More progress → Your skills** to see how often each mistake happens in **100 of your own moves**, with a likely range and the number of moves and games counted. **Where … showed up** opens the game at that move. Skills you have practised or seen in older games appear below the counts without a number.
+Open **Your progress → More progress → Your skills** to see how often each mistake happens in 100 of your own moves, with a likely range and the number of moves and games counted. **Where … showed up** opens the game at that move. Skills you have practised or seen in older games appear below the counts without a number.
 
 ### What you know
 
@@ -342,7 +342,7 @@ Qualifying comparisons show how often the pattern appears before and after per
 A lower rate does not prove that practice caused the change.
 Use **Refresh** there to reload this section, or **Try again** if loading failed.
 
-In **Settings → Share with a coach**, **Download for your coach** explicitly saves one local
+From **Settings → You → Share with a coach**, **Download for your coach** explicitly saves one local
 `spot64-coach-packet.zip` for a human coach. In the desktop app, choose a new `.zip` filename in the save dialog;
 existing files are not overwritten. The packet contains only `summary.md` and
 `evidence.pgn`, not a personal archive. The summary preserves this report's
@@ -394,7 +394,7 @@ attempts do not qualify. A puzzle reserved yesterday but finished today counts
 on the **server completion day's UTC date**, not the slot date, browser date or PGN
 date. This habit record grants **no mastery, puzzle-rating or other rating bonus**.
 
-The calendar-day streak is separate from Puzzles' consecutive **solve streak**.
+The calendar-day streak is separate from **Streak** in Puzzles.
 A missed day breaks the calendar streak only after that day ends. Stored day
 goals, qualifying source keys and point-in-time trust-at-award
 snapshots make
@@ -457,7 +457,7 @@ An arbitrary mistake does not guarantee an interruption. Ordinary play, independ
 
 ### Optional local explanation wording
 
-In **Settings → Explanations**, choose **Look for a language model on this computer** (it looks for Ollama), select an installed local model, and confirm before enabling it. Spot64 does not download models or connect to a cloud provider from this setting. Detection lists the models at `127.0.0.1:11434` without sending chess evidence. The section names the wording in use, for example "Explanations are worded by gemma4:12b-mlx on this computer, in the Coach voice" or "Explanations use the built-in wording", and confirms each change beside the button you chose.
+In **Settings → Downloads → Local explanations → Configure**, choose **Look for a language model on this computer** (it looks for Ollama), select an installed local model, and confirm before enabling it. Spot64 does not download models or connect to a cloud provider from this setting. Detection lists the models at `127.0.0.1:11434` without sending chess evidence. The section names the wording in use, for example "Explanations are worded by gemma4:12b-mlx on this computer, in the Coach voice" or "Explanations use the built-in wording", and confirms each change beside the button you chose.
 
 For lessons, the local model chooses and orders sentences that Spot64 has checked. It cannot add its own claims. Without a local model, or without a GPU that can run one, Spot64 uses its built-in wording.
 
@@ -484,7 +484,7 @@ Without a source checkout (the desktop app), do the same steps by hand:
 3. In the same folder, save the [Modelfile](../benchmarks/narrator/modelfiles/gemma4-e4b-q3km.Modelfile) as `narrator.Modelfile`, with `@GGUF@` replaced by `./gemma-4-E4B-it-Q3_K_M.gguf`, `@NUM_CTX@` by `4096` and `@NUM_PREDICT@` by `2048`.
 4. Run `ollama create spot64-narrator-gemma4-e4b-q3km -f narrator.Modelfile` in that folder.
 
-Then choose **Look for a language model on this computer** in **Settings → Explanations**. Settings preselects the recommended model when it is installed, unless you already enabled another model; your saved choice stays until you change it. Spot64 turns the model’s thinking mode off (`think: false`) on every request. The model was measured with Ollama 0.40.18. If `ollama create` fails on an older Ollama, update Ollama and try again.
+Then choose **Look for a language model on this computer** in **Settings → Downloads → Local explanations → Configure**. Settings preselects the recommended model when it is installed, unless you already enabled another model; your saved choice stays until you change it. Spot64 turns the model’s thinking mode off (`think: false`) on every request. The model was measured with Ollama 0.40.18. If `ollama create` fails on an older Ollama, update Ollama and try again.
 
 When enabled, Spot64 sends checked lesson sentences and facts for other new explanations to the selected local service. For Analysis board and Game Review explanations, Spot64 checks the model's claims against the evidence before showing them. Ollama is a separate process and can log or forward what it receives. Enable this setting only if you trust the service. Missing, slow or rejected replies use the built-in wording. Coach mode keeps its short response budget, so a cold or slow model falls back without delaying the move beyond that budget.
 
@@ -502,7 +502,7 @@ The voice guides which checked sentences the local model chooses for a lesson an
 
 ## Import a puzzle catalog
 
-In a browser, **Settings → Puzzle library** shows how many puzzles are installed. To add puzzles to a browser installation, run one of these commands with the application's database environment (`SPOT64_DATABASE_URL`):
+In a browser, **Settings → Downloads → Puzzle library** shows how many puzzles are installed. To add puzzles to a browser installation, run one of these commands with the application's database environment (`SPOT64_DATABASE_URL`):
 
 ```sh
 uv run spot64-cli puzzles import /path/to/lichess_db_puzzle.csv.zst --json
@@ -512,11 +512,11 @@ uv run spot64-cli puzzles import --download --json
 docker exec <container> spot64-cli puzzles import --download --json
 ```
 
-In the desktop app, choose **Download puzzles** in **Puzzles** or **Settings → Puzzle library**. It downloads the Lichess CC0 database, about 310 MB. You can see how much has downloaded and how many puzzles have been added.
+In the desktop app, choose **Get puzzles** in **Puzzles** or **Download puzzles** under **Settings → Downloads → Puzzle library**. It downloads the Lichess CC0 database, about 310 MB. You can see how much has downloaded and how many puzzles have been added.
 
-Select **Choose a file…** to import a local `.csv.zst` file. Keep the file compressed. Return to **Settings → Puzzle library** to check progress. Choose **Cancel download** or **Cancel import** to stop before the puzzles are saved. When you see **Puzzles ready.**, choose **Start puzzles**. The app never deletes a file you choose.
+Under **Settings → Downloads → Import a puzzle file**, select **Choose a file…** to import a local `.csv.zst` file. Keep the file compressed. Return to **Puzzle library** to check progress or choose **Cancel** before the puzzles are saved. When the import finishes, open **Puzzles**. The app never deletes a file you choose.
 
-An import carries on if you leave. Check its progress or result in **Settings → Puzzle library**. If progress stops updating, select **Reconnect to import progress**. Reconnecting does not start or cancel the import.
+An import carries on if you leave. Check its progress or result in **Settings → Downloads → Puzzle library**. If progress stops updating, select **Reconnect to import progress**. Reconnecting does not start or cancel the import.
 
 `--download` saves the **entire** compressed Lichess CC0 database before importing any rows. Its size changes over time; this is not a small filtered download. Allow space for
 the complete file and a temporary replacement when downloading again. Interrupted downloads
@@ -552,7 +552,7 @@ source-verified external lesson, not an engine diagnosis or a theme-mastery upda
 
 ## Practise imported puzzles
 
-**Puzzles** opens today's board. The first move or request for help starts the attempt; looking at the board does not start the clock or count as seeing the puzzle. If you see **No puzzles yet**, choose **Get puzzles** in the desktop app. Nothing downloads until you ask, and you can cancel. To add a file, go to **Settings → Puzzle library**. In a browser, **Get the desktop app** opens the download page.
+**Puzzles** opens today's board. The first move or request for help starts the attempt; looking at the board does not start the clock or count as seeing the puzzle. If you see **No puzzles yet**, choose **Get puzzles** in the desktop app. Nothing downloads until you ask, and you can cancel. To add a file, go to **Settings → Downloads → Import a puzzle file**. In a browser, **Get the desktop app** opens the download page.
 
 The board starts after the opponent's setup move, with your solving side facing you. The board marks the opponent’s last move.
 Play the complete source continuation, including choosing the exact promotion piece; a legal alternative checkmate is also accepted.
@@ -578,7 +578,7 @@ mutations require a connection; they are not queued for offline submission.
 
 ### Daily selection and separate puzzle rating
 
-**Start puzzles** opens Puzzles; **Continue puzzles** appears only while a run is active. A stable set contains at most 10 puzzles per UTC day,
+**Solve** on **Today** opens Puzzles when a daily puzzle is available or a run is active. A stable set contains at most 10 puzzles per UTC day,
 targeting 4 due reviews, 5 related to weaknesses and 1 exploration. Available
 candidates can change the mix or leave a shorter set.
 New puzzles start within ±200 of your puzzle rating, explicitly widening to ±400
@@ -644,11 +644,11 @@ historical awards under new policy or refreshed catalog ratings.
 - **Review** opens your saved games. Choose **Analyse a position** or **Import games** beside the title. A game may still need analysis, be in progress, or have stopped before all moves were checked.
 - In **Train → Library**, use **Opening Explorer** to study openings, **Your repertoires** to practise your lines, or **Famous games** to guess the moves of historical games.
 - In **Train → Library → Community lesson packs**, choose **Add a lesson pack file**. Open a pack's row to see its author, source, licence and contents. Choose **Read** followed by a page title, or **Open** followed by a lesson title. Choose **Back to lesson packs** to return to the list. Use **Save pack file** to keep a copy. Player archives do not include these packs. See the [lesson pack guide](lesson-packs.md).
-- **Settings → Coach** lists the students who share their progress with you, with their most frequent mistake, recurring pattern and puzzle rating. Open a student to read their progress or choose **Read the notes**. **Back to all students** returns to the list. **Your coach code** is what a student enters to share with you.
+- In **Settings → You → Your students**, choose **Open students** to see who shares their progress with you. Open a student to read their progress or choose **Read the notes**. **Back to all students** returns to the list. **Your coach code** is what a student enters to share with you.
 
 ### Share with a coach
 
-In **Settings → Share with a coach**, enter your coach's code (shown under **Your coach code** on their **Coach** page) and select **Share**. Your coach then sees your skills, recurring pattern, ratings and progress. They cannot open or replay your games, practise for you or change anything. **Coaches you share with** lists each coach; select **Stop sharing** and confirm to remove one, and they lose access at once.
+In **Settings → You → Share with a coach**, choose **Open sharing**. Enter your coach's code (shown under **Your coach code** on their **Coach** page) and select **Share**. Your coach then sees your skills, recurring pattern, ratings and progress. They cannot open or replay your games, practise for you or change anything. **Coaches you share with** lists each coach; select **Stop sharing** and confirm to remove one, and they lose access at once.
 
 Sharing works when you and your coach use the same Spot64 server. To share from your own computer instead, use **Download for your coach** in this section and send the ZIP.
 
@@ -676,7 +676,7 @@ The line under the board says where you are and what the engine thinks, in plain
 
 Use **First**, **Previous**, **Next**, **Last**, the board move list or **Variations** to revisit positions. Making a different move keeps the old continuation as a sibling variation; making the same move revisits its existing node. The first continuation remains the main line. The annotation symbols, **Promote**, **Delete** and the move comment are under **Annotate** below the moves; the section stays open or closed as you last left it. Once two positions have a score, **Analysis tools (⋯) → Show win graph** opens the graph. **Analysis tools (⋯) → Download game (PGN)** exports the whole tree, including variations. **Copy position (FEN)** and **Play from here** use the selected position.
 
-The analysis stays while the browser tab or app window is open: leaving the Analysis board, opening it again or reloading the page brings back the moves, variations, symbols, comments and selected move. Closing the tab ends it, and **Settings → Reset learning progress** clears it. It is kept only in this tab and never sent to the server.
+The analysis stays while the browser tab or app window is open: leaving the Analysis board, opening it again or reloading the page brings back the moves, variations, symbols, comments and selected move. Closing the tab ends it, and **Settings → You → Start over** clears it. It is kept only in this tab and never sent to the server.
 
 Open **Analysis tools (⋯) → Load position** to enter a **FEN**. If the position cannot load, your moves stay on the board. If the engine is still busy after trying again, select **Retry**.
 
@@ -686,7 +686,7 @@ shows both counts and asks you to choose a profile within the limit. Open
 
 #### Position health
 
-Open **Position health** from the Analysis board or Game Review tools. It compares both sides. In Game Review the columns are **You** and **Opponent** when you played one side, and **White** and **Black** otherwise. You can hide the tool under **Settings → Sound and position health → Position health panel**.
+Open **Position health** from the Analysis board or Game Review tools. It compares both sides. In Game Review the columns are **You** and **Opponent** when you played one side, and **White** and **Black** otherwise. You can hide the tool under **Settings → Board → Position health panel**.
 
 ![The Position health panel on the Analysis board compares White and Black with labelled, segmented health meters.](../assets/position-health.png)
 
@@ -733,7 +733,7 @@ Engine lines need an engine that plays the variant, such as Fairy-Stockfish. You
 
 Select one of your scored moves and choose **Review tools (⋯) → Explain my move**. **You played** shows the line beginning with your move. **Better move** shows another line when one is available. Both start before your move. Open **Show moves on the board** and select a move to see it. **Before your move** takes you back to the starting position. **Return to game** restores the selected game position.
 
-On both **Explain my move** and **Analysis board → Explain lines**, the voice you choose in **Settings → Explanations** can change how a verified idea is worded. In Blackburne–Wilson, Black plays `19...Bxd1`. White can then check on e6. Here is how the same line reads in three voices.
+On both **Explain my move** and **Analysis board → Explain lines**, the voice you choose in **Settings → Downloads → Local explanations → Configure** can change how a verified idea is worded. In Blackburne–Wilson, Black plays `19...Bxd1`. White can then check on e6. Here is how the same line reads in three voices.
 
 | Voice | Explanation |
 | --- | --- |
@@ -743,7 +743,7 @@ On both **Explain my move** and **Analysis board → Explain lines**, the voice 
 
 All three explain why the square is weak. “After that move, no black pawn guards e6, and none can reach a square that guards it just by moving straight ahead.” You can replay both moves in every version. If the model is unavailable or its wording fails the check, Spot64 uses the built-in version.
 
-In **Settings → Moves and notation**, choose **Notation** for a running move list or **Score sheet** for side-by-side moves. Use **Notation size** to change the text size. In Game Review, a star marks a move you can retry. Read its explanation in **Your mistakes**.
+In **Settings → Board → Move list layout**, choose **Notation** for a running move list or **Score sheet** for side-by-side moves. Use **Notation size** to change the text size. In Game Review, a star marks a move you can retry. Read its explanation in **Your mistakes**.
 
 The board, move list, probability graph and retry markers share one selection. Use **Previous** and **Next** to step through the game, including the starting and final positions. On desktop, **First** and **Last** jump to either end. With a keyboard, press **Home** to return to the starting position. In **Review tools (⋯)**, choose **Play from here** to start a game at the selected position. **Copy position (FEN)** copies it, and **Download game (PGN)** saves the replay. The graph always shows White's win probability, even when you played Black. Missing scores appear as gaps and hollow points, not 50% or zero loss.
 
@@ -830,7 +830,7 @@ The desktop app does not use system proxies or custom certificate authorities; i
 
 [Optional local wording](#optional-local-explanation-wording) is off by default. Detecting Ollama sends no chess evidence. Enabling it lets the selected local service receive evidence for new explanations. The service runs separately and can log or forward what it receives.
 
-**Settings → Send feedback** drafts a GitHub issue; Spot64 itself sends nothing.
+**Settings → About → Send feedback** drafts a GitHub issue; Spot64 itself sends nothing.
 
 - **Drafting:** choose a type, enter a summary and optional details, and read the exact preview. The optional version line names your operating system family and whether you use the desktop app or a browser; in the desktop app it also names the Spot64 version. Untick it to leave it out.
 - **Opening:** **Open GitHub issue** opens `https://github.com/spot64-chess/spot64/issues/new` in your system browser with that text prefilled. The form accepts plain text only: a summary of up to 100 characters and details of up to 1,500. Text in non-Latin scripts takes more room in the link, so very long details may need shortening. Opening the form sends the drafted text to GitHub inside the link; nothing is published until you submit the form there.
@@ -840,7 +840,7 @@ All player-reachable game, play-session, position, analysis-job, and lesson-atte
 
 ### Save and restore your record
 
-**Settings → Save and restore your record** saves two files to your downloads and restores them. Everything happens on your computer.
+In **Settings → You**, open **Save a copy of your record** to save a file to your downloads, or **Restore a copy of your record** to open one. Everything happens on your computer.
 
 - **Player archive:** everything of yours, such as games, analyses, lessons, schedules and progress. **Save player archive** writes it. **Restore a player archive…** brings you back when Spot64 no longer has you as a player, for example after its data was lost; then choose **Continue and reload**. If Spot64 still has you, nothing is changed.
 - **Training record:** your review schedules and every review, without your games. **Restore a training record…** adds the training that is missing here, for example after you went back to an older copy of your data, and tells you how many records it added, updated and already had. It never counts a review twice.

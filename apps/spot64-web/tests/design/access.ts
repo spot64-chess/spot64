@@ -153,6 +153,19 @@ test('review retry', async ({ page, data }) => {
   const problems = [...await motion(page), ...await lowContrast(page), ...await keyboard(page)];
   expect(problems).toEqual([]);
 });
+
+test('settings board choices return keyboard focus', async ({ page, data }) => {
+  await signIn(page, data.player);
+  await page.goto('/settings#settings-chessboard');
+  const dialog = page.getByRole('dialog', { name: 'Piece set' });
+  await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('radio', { name: 'Classic Staunton' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: /change piece set/i })).toBeFocused();
+});
+
 test('settings endgame tables', async ({ page, data }) => {
   test.slow();
   await signIn(page, data.player);

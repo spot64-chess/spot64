@@ -109,7 +109,7 @@ describe('CoachDashboardScreen', () => {
     render(<Coach />);
     const code = await screen.findByRole('region', { name: 'Your coach code' });
     expect(code).toHaveTextContent('coach-1');
-    expect(code).toHaveTextContent('Settings → Share with a coach');
+    expect(code).toHaveTextContent('Settings → You → Share with a coach');
     fireEvent.click(within(code).getByRole('button', { name: 'Copy code' }));
     expect(await within(code).findByText('Coach code copied.')).toBeInTheDocument();
     expect(writeText).toHaveBeenCalledWith('coach-1');

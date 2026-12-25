@@ -1,7 +1,7 @@
 import { errorNotice } from './ErrorNotice';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { browserUpdateStatus, checkUpdates, downloadUpdate, isDesktop, openReleaseUrl, restartToUpdate, setCheckAutomatically, setPreviewUpdates, subscribeUpdateStatus, type UpdateStatus } from '../platform';
-import { Button, LoadingLine, Panel, StatusLine } from './Primitives';
+import { Button, SettingRow, StatusLine } from './Primitives';
 import './Updates.css';
 
 function useUpdater() {
@@ -89,37 +89,61 @@ function UpdateActions({ updater }: { updater: Updater }) {
 }
 
 function UpdatesPanelContent({ updater }: { updater: Updater }) {
-  const { status, busy, error, act, openRelease } = updater;
-  if (!isDesktop()) return <Panel title="Updates" id="app-updates" tabIndex={-1}>
-    <p><a href={browserUpdateStatus.releaseNotesUrl} target="_blank" rel="noreferrer">Release notes</a> · <a href={browserUpdateStatus.downloadUrl} target="_blank" rel="noreferrer">Download Spot64</a></p>
-  </Panel>;
+  const { status, busy, error, act } = updater;
+  if (!isDesktop()) return <SettingRow id="app-updates" title="Updates" note="Update the copy of Spot64 you use in your browser." />;
   const unavailable = status?.state === 'unavailable';
   const pending = !status || ['checking', 'downloading', 'installing'].includes(status.state);
-  function openLink(event: MouseEvent<HTMLAnchorElement>) {
-    if (!isDesktop() || (event.button !== 0 && event.button !== 1)) return;
-    event.preventDefault();
-    const url = event.currentTarget.getAttribute('href');
-    if (url) void openRelease(url);
-  }
-  return <Panel title="Updates" id="app-updates" tabIndex={-1}>
-    {status ? <>
-      <p>Version {status.installedVersion}</p>
-      <p className="updates-state" data-state={status.state} role="status">{statusText(status)}</p>
-      {status.reason && status.state !== 'upToDate' ? <p>{status.reason}</p> : null}
-      {status.state === 'downloading' ? <progress aria-label="Update download" max={100} value={status.percent ?? undefined} /> : null}
-    </> : <LoadingLine>Loading update settings…</LoadingLine>}
-    <div className="updates-actions">
-      <Button disabled={busy || pending || unavailable} onClick={() => { void act(checkUpdates, 'check for updates'); }}>Check for updates</Button>
-      <UpdateActions updater={updater} />
-    </div>
-    <label className="updates-automatic"><input type="checkbox" checked={status?.checkAutomatically ?? false} disabled={!status || busy || unavailable} aria-describedby="automatic-updates-description" onChange={(event) => { const enabled = event.target.checked; void act(() => setCheckAutomatically(enabled), 'save your update setting'); }} />Automatically check for updates</label>
-    <p className="meta" id="automatic-updates-description">When this is on, Spot64 downloads updates by itself. You choose when to restart.</p>
-    <label className="updates-automatic"><input type="checkbox" checked={status?.preview ?? false} disabled={busy || pending || unavailable} aria-describedby="preview-updates-description" onChange={(event) => { const enabled = event.target.checked; void act(() => setPreviewUpdates(enabled), 'save your update setting'); }} />Get Preview builds</label>
-    <p className="meta" id="preview-updates-description">Try changes early. Spot64 backs up your data before each update.</p>
-    {status ? <p><a href={status.releaseNotesUrl} target="_blank" rel="noreferrer" onClick={openLink} onAuxClick={openLink}>Release notes</a>{unavailable ? <> · <a href={status.downloadUrl} target="_blank" rel="noreferrer" onClick={openLink} onAuxClick={openLink}>Download Spot64</a></> : null}</p> : null}
-    {error ? <StatusLine kind="error">{errorNotice(error.failure, error.action)}</StatusLine> : null}
-  </Panel>;
+  const hasAction = status && ['available', 'ready', 'failed'].includes(status.state);
+  const note = error ? errorNotice(error.failure, error.action)
+    : !status ? 'Checking your update settings…'
+    : unavailable ? status.reason ?? 'Download a new copy to update.'
+    : statusText(status);
+
+  return <>
+    <SettingRow id="app-updates" title="Updates" className="settings-download" note={<>
+      <StatusLine kind={error ? 'error' : 'status'} data-state={status?.state}>{note}</StatusLine>
+      {!error && status?.state === 'failed' ? <p role="alert">{status.reason ?? 'Try again.'}</p> : null}
+    </>} control={<div className="settings-download-action">
+      {status?.state === 'downloading' ? <progress aria-label="Update download" max={100} value={status.percent ?? undefined} />
+        : unavailable ? <ReleaseLink updater={updater} download />
+        : hasAction ? <UpdateActions updater={updater} />
+        : <Button disabled={busy || pending} onClick={() => { void act(checkUpdates, 'check for updates'); }}>Check for updates</Button>}
+    </div>} />
+    <SettingRow title="Automatically check for updates" note={<span id="automatic-updates-description">When this is on, Spot64 downloads updates by itself. You choose when to restart.</span>} control={
+      <input type="checkbox" aria-label="Automatically check for updates" aria-describedby="automatic-updates-description" checked={status?.checkAutomatically ?? false} disabled={!status || busy || unavailable} onChange={event => {
+        const enabled = event.target.checked;
+        void act(() => setCheckAutomatically(enabled), 'save your update setting');
+      }} />
+    } />
+    <SettingRow title="Get Preview builds" note={<span id="preview-updates-description">Try changes early. Spot64 backs up your data before each update.</span>} control={
+      <input type="checkbox" aria-label="Get Preview builds" aria-describedby="preview-updates-description" checked={status?.preview ?? false} disabled={busy || pending || unavailable} onChange={event => {
+        const enabled = event.target.checked;
+        void act(() => setPreviewUpdates(enabled), 'save your update setting');
+      }} />
+    } />
+  </>;
 }
+
+function ReleaseLink({ updater, download = false }: { updater: Updater | null; download?: boolean }) {
+  const status = updater?.status ?? browserUpdateStatus;
+  const url = download ? status.downloadUrl : status.releaseNotesUrl;
+  function openLink(event: MouseEvent<HTMLAnchorElement>) {
+    if (!isDesktop() || !updater || (event.button !== 0 && event.button !== 1)) return;
+    event.preventDefault();
+    void updater.openRelease(url);
+  }
+  return <a href={url} target="_blank" rel="noreferrer" onClick={openLink} onAuxClick={openLink}>{download ? 'Download Spot64' : 'Read release notes'}</a>;
+}
+
+export function UpdateAbout() {
+  const updater = useContext(UpdatesContext);
+  const installed = updater?.status?.installedVersion;
+  return <>
+    <SettingRow id="settings-version" title="Version" note={<span role="status">{isDesktop() ? installed ?? '—' : browserUpdateStatus.installedVersion}</span>} control={<ReleaseLink updater={updater} />} />
+    {!isDesktop() ? <SettingRow title="Desktop app" control={<ReleaseLink updater={null} download />} /> : null}
+  </>;
+}
+
 function StandaloneUpdatesPanel() {
   return <UpdatesPanelContent updater={useUpdater()} />;
 }

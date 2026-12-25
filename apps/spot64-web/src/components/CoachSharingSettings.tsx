@@ -29,7 +29,7 @@ export function CoachSharingSettings() {
     };
   }, []);
 
-  return <Panel id="settings-coach-sharing" tabIndex={-1} title="Share with a coach">
+  return <Panel id="settings-coach-sharing" className="coach-sharing" tabIndex={-1} title="Share with a coach">
     <p>Your coach sees your skills, recurring mistakes, ratings and progress. They cannot open or replay your games.</p>
     {playerId ? <PlayerCoachSharing key={playerId} playerId={playerId} />
       : <StatusLine>No player is open.</StatusLine>}

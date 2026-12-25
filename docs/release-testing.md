@@ -4,7 +4,7 @@ This is the **Test** step of [rule 32](../CONTRIBUTING.md#pull-requests-ci-and-r
 
 Testers get the candidate either way:
 
-- **In the app:** tick **Get Preview builds** in **Settings → Updates**; the app checks at once. Preview players receive a version's release candidates, because `X.Y.Z` is newer than every `X.Y.Z-preview` build. While such a candidate is being tested, no Preview builds are published, so Preview players stay on the candidate until it is promoted to Stable, even though `main` already carries the next version. Once a Preview build of the next version is out, a later patch candidate of a Stable version is older than it, so install that candidate by hand.
+- **In the app:** tick **Settings → Downloads → Get Preview builds**; the app checks at once. Preview players receive a version's release candidates, because `X.Y.Z` is newer than every `X.Y.Z-preview` build. While such a candidate is being tested, no Preview builds are published, so Preview players stay on the candidate until it is promoted to Stable, even though `main` already carries the next version. Once a Preview build of the next version is out, a later patch candidate of a Stable version is older than it, so install that candidate by hand.
 - **By hand:** download it from its release page, `https://github.com/spot64-chess/spot64/releases/tag/vX.Y.Z`. Use this for the `.deb`, which never updates itself, and for a first install.
 
 ## Who tests where
@@ -32,7 +32,7 @@ Work in order, and stop at the first step that blocks the rest. A step that need
 
 1. **Download and check.** Download the installer from the release candidate's page and compare its SHA-256 digest with the one shown on that page ([how](getting-started.md#open-an-unsigned-installer-safely)). A tester who received the candidate in the app skips the download but installs the `.deb` by hand on `linux-5090`.
 2. **Install** as the [user guide](user-guide.md#install-on-your-os) describes for your OS. Note every warning the OS shows and whether the guide's steps got you past it.
-3. **First run.** One Spot64 window opens on the **Play** board. Check that **Start game** is available without filling in a form. **Settings → Updates** shows version `X.Y.Z`. A second launch focuses the same window.
+3. **First run.** One Spot64 window opens on the **Play** board. Check that **Start game** is available without filling in a form. **Settings → About → Version** shows version `X.Y.Z`. A second launch focuses the same window.
 4. **Play.** Play an untimed game against level 3: take back a pair of moves, use all three hint steps, make a premove while the bot thinks, then resign. Start a timed game, check that both clocks run, and resign it.
 5. **Review.** Both games appear under **Review**, and their analysis finishes. Open one: accuracy, the win-probability graph and your mistakes show, and a lesson retry accepts a correct move.
 6. **Import games** (network). Import 10 games by a Lichess username, then 5 by a Chess.com username. New and duplicate counts are reported, and analysis finishes for every game.
@@ -44,17 +44,17 @@ Work in order, and stop at the first step that blocks the rest. A step that need
 12. **Relaunch.** Quit and reopen Spot64. Games, progress and settings are all still there.
 13. **Logs.** `logs/server.log` in the [data directory](user-guide.md#desktop-first-run-and-data) contains no tracebacks.
 
-On `linux-5090` only, with Ollama running and the [recommended narrator model](user-guide.md#the-recommended-narrator-model) installed: turn on optional local wording in **Settings → Explanations**, analyse a new game, and check that its explanations use the model's wording rather than the built-in template.
+On `linux-5090` only, with Ollama running and the [recommended narrator model](user-guide.md#the-recommended-narrator-model) installed: turn on optional local wording in **Settings → Downloads → Local explanations**, analyse a new game, and check that its explanations use the model's wording rather than the built-in template.
 
 ## From the second release on
 
 Also test the upgrade, on an install that is still on Stable (**Get Preview builds** cleared, so it hasn't already received the candidate). Install the candidate over the previous Stable release after that release has run at least once, then check:
 
-- **Settings → Updates** shows the new version.
+- **Settings → About → Version** shows the new version.
 - `backups/` in the data directory holds a `spot64-*-before-X.Y.Z-*.db` copy.
 - Earlier games and progress are still there, and the bot answers a move.
 
-After promotion, Tom checks the in-app update from the previous Stable release on his Mac, with **Get Preview builds** cleared: **Settings → Updates → Check for updates**, then **Restart to update**.
+After promotion, Tom checks the in-app update from the previous Stable release on his Mac, with **Get Preview builds** cleared: **Settings → Downloads → Updates → Check for updates**, then **Restart to update**.
 
 ## Switching channels
 

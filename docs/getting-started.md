@@ -16,7 +16,7 @@ The unified desktop app opens Spot64 in one window, without a browser tab. It bu
 
 See [Open an unsigned installer safely](#open-an-unsigned-installer-safely) before the first launch on macOS or Windows.
 
-The desktop app includes signed in-app updates: **Settings → Updates** checks GitHub Releases, downloads in the background by default, and waits for **Restart to update**. It never restarts automatically. Linux `.deb` installs do not check for updates; the panel links to the release download instead. See the [updates guide](user-guide.md#updates).
+The desktop app includes signed in-app updates: **Settings → Downloads → Updates** checks GitHub Releases, downloads in the background by default, and waits for **Restart to update**. It never restarts automatically. Linux `.deb` installs do not check for updates; the panel links to the release download instead. See the [updates guide](user-guide.md#updates).
 
 ## Open an unsigned installer safely
 
@@ -51,7 +51,7 @@ Since macOS 15, Control-click → **Open** no longer bypasses this check; use **
 
 **5. Linux needs no bypass.** AppImages and `.deb` packages carry no platform signature to check; verify the digest as in step 2.
 
-**After installation, updates are verified for you.** On macOS, Windows and the AppImage, **Settings → Updates** installs an update only if its signature matches Spot64's update key (key id `A1BF33DC0D262D9E`, listed in [SECURITY.md](../SECURITY.md)). This is separate from operating-system code signing. The `.deb` package does not update itself. Whenever you install a version by downloading it yourself, including every `.deb` update, repeat steps 1, 2 and the step for your system.
+**After installation, updates are verified for you.** On macOS, Windows and the AppImage, **Settings → Downloads → Updates** installs an update only if its signature matches Spot64's update key (key id `A1BF33DC0D262D9E`, listed in [SECURITY.md](../SECURITY.md)). This is separate from operating-system code signing. The `.deb` package does not update itself. Whenever you install a version by downloading it yourself, including every `.deb` update, repeat steps 1, 2 and the step for your system.
 
 ## Build the macOS app (Apple silicon)
 
@@ -75,7 +75,7 @@ This is an explicit development dry run: it skips the production public-key guar
 
 Quit with **⌘Q**, the application menu or by closing the window; another launch focuses the existing window. Data and logs live in `~/Library/Application Support/org.spot64.desktop`. The fixed shell origin keeps your player signed in even when the loopback server port changes; retain the app's local storage as well as its database. Older desktop data is not migrated.
 
-Use **Download puzzles** or **Choose a file…** in Puzzles or **Settings → Puzzle library**. Manage app updates in **Settings → Updates**. Browser and container installation below is unchanged. See the [user guide](user-guide.md) and [third-party notices](../THIRD_PARTY_NOTICES.md).
+In **Settings → Downloads**, use **Puzzle library** to download puzzles or **Import a puzzle file** to add a local file. Manage app updates in **Settings → Downloads → Updates**. Browser and container installation below is unchanged. See the [user guide](user-guide.md) and [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ## Docker
 
@@ -109,10 +109,10 @@ SPOT64_DATABASE_URL="sqlite:////absolute/path/to/spot64.db" uv run spot64-cli se
 
 ## Your first session
 
-1. Spot64 opens on the **Play** board. Change **Bot level** if you like, then select **Start game**. Your name is optional: add it in **Settings → Display name**.
+1. Spot64 opens on the **Play** board. Change **Bot level** if you like, then select **Start game**. Your name is optional: add it in **Settings → You → Your name**.
 2. When the game ends, select **Review this game** to open it in **Review**. You can also use **Review → Import games** for a Lichess/Chess.com username or PGN. Let analysis finish, then choose a mistake and retry it.
 3. Open **Train** for a lesson or **Safe or blunder**, or start **Practise this win** from **Review tools (⋯)** in an eligible review. Profile shows game insights and patterns; sparse before/after samples say **Not enough games**.
-4. Explore **Library** for repertoires and community packs. Use **Settings → Send feedback** to preview a GitHub issue draft; Spot64 sends nothing itself.
+4. Explore **Library** for repertoires and community packs. Use **Settings → About → Send feedback** to preview a GitHub issue draft; Spot64 sends nothing itself.
 
 Puzzles need a one-time import of the free [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0). Nothing is downloaded automatically:
 
@@ -120,7 +120,7 @@ Puzzles need a one-time import of the free [Lichess puzzle database](https://dat
 uv run spot64-cli puzzles import --download --json
 ```
 
-The download is about 310 MB. See [Import a puzzle catalog](user-guide.md#import-a-puzzle-catalog) for local files, Docker and filters. In the desktop app, choose **Download puzzles** or **Choose a file…** in Puzzles or **Settings → Puzzle library**.
+The download is about 310 MB. See [Import a puzzle catalog](user-guide.md#import-a-puzzle-catalog) for local files, Docker and filters. In the desktop app, open **Settings → Downloads → Puzzle library** to download, or **Import a puzzle file** to add a local file.
 
 ## Development
 
@@ -129,4 +129,4 @@ The download is about 310 MB. See [Import a puzzle catalog](user-guide.md#import
 ## Optional extras
 
 - **Maia weights.** Spot64 never bundles, downloads or hosts Maia weights. If you have the right to use a checkpoint, follow the [Maia guide](maia.md).
-- **Local wording.** Opt into an installed Ollama model in **Settings → Explanations**. It can reword new explanations, not change engine verdicts; unavailable or rejected wording falls back to built-in templates. See the [privacy boundary](user-guide.md#optional-local-explanation-wording).
+- **Local wording.** Opt into an installed Ollama model in **Settings → Downloads → Local explanations**. It can reword new explanations, not change engine verdicts; unavailable or rejected wording falls back to built-in templates. See the [privacy boundary](user-guide.md#optional-local-explanation-wording).

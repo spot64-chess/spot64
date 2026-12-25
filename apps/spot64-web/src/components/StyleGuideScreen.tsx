@@ -3,7 +3,7 @@ import { applyAppearance, readAppearance, type Appearance } from '../appearance'
 import { ErrorNotice } from './ErrorNotice';
 import { Icon, ICON_NAMES } from './Icon';
 import { BoardWithPanel, CardRow, Column } from './Layout';
-import { Button, Dialog, EmptyState, Field, ListRow, LoadingLine, Panel, ProgressBar, SegmentedControl, StatusLine } from './Primitives';
+import { Button, Dialog, EmptyState, Field, ListRow, LoadingLine, Panel, ProgressBar, SegmentedControl, SettingRow, StatusLine } from './Primitives';
 import { FeltPlate, LongList, MeterTable, Rules } from './Study';
 import './StyleGuideScreen.css';
 
@@ -124,6 +124,10 @@ export function StyleGuideScreen() {
         <LongList items={['Fork', 'Pin', 'Skewer']} noun="skills" limit={2}>{shown => <ul>{shown.map(skill => <li key={skill}>{skill}</li>)}</ul>}</LongList>
         <div className="study-cards"><Button className="study-card"><strong>Puzzles</strong></Button></div>
         <Rules><p>Rules and limits stay one click away.</p></Rules>
+      </Panel>
+
+      <Panel title="Setting rows">
+        <SettingRow title="Move sounds" note="Hear moves and captures." control={<input type="checkbox" aria-label="Move sounds" />} />
       </Panel>
 
       <Panel title="Inputs and menus">

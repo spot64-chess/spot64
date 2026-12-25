@@ -5,8 +5,8 @@ import { PlayerRecordsApi } from '../api/playerRecords';
 import type { TrainingRecordImport } from '../api/playerRecords';
 import { saveFile } from '../utils/saveFile';
 import { errorNotice } from './ErrorNotice';
-import { Button, Panel, StatusLine } from './Primitives';
-import { Rules } from './Study';
+import { Button, StatusLine } from './Primitives';
+import { SettingsDialogRow } from './SettingsDialogRow';
 
 type Job = 'save-archive' | 'restore-archive' | 'save-training' | 'restore-training';
 type Outcome = { kind: 'status' | 'error'; message: ReactNode };
@@ -110,46 +110,43 @@ export function RecordFiles({ reload = () => window.location.reload() }: { reloa
     return null;
   });
 
-  return <Panel id="settings-record-files" tabIndex={-1} title="Save and restore your record" className="settings-stack">
-    <p>Your saved files stay on this computer.</p>
-    <section className="settings-stack" aria-label="Player archive" aria-busy={job === 'save-archive' || job === 'restore-archive'}>
-      <h3>Player archive</h3>
-      <p>Save or restore your games, analyses, lessons, schedules and progress together.</p>
-      {restored ? <>
-        <StatusLine>{restored}</StatusLine>
-        <Button ref={reloadButton} variant="primary" onClick={reload}>Continue and reload</Button>
-      </> : <>
+  return <>
+    {playerId !== null ? <SettingsDialogRow id="settings-save-record" title="Save a copy of your record" action="Save a copy…" note="Your files stay on this computer.">
+      <div className="settings-stack">
+        <p>Save a player archive with your games and progress, or a training record without your games. Save lesson packs from <strong>Library → Community lesson packs</strong>.</p>
+        <p>Keep these files private.</p>
+        <p>Clearing data in the copy of Spot64 that saved your archive deletes its recovery key.</p>
         <div className="settings-actions">
-          {playerId !== null ? <Button disabled={busy} onClick={() => void saveArchive(playerId)}>{job === 'save-archive' ? 'Saving…' : 'Save player archive'}</Button> : null}
-          <FileButton label={job === 'restore-archive' ? 'Restoring…' : 'Restore a player archive…'} disabled={busy} onFile={file => void restoreArchive(file)} />
+          <Button disabled={busy} onClick={() => void saveArchive(playerId)}>{job === 'save-archive' ? 'Saving…' : 'Save player archive'}</Button>
+          <Button disabled={busy} onClick={() => void saveTraining(playerId)}>{job === 'save-training' ? 'Saving…' : 'Save training record'}</Button>
         </div>
-        {replacing ? <div role="group" aria-label="Confirm restoring another player" className="settings-stack">
-          <p>Restoring this file switches to another player. Save your own archive first so you can switch back.</p>
-          <div className="settings-actions">
-            <Button disabled={busy} onClick={() => void restoreArchive(replacing.file, replacing.playerId)}>Restore and switch player</Button>
-            <Button ref={cancelButton} disabled={busy} onClick={() => setReplacing(null)}>Cancel</Button>
-          </div>
-        </div> : null}
-      </>}
-      {archive ? <StatusLine kind={archive.kind}>{archive.message}</StatusLine> : null}
-    </section>
-    {playerId !== null ? <section className="settings-stack" aria-label="Training record" aria-busy={job === 'save-training' || job === 'restore-training'}>
-      <h3>Training record</h3>
-      <p>Save your reviews and schedules without your games. Restoring adds only missing training.</p>
-      <div className="settings-actions">
-        <Button disabled={busy} onClick={() => void saveTraining(playerId)}>{job === 'save-training' ? 'Saving…' : 'Save training record'}</Button>
-        <FileButton label={job === 'restore-training' ? 'Restoring…' : 'Restore a training record…'} disabled={busy} onFile={file => void restoreTraining(playerId, file)} />
+        {archive ? <StatusLine kind={archive.kind}>{archive.message}</StatusLine> : null}
+        {training ? <StatusLine kind={training.kind}>{training.message}</StatusLine> : null}
       </div>
-      {training ? <StatusLine kind={training.kind}>{training.message}</StatusLine> : null}
-    </section> : null}
-    <Rules>
-      <ul>
-        <li>Keep these files private.</li>
-        <li>Only the copy of Spot64 that saved the archive has the recovery key to restore it.</li>
-        <li>Clearing its saved data removes the key.</li>
-        <li>Save lesson packs separately from <strong>Library → Community lesson packs</strong>.</li>
-        <li>Restoring an unfinished game keeps the clock running, so time away counts.</li>
-      </ul>
-    </Rules>
-  </Panel>;
+    </SettingsDialogRow> : null}
+    <SettingsDialogRow id="settings-restore-record" title="Restore a copy of your record" action="Restore a copy…" note="Choose a file on this computer.">
+      <div className="settings-stack">
+        {restored ? <>
+          <StatusLine>{restored}</StatusLine>
+          <Button ref={reloadButton} variant="primary" onClick={reload}>Continue and reload</Button>
+        </> : <>
+          <p>Use the copy of Spot64 that saved the archive. Restore training to add only what is missing.</p>
+          <p>If you restore an unfinished game, its clock still counts time away.</p>
+          <div className="settings-actions">
+            <FileButton label={job === 'restore-archive' ? 'Restoring archive…' : 'Restore a player archive…'} disabled={busy} onFile={file => void restoreArchive(file)} />
+            {playerId !== null ? <FileButton label={job === 'restore-training' ? 'Restoring training…' : 'Restore a training record…'} disabled={busy} onFile={file => void restoreTraining(playerId, file)} /> : null}
+          </div>
+          {replacing ? <div role="group" aria-label="Confirm restoring another player" className="settings-stack">
+            <p>Restoring this file switches to another player. Save your own archive first so you can switch back.</p>
+            <div className="settings-actions">
+              <Button disabled={busy} onClick={() => void restoreArchive(replacing.file, replacing.playerId)}>Restore and switch player</Button>
+              <Button ref={cancelButton} disabled={busy} onClick={() => setReplacing(null)}>Cancel</Button>
+            </div>
+          </div> : null}
+        </>}
+        {archive ? <StatusLine kind={archive.kind}>{archive.message}</StatusLine> : null}
+        {training ? <StatusLine kind={training.kind}>{training.message}</StatusLine> : null}
+      </div>
+    </SettingsDialogRow>
+  </>;
 }

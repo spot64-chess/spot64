@@ -23,7 +23,7 @@ const test = base.extend<object, { data: Seed }>({
 
 const ROOT = resolve(import.meta.dirname, '../../../..');
 const button = (page: Page, name: string | RegExp) => page.getByRole('main').getByRole('button', { name, exact: typeof name === 'string' });
-// The first visible match: on a phone, Settings lists its sections in a closed menu before their headings.
+// Prefer visible text when a screen keeps another state out of sight.
 const shows = (page: Page, text: string | RegExp) => expect(page.getByRole('main').getByText(text).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
 
 /** Every seeded puzzle is a mate in one, so the legal moves hold the answer. */
@@ -412,7 +412,7 @@ test.describe('study, progress and settings', () => {
     ['profile', '/profile', 'Accuracy in your games'],
     ['explorer', '/explorer', 'Opening Explorer'],
     ['famous', '/famous', 'Famous games'],
-    ['settings', '/settings', 'About and licences'],
+    ['settings', '/settings', 'Read licences and board standards'],
   ] as const) {
     test(name, async ({ page }, info) => {
       await page.goto(path);
@@ -428,14 +428,17 @@ test.describe('study, progress and settings', () => {
       const [file] = await Promise.all([page.waitForEvent('download'), button(page, name).click()]);
       return await file.path();
     };
+    await button(page, 'Save a copy…').click();
     const archive = await save('Save player archive');
     const record = await save('Save training record');
+    await page.keyboard.press('Escape');
+    await button(page, 'Restore a copy…').click();
     // The player is still here, so the archive is refused and the record has nothing to add.
     await page.getByLabel('Restore a player archive…', { exact: true }).and(page.locator('input')).setInputFiles(archive);
     await shows(page, 'This player is already in Spot64');
     await page.getByLabel('Restore a training record…', { exact: true }).and(page.locator('input')).setInputFiles(record);
     await shows(page, 'Nothing to add');
-    await photograph(page, info, 'settings-record-files', page.getByRole('region', { name: 'Save and restore your record' }));
+    await photograph(page, info, 'settings-record-files', page.getByRole('dialog', { name: 'Restore a copy of your record' }));
   });
 
   test('explorer-family', async ({ page }, info) => {
@@ -474,6 +477,15 @@ test.describe('desktop app', () => {
     await page.goto('/');
     await shows(page, 'See more');
     await photograph(page, info, 'desktop-today');
+  });
+
+  test('settings-licences', async ({ page, data }, info) => {
+    await signIn(page, data.player);
+    await asDesktopApp(page);
+    await page.goto('/settings');
+    await page.getByRole('link', { name: 'Read licences and board standards' }).click();
+    await expect(page.getByRole('heading', { name: 'Tournament standards' })).toBeVisible();
+    await photograph(page, info, 'settings-licences');
   });
 
   test('desktop-settings', async ({ page, data }, info) => {

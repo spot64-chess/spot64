@@ -117,7 +117,7 @@ test('Review uses the move list layout and size saved in Settings', async ({ pag
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/settings');
   await page.getByLabel('Score sheet', { exact: true }).check();
-  await page.getByLabel('Notation size').selectOption('22');
+  await page.getByRole('combobox', { name: 'Notation size' }).selectOption('22');
   const gameId = '00000000-0000-0000-0000-000000000001';
   await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: makeGameReview({ game_id: gameId }) }));
   await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));

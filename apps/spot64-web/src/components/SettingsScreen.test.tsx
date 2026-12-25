@@ -25,6 +25,14 @@ afterEach(() => {
   delete document.documentElement.dataset.boardTheme;
 });
 
+function openChoice(choice: 'piece set' | 'board palette') {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`change ${choice}`, 'i') }));
+}
+
+function closeChoice() {
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+}
+
 describe('Settings', () => {
   it('persists a move sound mute and restores it when reopened', () => {
     const view = render(<SettingsScreen />);
@@ -48,52 +56,27 @@ describe('Settings', () => {
 
   it('defaults the promotion picker to Vertical and keeps Horizontal when reopened', () => {
     const view = render(<SettingsScreen />);
-    const picker = screen.getByRole('group', { name: 'Promotion picker' });
-    expect(within(picker).getByRole('radio', { name: 'Vertical' })).toBeChecked();
-    fireEvent.click(within(picker).getByRole('radio', { name: 'Horizontal' }));
+    expect(screen.getByRole('radio', { name: 'Vertical' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Horizontal' }));
     expect(localStorage.getItem('spot64-promotion-picker')).toBe('horizontal');
     view.unmount();
     render(<SettingsScreen />);
-    expect(within(screen.getByRole('group', { name: 'Promotion picker' })).getByRole('radio', { name: 'Horizontal' })).toBeChecked();
-    fireEvent.click(within(screen.getByRole('group', { name: 'Promotion picker' })).getByRole('radio', { name: 'Vertical' }));
+    expect(screen.getByRole('radio', { name: 'Horizontal' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Vertical' }));
   });
 
-  it('offers named appearance controls and bundled licences without a player identity', () => {
+  it('shows four groups and one licence link without a player identity', () => {
     render(<SettingsScreen />);
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
-    const appearance = screen.getByRole('group', { name: 'Colour scheme' });
-    expect(within(appearance).getByRole('radio', { name: 'System' })).toBeChecked();
-    expect(within(appearance).getByRole('radio', { name: 'Light' })).not.toBeChecked();
-    expect(within(appearance).getByRole('radio', { name: 'Dark' })).not.toBeChecked();
-    expect(screen.getByRole('heading', { name: 'About and licences' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Host Grotesk licence' })).toHaveAttribute('href', '/fonts/host-grotesk-OFL.txt');
-    expect(screen.getByRole('link', { name: 'JetBrains Mono licence' })).toHaveAttribute('href', '/fonts/jetbrains-mono-OFL.txt');
-    expect(within(screen.getByRole('region', { name: 'Display name' })).queryByRole('textbox')).not.toBeInTheDocument();
-  });
-
-  it('names each index link after the heading of its section', () => {
-    render(<SettingsScreen />);
-    const index = within(screen.getByRole('navigation', { name: 'Settings sections' }));
-    expect(index.getByRole('link', { name: 'Endgame tables' })).toHaveAttribute('href', '#endgame-tables');
-    for (const link of index.getAllByRole('link')) {
-      const section = document.getElementById(link.getAttribute('href')!.slice(1));
-      expect(section?.querySelector('h2')?.textContent, link.textContent!).toBe(link.textContent);
-    }
-  });
-
-  it('jumps to the chosen section only when Go is pressed', () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    render(<SettingsScreen />);
-    const jump = screen.getByRole('form', { name: 'Jump to a section' });
-    const select = within(jump).getByRole('combobox', { name: 'Jump to' });
-    expect(within(select).getAllByRole('option').map(option => option.textContent)).toEqual(
-      within(screen.getByRole('navigation', { name: 'Settings sections' })).getAllByRole('link').map(link => link.textContent));
-    fireEvent.change(select, { target: { value: 'settings-reset' } });
-    expect(scroll).not.toHaveBeenCalled();
-    fireEvent.click(within(jump).getByRole('button', { name: 'Go' }));
-    expect(document.getElementById('settings-reset')).toHaveFocus();
-    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(['Board', 'Downloads', 'You', 'About']);
+    expect(screen.queryByRole('navigation', { name: 'Settings sections' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Jump to' })).not.toBeInTheDocument();
+    const about = within(screen.getByRole('region', { name: 'About' }));
+    expect(about.getByRole('link', { name: 'Read licences and board standards' })).toHaveAttribute('href', '/licenses.html');
+    expect(about.queryByRole('link', { name: 'Inter licence' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Board' })).getByRole('radio', { name: 'System' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit name' }));
+    expect(within(screen.getByRole('dialog', { name: 'Your name' })).queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it('loads and saves the existing player name, including the confirmed value on reopen', async () => {
@@ -101,8 +84,8 @@ describe('Settings', () => {
     const read = vi.spyOn(ApiClient, 'getPlayerProfile').mockResolvedValue({ player_id: 'player-1', rating: 1500, display_name: 'Alice' });
     const save = vi.spyOn(ApiClient, 'updatePlayerDisplayName').mockResolvedValue({ player_id: 'player-1', rating: 1500, display_name: 'Alicia' });
     const view = render(<SettingsScreen />);
-    expect(screen.getByRole('link', { name: 'Display name' })).toHaveAttribute('href', '#settings-name');
-    const panel = within(screen.getByRole('region', { name: 'Display name' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit name' }));
+    const panel = within(screen.getByRole('dialog', { name: 'Your name' }));
     const input = await panel.findByRole('textbox', { name: 'Display name' });
     expect(input).toHaveValue('Alice');
     const button = panel.getByRole('button', { name: 'Save' });
@@ -116,7 +99,8 @@ describe('Settings', () => {
     read.mockResolvedValue({ player_id: 'player-1', rating: 1500, display_name: 'Alicia' });
     view.unmount();
     render(<SettingsScreen />);
-    expect(await within(screen.getByRole('region', { name: 'Display name' })).findByRole('textbox')).toHaveValue('Alicia');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit name' }));
+    expect(await within(screen.getByRole('dialog', { name: 'Your name' })).findByRole('textbox')).toHaveValue('Alicia');
   });
 
   it.each([['x', 128], ['😀', 100]] as const)('validates display names by code point and retains the edit on failure: %s', async (character, validLength) => {
@@ -125,7 +109,8 @@ describe('Settings', () => {
     const save = vi.spyOn(ApiClient, 'updatePlayerDisplayName').mockRejectedValueOnce(new Error('Connection lost'))
       .mockResolvedValueOnce({ player_id: 'player-1', rating: 1500, display_name: character.repeat(validLength) });
     render(<SettingsScreen />);
-    const panel = within(screen.getByRole('region', { name: 'Display name' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit name' }));
+    const panel = within(screen.getByRole('dialog', { name: 'Your name' }));
     const input = await panel.findByRole('textbox', { name: 'Display name' });
     expect(input).not.toHaveAttribute('maxlength');
     expect(input).toHaveAccessibleDescription('Optional. Leave blank to use no name.');
@@ -198,7 +183,8 @@ describe('Piece sets', () => {
   it('shows the classic set first in one group of named picture tiles', () => {
     initializeBoardAppearance();
     render(<SettingsScreen />);
-    const pieces = screen.getByRole('group', { name: 'Piece set' });
+    openChoice('piece set');
+    const pieces = within(screen.getByRole('dialog', { name: 'Piece set' })).getByRole('group', { name: 'Piece set' });
     expect(within(pieces).queryByRole('group')).not.toBeInTheDocument();
     expect(within(pieces).getAllByRole('radio')[0]).toBe(within(pieces).getByRole('radio', { name: 'Classic Staunton', checked: true }));
     for (const { label } of PIECE_SET_OPTIONS) {
@@ -211,9 +197,10 @@ describe('Piece sets', () => {
   it('keeps one selection when changing the piece set', () => {
     initializeBoardAppearance();
     render(<SettingsScreen />);
+    openChoice('piece set');
     fireEvent.click(screen.getByRole('radio', { name: 'Spatial' }));
     fireEvent.click(screen.getByRole('radio', { name: 'mpchess' }));
-    const pieceSets = screen.getByRole('group', { name: 'Piece set' });
+    const pieceSets = screen.getByRole('dialog', { name: 'Piece set' });
     expect(within(pieceSets).getAllByRole('radio', { checked: true })).toEqual([screen.getByRole('radio', { name: 'mpchess' })]);
     expect(localStorage.getItem('spot64-piece-set')).toBe('mpchess');
   });
@@ -222,6 +209,7 @@ describe('Piece sets', () => {
     localStorage.setItem('spot64-piece-set', value);
     expect(initializeBoardAppearance().pieceSet).toBe(value);
     render(<SettingsScreen />);
+    openChoice('piece set');
     expect(screen.getByRole('radio', { name: label })).toBeChecked();
   });
 });
@@ -230,7 +218,8 @@ describe('Material boards', () => {
   it('shows walnut and maple first in one group of named swatches', () => {
     initializeBoardAppearance();
     render(<SettingsScreen />);
-    const boards = screen.getByRole('group', { name: 'Board palette' });
+    openChoice('board palette');
+    const boards = within(screen.getByRole('dialog', { name: 'Board palette' })).getByRole('group', { name: 'Board palette' });
     expect(within(boards).queryByRole('group')).not.toBeInTheDocument();
     expect(within(boards).getAllByRole('radio')[0]).toBe(within(boards).getByRole('radio', { name: 'Walnut and maple', checked: true }));
     for (const { label } of BOARD_THEME_OPTIONS) {
@@ -242,10 +231,11 @@ describe('Material boards', () => {
 
   it('shows each selected material in the preview right away', () => {
     const { container } = render(<SettingsScreen />);
+    openChoice('board palette');
     for (const [label, value] of [['Ebony and boxwood', 'ebony-boxwood'], ['Sage', 'sage'], ['Grey and blue granite', 'granite']]) {
       const radio = screen.getByRole('radio', { name: label });
       fireEvent.click(radio);
-      expect(within(screen.getByRole('group', { name: 'Board palette' })).getAllByRole('radio', { checked: true })).toEqual([radio]);
+      expect(within(screen.getByRole('dialog', { name: 'Board palette' })).getAllByRole('radio', { checked: true })).toEqual([radio]);
       expect(container.querySelector('.board-picture__squares')).toHaveAttribute('data-board-theme', value);
     }
   });
@@ -254,6 +244,7 @@ describe('Material boards', () => {
     localStorage.setItem('spot64-board-theme', 'green');
     localStorage.setItem('spot64-piece-set', 'cburnett');
     const view = render(<SettingsScreen />);
+    openChoice('board palette');
     fireEvent.click(screen.getByRole('radio', { name: label }));
     expect(localStorage.getItem('spot64-board-theme')).toBe(value);
     expect(document.documentElement.dataset.boardTheme).toBe(value);
@@ -261,6 +252,7 @@ describe('Material boards', () => {
     delete document.documentElement.dataset.boardTheme;
     expect(initializeBoardAppearance()).toEqual({ pieceSet: 'cburnett', boardTheme: value });
     render(<SettingsScreen />);
+    openChoice('board palette');
     expect(screen.getByRole('radio', { name: label })).toBeChecked();
   });
 
@@ -269,6 +261,7 @@ describe('Material boards', () => {
       localStorage.setItem('spot64-board-theme', value);
       expect(initializeBoardAppearance().boardTheme).toBe(value);
       const view = render(<SettingsScreen />);
+      openChoice('board palette');
       expect(screen.getByRole('radio', { name: label })).toBeChecked();
       view.unmount();
     }
@@ -282,32 +275,41 @@ describe('Independent board preferences', () => {
     const view = render(<SettingsScreen />);
     // The loops find each radio by its value: 40 accessible-name queries over the whole
     // screen took 1.3-6 s of vitest's 5 s budget. Names are checked by getByRole below.
-    const radio = (group: string, value: string) =>
-      view.container.querySelector<HTMLInputElement>(`.${group} input[type="radio"][value="${value}"]`)!;
-    fireEvent.click(screen.getByRole('radio', { name: 'Firi' }));
+    const radio = (value: string) =>
+      view.container.querySelector<HTMLInputElement>(`.settings-picker input[type="radio"][value="${value}"]`)!;
+    openChoice('board palette');
     fireEvent.click(screen.getByRole('radio', { name: 'Classic green' }));
+    closeChoice();
+    openChoice('piece set');
     for (const { value: pieceSet } of PIECE_SET_OPTIONS) {
-      fireEvent.click(radio('settings-piece-sets', pieceSet));
+      fireEvent.click(radio(pieceSet));
       expect(localStorage.getItem('spot64-piece-set')).toBe(pieceSet);
       expect(document.documentElement.dataset.pieceSet).toBe(pieceSet);
       expect(document.documentElement.dataset.boardTheme).toBe('green-classic');
       expect(document.documentElement.dataset.appearance).toBe('dark');
     }
+    closeChoice();
+    openChoice('board palette');
     for (const { value: boardTheme } of BOARD_THEME_OPTIONS) {
-      fireEvent.click(radio('settings-board-themes', boardTheme));
+      fireEvent.click(radio(boardTheme));
       expect(localStorage.getItem('spot64-board-theme')).toBe(boardTheme);
       expect(document.documentElement.dataset.boardTheme).toBe(boardTheme);
       expect(document.documentElement.dataset.pieceSet).toBe(lastPieceSet.value);
       expect(document.documentElement.dataset.appearance).toBe('dark');
     }
+    closeChoice();
     fireEvent.click(screen.getByRole('radio', { name: 'Light' }));
     expect(document.documentElement.dataset.pieceSet).toBe(lastPieceSet.value);
     expect(document.documentElement.dataset.boardTheme).toBe(lastBoardTheme.value);
     view.unmount();
     expect(initializeBoardAppearance()).toEqual({ pieceSet: lastPieceSet.value, boardTheme: lastBoardTheme.value });
     render(<SettingsScreen />);
+    openChoice('piece set');
     expect(screen.getByRole('radio', { name: lastPieceSet.label })).toBeChecked();
+    closeChoice();
+    openChoice('board palette');
     expect(screen.getByRole('radio', { name: lastBoardTheme.label })).toBeChecked();
+    closeChoice();
     expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked();
   });
 
@@ -324,8 +326,8 @@ describe('Independent board preferences', () => {
     if (savedBoard !== null) localStorage.setItem('spot64-board-theme', savedBoard);
     expect(initializeBoardAppearance()).toEqual({ pieceSet, boardTheme });
     render(<SettingsScreen />);
-    expect(screen.getByRole('radio', { name: pieceLabel })).toBeChecked();
-    expect(screen.getByRole('radio', { name: boardLabel })).toBeChecked();
+    expect(screen.getByRole('button', { name: `${pieceLabel} — change piece set` })).toBeVisible();
+    expect(screen.getByRole('button', { name: `${boardLabel} — change board palette` })).toBeVisible();
     expect(localStorage.getItem('spot64-piece-set')).toBe(savedPiece);
     expect(localStorage.getItem('spot64-board-theme')).toBe(savedBoard);
   });
@@ -337,8 +339,9 @@ describe('Independent board preferences', () => {
     localStorage.setItem('spot64-board-theme', 'slate');
     expect(initializeBoardAppearance()).toEqual({ pieceSet: 'cburnett', boardTheme: 'slate' });
     render(<SettingsScreen />);
+    expect(screen.getByRole('button', { name: 'Slate — change board palette' })).toBeVisible();
+    openChoice('piece set');
     expect(screen.getByRole('radio', { name: 'Classic Staunton' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Slate' })).toBeChecked();
     expect(screen.queryByRole('radio', { name: new RegExp(removed, 'i') })).not.toBeInTheDocument();
   });
 
@@ -349,6 +352,7 @@ describe('Independent board preferences', () => {
     localStorage.setItem('spot64-piece-set', 'maestro');
     initializeBoardAppearance();
     render(<SettingsScreen />);
+    openChoice(pieceSet === 'firi' ? 'piece set' : 'board palette');
     fireEvent.click(screen.getByRole('radio', { name: label }));
     expect(initializeBoardAppearance()).toEqual({ pieceSet, boardTheme });
   });
@@ -358,6 +362,7 @@ describe('Independent board preferences', () => {
     ['Graphite', 'cburnett', 'graphite'],
   ])('keeps a new player’s other default after saving %s', (label, pieceSet, boardTheme) => {
     const view = render(<SettingsScreen />);
+    openChoice(pieceSet === 'firi' ? 'piece set' : 'board palette');
     fireEvent.click(screen.getByRole('radio', { name: label }));
     expect(localStorage.getItem('spot64-piece-set')).toBe(pieceSet);
     expect(localStorage.getItem('spot64-board-theme')).toBe(boardTheme);
@@ -372,9 +377,10 @@ describe('Independent board preferences', () => {
       original.call(this, key, value);
     });
     const view = render(<SettingsScreen />);
+    openChoice('piece set');
     fireEvent.click(screen.getByRole('radio', { name: 'Firi' }));
     expect(screen.getByRole('radio', { name: 'Firi' })).toBeChecked();
-    expect(screen.getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
     expect(localStorage.getItem('spot64-piece-set')).toBeNull();
     expect(localStorage.getItem('spot64-board-theme')).toBeNull();
     view.unmount();
@@ -407,14 +413,16 @@ describe('Independent board preferences', () => {
     const first = render(<SettingsScreen />);
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage blocked'); });
 
+    openChoice(_preference);
     fireEvent.click(screen.getByRole('radio', { name: choice }));
-    expect(screen.getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
     expect(document.documentElement.dataset[datasetKey]).toBe(value);
     expect(localStorage.getItem(storageKey)).toBe(savedValue);
 
     first.unmount();
     const reopened = render(<SettingsScreen />);
     expect(document.documentElement.dataset[datasetKey]).toBe(value);
+    openChoice(_preference);
     expect(screen.getByRole('radio', { name: choice })).toBeChecked();
     expect(screen.getByRole('radio', { name: savedChoice })).not.toBeChecked();
 
@@ -422,6 +430,7 @@ describe('Independent board preferences', () => {
     // Startup must read saved/default values instead of the outgoing session.
     initializeBoardAppearance();
     render(<SettingsScreen />);
+    openChoice(_preference);
     expect(screen.getByRole('radio', { name: savedChoice })).toBeChecked();
     expect(document.documentElement.dataset[datasetKey]).toBe(savedValue ?? (datasetKey === 'pieceSet' ? 'cburnett' : 'walnut-maple'));
   });
@@ -431,15 +440,23 @@ describe('Independent board preferences', () => {
     const save = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage blocked'); });
     expect(initializeBoardAppearance()).toEqual({ pieceSet: 'cburnett', boardTheme: 'walnut-maple' });
     render(<SettingsScreen />);
+    openChoice('piece set');
     fireEvent.click(screen.getByRole('radio', { name: 'Firi' }));
+    closeChoice();
+    openChoice('board palette');
     fireEvent.click(screen.getByRole('radio', { name: 'Classic green' }));
+    closeChoice();
     expect(document.documentElement.dataset.pieceSet).toBe('firi');
     expect(document.documentElement.dataset.boardTheme).toBe('green-classic');
     expect(screen.getAllByRole('alert')).toHaveLength(2);
     save.mockImplementation(() => undefined);
+    openChoice('piece set');
     fireEvent.click(screen.getByRole('radio', { name: 'Spatial' }));
+    closeChoice();
     expect(screen.getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
+    openChoice('board palette');
     fireEvent.click(screen.getByRole('radio', { name: 'Green and buff' }));
+    closeChoice();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

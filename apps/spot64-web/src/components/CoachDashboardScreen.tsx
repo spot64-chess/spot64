@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiRequestError, getOrCreatePlayerId } from '../api/client';
 import type { CoachDashboard, CoachStudentDetail, CoachStudentSummary, EvidenceItemRead } from '../api/types';
 import { codeLabel, playerDisplayName } from '../labels';
+import { CoachSharingSettings } from './CoachSharingSettings';
+import './SettingsScreen.css';
 import { PatternCard } from './PatternCard';
 import { RecurrenceReportBody } from './PatternRecurrencePanel';
 import { Button, LoadingLine, Panel } from './Primitives';
@@ -41,7 +43,7 @@ function evidenceKind(item: EvidenceItemRead): string {
 function CoachCode({ coachId }: { coachId: string }) {
   const [status, setStatus] = useState('');
   return <Panel title="Your coach code" className="coach-code">
-    <p>Give your student this code to enter in <strong>Settings → Share with a coach</strong>.</p>
+    <p>Give your student this code to enter in <strong>Settings → You → Share with a coach</strong>.</p>
     <p><code>{coachId}</code></p>
     <Button onClick={() => {
       void navigator.clipboard.writeText(coachId)
@@ -128,7 +130,18 @@ function StudentView({ coachId, student, onBack, onGone, onNavigate }: {
   </>;
 }
 
-export function CoachDashboardScreen({ studentId, onNavigate }: {
+export function CoachDashboardScreen(props: { studentId: string | null; onNavigate: (path: string) => void }) {
+  if (new URLSearchParams(window.location.search).get('share') === '1') {
+    return <section className="coach-dashboard working-screen" data-testid="coach-dashboard">
+      <header><h1>Coach</h1></header>
+      <CoachSharingSettings />
+      <a href="/coach">Your students</a>
+    </section>;
+  }
+  return <CoachDashboard {...props} />;
+}
+
+function CoachDashboard({ studentId, onNavigate }: {
   /** The student opened in the page address (`/coach?student=…`), so that Back returns to the list. */
   studentId: string | null;
   onNavigate: (path: string) => void;

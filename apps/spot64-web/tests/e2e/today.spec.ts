@@ -107,7 +107,7 @@ for (const width of [1280, 390]) {
       await expect(page.getByTestId('profile-screen')).toBeVisible();
       await expectActive('Today');
       await openPlace('Settings');
-      await page.getByRole('link', { name: 'Coach', exact: true }).click();
+      await page.getByRole('link', { name: 'Open students', exact: true }).click();
       await expect(page).toHaveURL('/coach');
       await expectActive('Settings');
       for (const [label, route, heading] of [

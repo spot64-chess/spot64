@@ -114,7 +114,7 @@ Shared boards also expose readable coordinates, pieces, side to move and legal c
 
 `src/tokens.css` is the single source of palette, typography, spacing, radius, shadow and motion values. `/style-guide` shows every token and shared component. Playfair Display sets headings, Inter sets text, and JetBrains Mono sets notation. Host Grotesk covers the extended Latin letters that Inter and Playfair Display lack. They are all bundled under `public/fonts` with their Open Font License texts; the client never requests a font CDN. Reading copy uses ink rather than the quieter metadata colour. Board annotations retain written descriptions alongside their visual cues.
 
-Settings → Appearance selects System, Light or Dark and remembers the choice in this browser. Navigation uses a 208px sidebar at 1024px, an icon rail at 768px and a two-row bottom tab bar on smaller screens; every destination retains its existing name and route. Settings is available before creating a player.
+Settings → Board → Colour scheme selects System, Light or Dark and remembers the choice in this browser. Navigation uses a 208px sidebar at 1024px, an icon rail at 768px and a two-row bottom tab bar on smaller screens; every destination retains its existing name and route. Settings is available before creating a player.
 
 On short screens, navigation scrolls below the fixed brand rather than underneath it. Every navigation layout reserves space for the complete keyboard focus outline. Filled-primary actions are explicit; being a form submit button does not assign visual priority. Generated live-run images in `artifacts/live-evidence/` are ignored and belong on the separate evidence branch, not in the client source.
 

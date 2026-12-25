@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { apiFetch, choosePuzzleFile, isDesktop } from '../platform';
-import { PuzzleImportProvider, PuzzleLibraryControls } from './PuzzleImport';
+import { PuzzleImportProvider, PuzzleLibraryControls, PuzzleLibraryPanel } from './PuzzleImport';
 import type { PuzzleImportState } from '../api/types';
 
 vi.mock('../platform', () => ({ apiBase: () => '/v1', apiFetch: vi.fn(), isDesktop: vi.fn(), choosePuzzleFile: vi.fn() }));
@@ -68,6 +68,32 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.resetAllMocks(); });
 
 describe('Puzzle import', () => {
+  it('focuses Cancel from a file import and shows the job’s reason in the focused Settings alert', async () => {
+    render(<PuzzleImportProvider onStartPuzzles={startPuzzles}><PuzzleLibraryPanel /></PuzzleImportProvider>);
+    await settle();
+    vi.mocked(choosePuzzleFile).mockResolvedValue('/tmp/puzzles.csv.zst');
+    const library = within(screen.getByRole('group', { name: 'Puzzle library' }));
+    expect(library.getByText('About 310 MB from Lichess (CC0). No games are sent.')).toBeVisible();
+    const choose = screen.getByRole('button', { name: 'Choose a file…' });
+    choose.focus();
+    fireEvent.click(choose);
+    await settle();
+    expect(library.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+
+    await pushState({ status: 'failed', error: 'Not enough free disk space.' });
+    const alert = library.getByRole('alert');
+    expect(alert).toHaveFocus();
+    expect(alert).toHaveTextContent('Not enough free disk space.');
+    expect(library.getByRole('button', { name: 'Download puzzles' })).toBeEnabled();
+  });
+
+  it('shows the job’s warning after puzzles were added in Settings', async () => {
+    state = { ...idle, status: 'succeeded', summary: { accepted: 1, inserted: 1, existing: 0, read: 1 }, error: 'Restart Spot64 to retry temporary-file cleanup.' };
+    render(<PuzzleImportProvider onStartPuzzles={startPuzzles}><PuzzleLibraryPanel /></PuzzleImportProvider>);
+    await settle();
+    expect(screen.getByRole('group', { name: 'Puzzle library' })).toHaveTextContent('1 added. Restart Spot64 to retry temporary-file cleanup.');
+  });
+
   it('starts the compact download only on request and shows its size, progress and cancellation', async () => {
     render(<PuzzleImportProvider onStartPuzzles={startPuzzles}><PuzzleLibraryControls compact /></PuzzleImportProvider>);
     await settle();
