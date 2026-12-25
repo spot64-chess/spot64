@@ -36,6 +36,7 @@ button, input, select, textarea { font: inherit; }
 .btn:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px) scale(.985); transition-duration: var(--motion-press); }
 button:is(:disabled, [aria-disabled="true"]) { opacity: .55; cursor: not-allowed; }
 .btn--primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .btn--icon { display: inline-grid; place-items: center; inline-size: var(--control); block-size: var(--control); padding: 0; border-color: transparent; background: transparent; }
 .ui-icon { display: block; flex: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
