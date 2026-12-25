@@ -42,7 +42,7 @@ describe('community lesson packs', () => {
   it('shows provenance and rejection reasons as text and opens only verified lessons in place of the list', async () => {
     render(<LessonPacksPanel />);
     const opener = await screen.findByRole('button', { name: 'Open Finish' });
-    expect(screen.getByText('Unsound: You can’t play this lesson.')).toBeInTheDocument();
+    expect(screen.getByText('Unsound: You can’t play this lesson. Move is not sound')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open Unsound' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
     expect(screen.getByText(/By <b>Author<\/b> · Licence: CC0-1.0/)).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe('community lesson packs', () => {
     await act(async () => { await Promise.resolve(); });
     expect(screen.queryByRole('button', { name: 'Open Finish' })).not.toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
-    expect(screen.getByText('Could not be checked')).toBeInTheDocument();
+    expect(screen.getByText('Could not be checked: No engine')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Sample pack lessons' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry Sample pack' }));
     await act(async () => { await Promise.resolve(); });
@@ -151,19 +151,19 @@ describe('community courses', () => {
     render(<LessonPacksPanel />);
     const pages = await screen.findByRole('list', { name: 'Mate with the queen: pages' });
     expect(screen.getByRole('heading', { name: 'Mate with the queen' })).toBeInTheDocument();
-    expect(pages).toHaveTextContent('Stalemate trap: You can’t play this lesson.');
+    expect(pages).toHaveTextContent('Stalemate trap: You can’t play this lesson. The engine does not confirm this move as a good move');
     expect(screen.getByRole('button', { name: 'Read What mate is' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Two mates' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open Stalemate trap' })).not.toBeInTheDocument();
     expect(screen.getByText('By A. Author')).toBeInTheDocument();
   });
-  it('numbers a failing answer by the player’s move, counting the opponent’s reply with the move it answers', async () => {
+  it('says why each lesson of a course cannot be played', async () => {
     const [prose, two, stalemate] = course.chapters[0].pages;
     vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, chapters: [{ ...course.chapters[0], pages: [prose, two,
       { ...stalemate, failing_ply: 3, failing_answer: 'rh8' }, { ...stalemate, id: 'reply', title: 'Bad reply', failing_ply: 4, failing_answer: 'kg2', reason: 'The opponent’s reply is illegal' }] }] }]);
     render(<LessonPacksPanel />);
-    expect(await screen.findByText('Stalemate trap: You can’t play this lesson.')).toBeInTheDocument();
-    expect(screen.getByText('Bad reply: You can’t play this lesson.')).toBeInTheDocument();
+    expect(await screen.findByText('Stalemate trap: You can’t play this lesson. The engine does not confirm this move as a good move')).toBeInTheDocument();
+    expect(screen.getByText('Bad reply: You can’t play this lesson. The opponent’s reply is illegal')).toBeInTheDocument();
   });
   it('shows nothing to open while the course is being checked', async () => {
     vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, state: 'verifying' }]);

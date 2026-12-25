@@ -121,13 +121,13 @@ export function LessonPacksPanel() {
     {!!packs?.length && <ul className="pack-list" aria-label="Your lesson packs">{packs.map(pack => <li key={pack.id}>
       <h3>{pack.title}</h3>
       <p className="meta">By {pack.author} · Licence: {pack.licence}</p>
-      {pack.state !== 'verified' && <p role="status">{stateLabel(pack.state)}</p>}
+      {pack.state !== 'verified' && <p role="status">{stateLabel(pack.state)}{pack.reason ? `: ${pack.reason}` : ''}</p>}
       {pack.state !== 'unavailable' && pack.chapters.map(chapter => <section key={chapter.id ?? ''} className="pack-chapter" aria-label={chapter.title ?? undefined}>
         {chapter.title && <h4>{chapter.title}</h4>}
         <ul aria-label={chapter.title ? `${chapter.title}: pages` : `${pack.title} lessons`}>{chapter.pages.map(item => <li key={item.id}>
           {openable(pack, item)
             ? <Button ref={button => { const key = `${pack.id}/${item.id}`; if (button) openButtons.current.set(key, button); else openButtons.current.delete(key); }} disabled={busy} onClick={() => openPage(pack, item.id)}>{item.kind === 'prose' ? 'Read' : 'Open'} {item.title}</Button>
-            : <span>{item.title}: {item.kind === 'lesson' && item.state === 'rejected' ? 'You can’t play this lesson.' : 'Not ready yet.'}</span>}
+            : <span>{item.title}: {item.kind === 'lesson' && item.state === 'rejected' ? `You can’t play this lesson.${item.reason ? ` ${item.reason}` : ''}` : 'Not ready yet.'}</span>}
         </li>)}</ul>
       </section>)}
       <Rules title="Pack details">
