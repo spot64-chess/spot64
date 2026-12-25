@@ -262,6 +262,13 @@ for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['pho
         button('Hint'), button('Take back'), button('Resign')];
       const controlPositions = () => Promise.all(controls.map(control => control.boundingBox()));
       const positions = size === 'desktop' ? await controlPositions() : [];
+      if (size === 'desktop') {
+        const moves = (await page.getByRole('list', { name: 'Moves' }).boundingBox())!;
+        const [bot, player, hint] = positions;
+        expect(bot!.y + bot!.height).toBeLessThan(moves.y);
+        expect(moves.y + moves.height).toBeLessThan(player!.y);
+        expect(player!.y + player!.height).toBeLessThan(hint!.y);
+      }
       await button('Tools').click();
       await expect(page.getByRole('checkbox', { name: 'Blunder guard' })).toBeVisible();
       await expect.poll(geometry).toEqual(before);

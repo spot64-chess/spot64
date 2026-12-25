@@ -14,7 +14,7 @@ import {
 import { ACTIVE_PLAY_SESSION_STORAGE_KEY } from '../api/playSessionStorage';
 
 import { useBoardChrome } from '../boardChrome';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { ApiClient, ApiRequestError, BotPlayUnavailableError, ensurePlayerAuthorization, getStoredPlayerId, setActivePlayerId } from '../api/client';
 import { DEFAULT_BOT_LEVEL, sessionPlayerColor } from '../api/opponent';
@@ -30,7 +30,7 @@ import { BoardWithPanel } from './Layout';
 import { gameMoves, KeyboardHelp, PlayerStrips, SetupBoard } from './PlayTable';
 import { playMoveSound } from '../boardSounds';
 import { CoachQuestions, PlaySetup } from './PlaySetup';
-import { PlayGame, PlayGameControls, usePlaySidePanel } from './PlayGame';
+import { PlayGame, PlayGameControls } from './PlayGame';
 import { PlayResult } from './PlayResult';
 import { PlayGuardWarning, PlayMoveChecks, PlayTools, type AssistanceSource, type AssistanceState } from './PlayTools';
 
@@ -70,6 +70,13 @@ function readTime(): string {
   const time = readChoice(PLAY_TIME);
   const index = TIME_CONTROLS.findIndex(choice => choice.label === time);
   return String(Math.max(0, index));
+}
+
+const wideWindow = () => window.matchMedia?.('(min-width: 960px)');
+function watchWidth(update: () => void) {
+  const media = wideWindow();
+  media?.addEventListener('change', update);
+  return () => media?.removeEventListener('change', update);
 }
 
 export interface PlayScreenProps {
@@ -1358,7 +1365,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
   const actionBlocked = !!(session && (movePending || resigning || takingBack || assistance?.pending ||
     queuedMoveNeedsRefreshRef.current.has(session.id)));
   const active = session?.status === 'active';
-  const beside = usePlaySidePanel();
+  const beside = useSyncExternalStore(watchWidth, () => wideWindow()?.matches ?? false);
   const moveNumber = `${chessRef.current.moveNumber()}${chessRef.current.turn() === 'w' ? '. ' : '... '}`;
   const dock = active ? <PlayGameControls coach={session.coach_mode} timed={!!session.clock} hintRef={setHintTrigger}
     confirmingResign={confirmingResign} setConfirmingResign={setConfirmingResign}
