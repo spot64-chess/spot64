@@ -285,7 +285,7 @@ You get exact results for up to four pieces. In the desktop app, **Review** and 
 
 A dot by **Settings** tells you there is an update. Open **Updates** and choose **Update** to download it. You can **Cancel**, or leave and come back. Choose **Try again** if it fails. Choose **Restart to update** when it is ready. Spot64 never downloads an update or restarts by itself.
 
-**Automatically check for updates** starts on. To check now, choose **Check for updates** here, in the **Spot64** menu on a Mac or in the **File** menu on Windows and Linux.
+**Automatically check for updates** starts on. To check now, choose **Check for updates…** in the **Spot64** menu on a Mac or in the **File** menu on Windows and Linux. The updates row has the same button when no update is waiting.
 
 **Get Preview builds** starts off. Preview brings changes sooner. Spot64 tests Stable releases on every platform. Changing this choice checks for an update. Turning Preview off keeps your version until a newer Stable release arrives. Keep your own [backup](#back-up) as well as Spot64's.
 
