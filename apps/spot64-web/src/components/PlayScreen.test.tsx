@@ -359,6 +359,7 @@ describe('PlayScreen', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Change game settings' }));
     fireEvent.change(screen.getByTestId('player-color-select'), { target: { value: 'random' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Time control' }), { target: { value: '0' } });
+    await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
     await screen.findByRole('alert');
     unmount();
