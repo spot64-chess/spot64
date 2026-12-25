@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { expect, test as base, type Page } from '@playwright/test';
 import { Chess } from 'chess.js';
 import { attemptMovePiece, movePiece } from '../e2e/board';
+import { boardTool } from '../e2e/game-analysis';
 import { addDesignCourse, addExamplePack } from './course';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { photograph, settle } from './photo';
@@ -515,6 +516,7 @@ test.describe('desktop app', () => {
     await signIn(page, data.player);
     await asDesktopApp(page);
     await page.goto('/analysis');
+    await boardTool(page, 'Analysis', 'Load position');
     await page.getByLabel('FEN', { exact: true }).fill('8/8/3k4/8/3P4/4Q3/3K1r2/8 w - - 0 1');
     await page.getByRole('button', { name: 'Load FEN' }).press('Enter');
     await expect(page.getByRole('region', { name: 'Engine evaluation' }).getByRole('button', { name: 'Not now' })).toBeVisible();
