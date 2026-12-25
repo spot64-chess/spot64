@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import App from './App';
 import { ApiClient } from './api/client';
 import { FoundationsApi } from './api/foundations';
@@ -205,6 +206,19 @@ describe('App', () => {
 
     await waitFor(() => expect(ApiClient.getGameReview).toHaveBeenCalledWith('00000000-0000-0000-0000-000000000001'));
     expect(screen.getByRole('heading', { name: 'Game review' })).toBeInTheDocument();
+  });
+
+  it('draws the phone frame of a game in its first frame, before its code or the game arrives', () => {
+    vi.stubGlobal('innerWidth', 390);
+    window.history.replaceState({}, '', '/games/00000000-0000-0000-0000-000000000001/analysis');
+    try {
+      // Markup without effects: what the first frame has before the screen can ask for anything.
+      const frame = document.createElement('div');
+      frame.innerHTML = renderToString(<App />);
+
+      expect(frame.querySelector('.app-shell')).toHaveAttribute('data-board', 'true');
+      expect(frame.querySelector('.board-title')).toHaveTextContent('Game review');
+    } finally { vi.unstubAllGlobals(); }
   });
 
 
