@@ -320,6 +320,7 @@ def test_empty_game_learning_opportunities_do_not_create_a_study_session(
         "lessons": [],
         "explanation_outcomes": {},
         "explanation_sentences": {},
+        "played_moves": {},
         "next_cursor": None,
         "skill_names": {},
         "provisional_lesson_ids": [],
