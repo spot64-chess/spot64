@@ -251,7 +251,7 @@ describe('App', () => {
     await screen.findByRole('button', { name: 'Resign' });
     fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
     fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
-    expect(await screen.findByTestId('game-result')).toHaveTextContent('You resigned.');
+    expect(await screen.findByTestId('game-result')).toHaveTextContent('You resign. The bot wins.');
     fireEvent.click(screen.getByRole('link', { name: 'Review game' }));
     expect(window.location.pathname).toBe(`/games/${gameId}/analysis`);
     await screen.findByRole('heading', { name: 'Game review' });

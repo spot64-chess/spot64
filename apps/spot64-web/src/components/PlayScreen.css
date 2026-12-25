@@ -97,7 +97,6 @@
 /* Help: the hint and the engine's checks, with the long rules folded. */
 .play-game :is(.hint-panel, .play-assist, .play-health) { padding: var(--space-3) var(--space-4); }
 .play-game .hint-panel > button { width: 100%; margin: 0; }
-.play-game .hint-panel__note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .play-game .hint-panel [role='status']:empty { display: none; }
 .play-game .hint-panel [role='status'] { margin-top: var(--space-2); }
 .play-game .hint-panel ol { padding-inline-start: 0; list-style: none; }
@@ -132,8 +131,6 @@
 .play-keys dd { margin: 0; }
 .play-keys kbd { min-width: 26px; padding: 1px 6px; color: var(--mark-ink); background: var(--maple); border: 1px solid var(--oak); border-bottom-width: 2px; border-radius: 4px; font: 600 var(--type-note)/1.4 var(--sans); text-align: center; }
 .play-keys p { margin: var(--space-2) 0 0; color: var(--muted); }
-.play-notes { order: 1; padding-inline: var(--space-1); color: var(--muted); font-size: var(--type-note); }
-.play-notes p { margin: 0 0 var(--space-1); }
 .play-game .board-workspace__side > p { margin: 0; }
 .play-panel { position: relative; display: grid; align-content: start; gap: var(--space-4); min-width: 0; }
 .play-setup > .play-panel:empty { display: none; }
@@ -204,7 +201,7 @@
   .play-game .play-table { display: contents; }
   .play-game .board-workspace__board > .coach-board { display: contents; }
   .play-game :is(.board-workspace__side, .play-panel) > * { order: 5; }
-  .play-game .play-panel > :is(.play-notes, .play-keys) { order: 6; }
+  .play-game .play-panel > .play-keys { order: 6; }
   .play-game .coach-board > * { order: 7; }
   .play-game .coach-board > .play-dock { order: 4; }
   .play-screen .play-game .board-workspace__board > .coach-board > .coach-board__frame { order: 1; flex: none; align-self: start; max-width: min(var(--board-max), calc(100svh - var(--shell-clearance, 0px) - var(--space-8))); }

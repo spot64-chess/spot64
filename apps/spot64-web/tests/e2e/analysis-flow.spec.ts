@@ -187,7 +187,7 @@ test('analysis board accepts a real pointer move before starting a player-owned 
   );
 
   await page.getByTestId('play-from-here').click();
-  await expect(page.getByRole('heading', { name: 'Play against Spot64' })).toBeVisible();
+  await expect(page.getByTestId('play-screen')).toBeVisible();
   await expect(page.getByTestId('session-info')).toContainText('Status: active');
 });
 

@@ -42,7 +42,7 @@ describe('position health meters', () => {
   ] as const)('shows the result instead of meters when the game is over: %s', async (outcome, text) => {
     vi.spyOn(ApiClient, 'positionHealth').mockResolvedValue({ ...READ, outcome });
     render(<PositionHealthPanel fen={READ.fen} previousFen={null} />);
-    expect(await screen.findByTestId('position-health-outcome')).toHaveTextContent(`${text}: the game is over`);
+    expect(await screen.findByTestId('position-health-outcome')).toHaveTextContent(`${text}.`);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
@@ -127,7 +127,7 @@ describe('position health meters', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show factors' }));
     expect(screen.getByRole('img', { name: 'White King safety: low, falling' })).toBeInTheDocument();
-    expect(screen.getByText(/▲ and ▼ mark a change since the previous move/)).toBeInTheDocument();
+    expect(screen.getByText('▲ and ▼ show what changes after the move.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Hide factors' }));
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });

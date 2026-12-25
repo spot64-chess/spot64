@@ -91,17 +91,13 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
   }}>
     <button className={disabled ? 'btn btn--secondary' : 'btn btn--primary'} ref={hintButton} type="button" disabled={disabled || busy || result?.step === 3} onClick={() => void request()}>{busy ? 'Finding hints…' : 'Hint'}</button>
     {error && <p role="alert">{error}</p>}
-    {sessionId && <p className="meta hint-panel__note">Any hint step is recorded for this position, including after takeback or reload, and excludes good-move skill credit.</p>}
-    <div role="status" aria-atomic="true">{result && !disabled ? <>
-      <p>Hint {result.step} of 3</p>
-      {result.step !== 3 ? <p>{result.text}</p> : <p>Candidate moves revealed below.</p>}
-    </> : null}</div>
+    <div role="status" aria-atomic="true">{result && !disabled && result.step !== 3 ? <p>{result.text}</p> : null}</div>
     {result && !disabled && <div ref={hintDetails} tabIndex={-1} role="region" aria-label="Hint details">
       {result.step === 3 && <>
       <p>Explore a line without playing a move.</p>
       <ol>{result.candidates.slice(0, 3).map((candidate, index) => <li key={candidate.move}>
         <strong>{index + 1}. {candidate.san}</strong>
-        {candidate.reasons.length ? <ul>{candidate.reasons.map((reason, i) => <li key={i}><strong>{reason.tier === 'principle' ? 'Principle' : 'Tactical'}:</strong> {reason.description}</li>)}</ul> : <p>engine preference</p>}
+        {candidate.reasons.length ? <ul>{candidate.reasons.map((reason, i) => <li key={i}>{reason.description}</li>)}</ul> : null}
         <button type="button" aria-expanded={selection?.candidate === index} onClick={() => setSelection({ candidate: index, step: 1 })}>Preview candidate {index + 1}</button>
         {selection?.candidate === index && <LinePlayback key={`${result.fen}-${index}`} fen={result.fen} moves={candidate.line}
           explanation={[candidate.san, ...candidate.reasons.flatMap(reason => [reason.description, ...reason.squares])].join(' ')}

@@ -119,7 +119,7 @@ export function PositionHealthPanel({ fen, previousFen, learner, beforeReveal, s
           onClick={() => setFactorsOpen(open => !open)}>{factorsOpen ? 'Hide factors' : 'Show factors'}</button>}
       </div>
       {health && factorsOpen && <div id={factorsId} className="position-health__factors">
-        <p className="position-health__note">Good, fair or low for each side, from Spot64's evaluation factors rather than the engine's search. ▲ and ▼ mark a change since the previous move.</p>
+        <p className="position-health__note">▲ and ▼ show what changes after the move.</p>
         {factors}
       </div>}
     </section>;
@@ -129,9 +129,8 @@ export function PositionHealthPanel({ fen, previousFen, learner, beforeReveal, s
     <h3>Position health{updating}</h3>
     {view.state === 'error' && <p className="position-health__note" data-testid="position-health-error">{view.message}</p>}
     {view.state === 'ready' && view.health.outcome !== null &&
-      <p className="position-health__note" data-testid="position-health-outcome">{OUTCOME_TEXT[view.health.outcome]}: the game is over, so there is no position health to read.</p>}
+      <p className="position-health__note" data-testid="position-health-outcome">{OUTCOME_TEXT[view.health.outcome]}.</p>}
     {factors}
-    {health && <p className="position-health__note">From Spot64's evaluation factors; no engine search or language model.</p>}
   </section>;
 }
 

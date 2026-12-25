@@ -120,7 +120,7 @@ test.describe('play', () => {
   };
   const move = async (page: Page, from: string, to: string) => {
     await movePiece(page, page.getByTestId('chessground-board'), from, to);
-    await expect(page.getByText('Opponent thinking…')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByText('The bot is thinking…')).toHaveCount(0, { timeout: 30_000 });
   };
 
   test('play-setup', async ({ page, data }, info) => {
@@ -138,7 +138,8 @@ test.describe('play', () => {
     await photograph(page, info, 'play-game');
     for (let step = 1; step <= 3; step += 1) {
       await button(page, 'Hint').click();
-      await shows(page, `Hint ${step} of 3`);
+      if (step < 3) await expect(button(page, 'Hint')).toBeEnabled();
+      else await expect(button(page, 'Preview candidate 1')).toBeVisible();
     }
     await photograph(page, info, 'play-hint');
   });
@@ -147,7 +148,7 @@ test.describe('play', () => {
     await signIn(page, data.player);
     await start(page);
     for (const candidate of ['e2e4', 'd2d4', 'f2f3']) await page.getByLabel('Add candidate move').selectOption(candidate);
-    await button(page, 'Grade candidates').click();
+    await button(page, 'Check moves').click();
     await expect(page.getByRole('list', { name: 'Candidate grades' })).toBeVisible({ timeout: 60_000 });
     await photograph(page, info, 'play-candidates');
     await button(page, 'Resign').click();

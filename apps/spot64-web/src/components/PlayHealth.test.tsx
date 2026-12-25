@@ -11,10 +11,9 @@ const READ: PositionHealthRead = {
   overall: { key: 'Overall', name: 'Overall', learner: { ...meter, terms: [] }, opponent: { ...meter, terms: [] } },
 };
 const HINT: HealthHintRead = { fen: 'fen-1', generation: 1, assistance_modes: ['hint'] };
-const onAssistance = vi.fn();
 const game = (props: { sessionId?: string; fen?: string; learnerToMove?: boolean } = {}) =>
   <PlayHealth playerId="health-test" sessionId="game-1" fen="fen-1" previousFen={null} learner="white"
-    learnerToMove onAssistance={onAssistance} {...props} />;
+    learnerToMove {...props} />;
 const METER = { name: 'You Overall: good' };
 
 beforeEach(() => {
@@ -23,7 +22,7 @@ beforeEach(() => {
   savePlayHealth(true);
   savePlayHealthCounts(true);
 });
-afterEach(() => { savePlayHealthCounts(false); vi.restoreAllMocks(); onAssistance.mockReset(); localStorage.clear(); });
+afterEach(() => { savePlayHealthCounts(false); vi.restoreAllMocks(); localStorage.clear(); });
 
 it('does not count a position whose reading fails', async () => {
   vi.spyOn(ApiClient, 'positionHealth').mockRejectedValue(new Error('Position health unavailable'));
@@ -32,7 +31,6 @@ it('does not count a position whose reading fails', async () => {
   await screen.findByTestId('position-health-error');
   expect(screen.queryByRole('img')).toBeNull();
   expect(record).not.toHaveBeenCalled();
-  expect(onAssistance).not.toHaveBeenCalled();
 });
 
 it('does not count a finished game, which has no meters', async () => {
@@ -49,7 +47,6 @@ it('hides the meters when the counted write fails, and says why', async () => {
   render(game());
   expect(await screen.findByTestId('position-health-error')).toHaveTextContent(/stay hidden.*PlaySession position changed/);
   expect(screen.queryByRole('img')).toBeNull();
-  expect(onAssistance).not.toHaveBeenCalled();
 });
 
 it('shows the meters only after the position is recorded, and records it once', async () => {
@@ -61,7 +58,6 @@ it('shows the meters only after the position is recorded, and records it once', 
   expect(screen.queryByRole('img', METER)).toBeNull();
   await act(async () => write.resolve(HINT));
   expect(await screen.findByRole('img', METER)).toBeInTheDocument();
-  expect(onAssistance).toHaveBeenCalledExactlyOnceWith('game-1', ['hint']);
   // The learner moves, then takes the move back.
   rerender(game({ fen: 'fen-2', learnerToMove: false }));
   rerender(game());
@@ -104,5 +100,4 @@ it('names the game a late reply belongs to', async () => {
   await waitFor(() => expect(record).toHaveBeenCalledTimes(1));
   rerender(game({ sessionId: 'game-2' }));
   await act(async () => write.resolve(HINT));
-  expect(onAssistance).toHaveBeenCalledExactlyOnceWith('game-1', ['hint']);
 });

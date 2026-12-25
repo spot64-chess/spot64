@@ -183,10 +183,10 @@ unplaced and opt-in.
 1. Open **Play**.
 2. Your existing player identity is used without asking for your name again.
 3. Keep the preselected **Bot level**, or explicitly change it to save your manual preference, and choose **Play as** (White, Black or Random). As Black, the opponent makes the opening move before you play.
-4. Select **Coach Mode** only for opt-in, post-move interruptions; start the game and use the labelled move field, source/destination taps or drag-and-drop. The SAN move list includes both sides' moves.
+4. Select **Coach mode** only for opt-in, post-move interruptions; start the game and use the labelled move field, source/destination taps or drag-and-drop. The SAN move list includes both sides' moves.
 5. If a pawn reaches the last rank, choose the queen, knight, rook or bishop from the pieces shown on the board; that exact promotion is played. Press Escape or click away from the pieces to take the move back. Play, Daily Training and critical-moment lessons share this board.
-6. Reload or return to **Play** to resume with your chosen colour and orientation from the server's latest state, including after browser Back or Forward. Untimed offline moves stay queued until the connection returns; timed moves require a live server response and are never queued. Moving, resigning and taking back stay disabled until the canonical game is loaded; if that refresh fails, use **Retry game refresh** before continuing. **Take back** undoes your last move and the bot's reply; it is unavailable in timed games, coach mode, after completion, while offline moves are queued, or before you have played a move pair. The bot's opening move is never removed.
-7. Select **Resign**, or finish by checkmate, draw or timed flag-fall. The server decides the result. Once a game has moves, Spot64 queues its analysis automatically on completion. Play shows **Review started**, **Review running**, **Review ready**, or **Review failed** beside **Review game**. If it fails, open **Review game** and select **Retry analysis**. If automatic status updates pause, select **Refresh review status**. Resigning before the first move in an untimed game creates no empty game and has no review link.
+6. Return to **Play** to resume your game. In an untimed game, moves you make offline play when you reconnect. Choose **Open saved position** if you cannot continue. **Take back** undoes your last move and the bot’s reply. You cannot take back in a timed game or in coach mode.
+7. Select **Resign**, or finish by checkmate, draw or running out of time. Open **Review game** to see your review, start it with **Analyse game**, or select **Retry analysis** if it failed. An untimed game you resign before the first move has no review.
 
 A tracked-pattern link can open a different unfinished game without replacing the
 browser's previously stored game. Return to **Play** without a `session` query to
@@ -213,24 +213,23 @@ Supported archives preserve and validate clock state; importing an active game r
 
 ### Candidates and blunder guard
 
-Select one to three legal moves in **Candidates**, then **Grade candidates**. The board does not move while Spot64 evaluates your proposals. Choose a graded move explicitly to play it.
+Choose up to three moves, then select **Check moves**. Choose a checked move to play it.
 
-**Blunder guard** is unchecked until you enable it. It checks each proposed move before playing it; a blunder warning requires **Play anyway** or **Cancel**. Other scored verdicts play your original proposal, never an engine replacement. Busy or failed checks do not play a move.
+Turn on **Blunder guard** to check each move before you play it. If the move is a blunder, choose **Cancel** to make another move or **Play anyway** to keep it.
 
-Both features require a connection. Their protected moves never enter the offline queue. A changed position or expired verdict requires a fresh check. Candidates and guard verdicts count as full engine assistance before results appear, including after cancellation, reload or takeback; the session shows the recorded assistance modes. Assisted positions earn no good-move credit, and assisted games do not count toward bot strength. This records in-app assistance, not whether external help was used.
+Both features require a connection. Their protected moves never enter the offline queue. A changed position or expired verdict requires a fresh check. Candidates and guard verdicts count as full engine assistance before results appear, including after cancellation, reload or takeback. Assisted positions earn no good-move credit, and assisted games do not count toward bot strength. This records in-app assistance, not whether external help was used.
 
 Your accepted move is saved before Spot64 waits for its bot reply. Do not replay an accepted human move or reuse an expired grade.
 
-- **Untimed games:** if the bot fails or a protected completion becomes uncertain, use **Retry game refresh** to load the saved position, then **Resume bot turn** if the bot still has to move. Reloading an active game also restores this recovery control.
-- **Timed games:** Spot64 automatically refreshes the saved position and attempts the pending opponent turn. If that attempt fails while the opponent still has to move, choose **Retry opponent move**. If another opponent command is already running, Spot64 waits once, up to five seconds, for its clock version to change; if it is still pending, use **Retry game refresh**. Failed game refreshes also offer **Retry game refresh**. These controls recover the saved turn and clock without replaying your human move; clocks keep running.
+If you can’t continue a game, choose **Open saved position**. If the bot still needs to move, choose **Let the bot move**. Your clock keeps running in a timed game.
 
-Queued moves are matched against the saved starting position and full move history before synchronization. A human move already saved is not sent again. Entries with an unknown or mismatched source position are retained and keep only their own session paused; other sessions can synchronize.
+If older unsent moves can’t be played, select **Discard older moves…**. Confirm with **Discard older moves** to lose only those older unsent moves from this game. Choose **Keep moves** to leave them in place.
 
-For older queued moves without a recorded source position, choose **Discard legacy queued moves…** and review the warning. **Keep queued moves** cancels without deleting anything. **Discard and refresh** permanently removes only the confirmed older local moves from that game; saved games, other games' queued moves and entries with a recorded source are kept. Play remains locked until the saved game has refreshed successfully.
+
 
 ### Hints during play
 
-Select **Hint** beside the game board for a three-step ladder: first a highlighted square and a question; press again for the idea and the piece to consider; press a third time for up to three numbered sound moves and their arrows. Candidates label engine-line-backed reasons **Tactical** and local move facts **Principle**; **engine preference** means neither applies. Principles describe development, castling, centre occupation or added control, rook files, king escape squares against back-rank mate, or passed-pawn advances. They describe what a move does, not why it is best or a promise of winning. Only moves inside the engine tolerance receive reasons. The first two responses do not disclose moves or their destination squares.
+Select **Hint** beside the game board for a three-step ladder: first a highlighted square and a question; press again for the idea and the piece to consider; press a third time for up to three numbered sound moves and their arrows. The hints can describe how a move develops a piece, defends a square or gives you more room. The first two responses do not disclose moves or their destination squares.
 
 Use **Preview candidate** to open a candidate's line as an example, then **Play example**, **Pause**, **Previous move**, **Next move** and **Replay** to watch or step through it without submitting any moves ([Watch an example](#watch-an-example)). Select **Return to game position** before continuing play, or **Close hints** to clear the arrows. The first two hint steps show no example: they reveal only the square, piece or idea they describe. New game moves invalidate old hints. Hints require a connection and are unavailable while a move is pending, offline moves await synchronization, or a coach interruption is open.
 
@@ -244,7 +243,7 @@ Below the hint ladder sits a subtler level of help: the **Health meters** panel 
 
 The meters are on by default. Clear **Show health meters** in the panel to hide them; the choice persists. This switch is separate from **Settings → Sound and position health → Position health panel**, which controls the Analysis Board and game review.
 
-By default, reading the meters does not count as taking a hint: hint statistics and good-move credit are unchanged. Turn on **Count the meters as a hint** to count them. Then, with you to move, the server records the position as the first hint level before the meters show, like the first **Hint** press. This excludes good-move credit for that position, and the **Engine assistance used** line lists hints. A position is counted once, however long the meters stay on screen. If the meters cannot be read, the position is not counted. If the position cannot be counted, its meters stay hidden and the panel says why; you can still move. If you move while the position is being recorded, it stays counted. Counting a position does not clear an open Candidates or blunder guard result: you can still play it. The API is `POST /v1/play-sessions/{session_id}/health-hint` with `player_id` and `fen`.
+By default, reading the meters does not count as taking a hint: hint statistics and good-move credit are unchanged. Turn on **Count the meters as a hint** to count them. Then, with you to move, the server records the position as the first hint level before the meters show, like the first **Hint** press. This excludes good-move credit for that position. A position is counted once, however long the meters stay on screen. If the meters cannot be read, the position is not counted. If the position cannot be counted, its meters stay hidden and the panel says why; you can still move. If you move while the position is being recorded, it stays counted. Counting a position does not clear an open Candidates or blunder guard result: you can still play it. The API is `POST /v1/play-sessions/{session_id}/health-hint` with `player_id` and `fen`.
 
 Run `uv run python -m spot64.learning.evaluation.hint_coverage` to report tactical, principle-only and fallback shares of candidate moves over the original 40 recorded real games, without launching an engine. Each reached position uses its deepest available recording (deep source, focused reply, or fast search); at most three tolerance-qualified candidates count per position. Tactical takes precedence when a candidate also has a principle. These shares measure explanatory coverage, not correctness or learning outcomes, and have no pass threshold.
 
@@ -514,7 +513,7 @@ export/restore/deletion; shared catalogs are not removed with a player.
 
 Coach mode is an explicit practice option, not an always-on analysis engine.
 
-1. Enable **Coach Mode** before starting a game.
+1. Enable **Coach mode** before starting a game.
 2. Make a clear tactical error, such as leaving a piece en prise.
 3. When the server completes an eligible diagnosis within interactive capacity, Spot64 returns an interruption with an owned lesson and study session.
 4. Complete the lesson on the board. The resulting attempt is verified and recorded exactly as for Daily Training.
@@ -894,7 +893,7 @@ You can also delete an unfinished game: its active play session and clock end, a
 
 Select a winning position in an owned game's review, choose a conversion bot level and select **Convert the win**. Eligibility uses that exact position's stored analysis: at least +300 centipawns from your colour's perspective or a winning mate score, with a legal principal-variation move. A good-moment highlight alone does not qualify. Terminal, unscored and foreign positions cannot start conversion practice. Your original game stays unchanged; the new game preserves the selected FEN, side to move and your owner colour.
 
-Completion displays the server-recorded win, draw or loss and the next FSRS review date. A verified win records **Good**; a draw, loss or resignation records **Again**. Sparring does not collect solve time or hints, so those inputs remain unknown and cannot earn Easy. Retry the same source against the selected bot until converted. Each attempt records a fresh bot seed, although forced replies can remain identical. Restored attempts and observations remain historical and do not replay a review; a new verified completion schedules its own result. These custom-position games do not earn ordinary full-game strength credit.
+Retry the same position against the selected bot until you win.
 
 The review retains the latest result and review date after restart and can resume an unfinished attempt. Imported attempts are explicitly historical, including unfinished attempts that are played to completion after restoration: they never become verified outcomes, create review observations or change the review schedule. Start a new conversion from the source for a verified result. Ordinary continuation from an active conversion creates a separate game, leaving that conversion's board, side and player colour unchanged. Resetting progress clears conversion attempts and schedules while retaining saved source games, reviews and play sessions unless you opt to delete all games; finishing a retained pre-reset session does not recreate deleted learning.
 

@@ -20,7 +20,7 @@ import { ApiClient, ApiRequestError, BotPlayUnavailableError, ensurePlayerAuthor
 import { DEFAULT_BOT_LEVEL, sessionPlayerColor } from '../api/opponent';
 import { AppLink } from './AppLink';
 import { CriticalMomentReview } from './CriticalMomentReview';
-import type { AssistanceMode, BotRead, CriticalInterruptionRead, PlayAssistanceMode, PlayAssistanceRead, PlaySessionRead, PlayMoveResponse, TimeControl } from '../api/types';
+import type { BotRead, CriticalInterruptionRead, PlayAssistanceMode, PlayAssistanceRead, PlaySessionRead, PlayMoveResponse, TimeControl } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { HintPanel, type HintPreview } from './HintPanel';
 import { PlayHealth } from './PlayHealth';
@@ -31,6 +31,7 @@ import { gameMoves, KeyboardHelp, MoveSheet, MoveSteps, OpponentCard, PlayerStri
 import { playMoveSound } from '../boardSounds';
 
 const SINGLE_KEYS_STORAGE_KEY = 'spot64_play_single_keys';
+const OFFLINE_MOVES = "You're offline. Your moves are saved and played when you're back.";
 const TIME_CONTROLS: { label: string; control: TimeControl | null }[] = [
   { label: 'Untimed', control: null },
   { label: '1+0', control: { initial_seconds: 60, increment_seconds: 0 } },
@@ -44,8 +45,6 @@ const REVIEW_POLL_WINDOW_MS = 5 * 60_000;
 
 function PlayReviewStatus({ gameId }: { gameId: string }) {
   const [status, setStatus] = useState<string | null>(null);
-  const [paused, setPaused] = useState(false);
-  const [request, setRequest] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -53,7 +52,6 @@ function PlayReviewStatus({ gameId }: { gameId: string }) {
     const deadline = window.setTimeout(() => {
       controller.abort();
       clearTimeout(timer);
-      setPaused(true);
     }, REVIEW_POLL_WINDOW_MS);
     const poll = async () => {
       try {
@@ -64,15 +62,10 @@ function PlayReviewStatus({ gameId }: { gameId: string }) {
           timer = window.setTimeout(() => { void poll(); }, REVIEW_POLL_INTERVAL_MS);
         } else {
           clearTimeout(deadline);
-          if (!['completed', 'failed', 'not_analysed'].includes(result.status)) {
-            setStatus(null);
-            setPaused(true);
-          }
         }
       } catch {
         if (controller.signal.aborted) return;
         setStatus(null);
-        setPaused(true);
         clearTimeout(deadline);
       }
     };
@@ -82,22 +75,14 @@ function PlayReviewStatus({ gameId }: { gameId: string }) {
       clearTimeout(timer);
       clearTimeout(deadline);
     };
-  }, [gameId, request]);
+  }, [gameId]);
 
-  const message = status === 'pending' ? 'Review started — waiting for analysis.'
-    : status === 'running' ? 'Review running…'
-    : status === 'completed' ? 'Review ready.'
-    : status === 'failed' ? 'Review failed. Open Review game and select Retry analysis.'
-    : status === 'not_analysed' ? 'Review has not started. Open Review game and select Analyse game.'
-    : paused ? 'Review status unavailable.' : 'Checking review status…';
+  const message = status === 'completed' ? 'Your review is ready.'
+    : status === 'failed' ? 'Review failed. Open it to try again.'
+    : status === 'not_analysed' ? 'Open your review to start it.'
+    : null;
 
-  return <>
-    {status === null && !paused ? <LoadingLine>{message}</LoadingLine> : <p role="status">{message}{paused && status !== null ? ' Automatic updates paused.' : ''}</p>}
-    {paused && <button type="button" onClick={() => {
-      setPaused(false);
-      setRequest(value => value + 1);
-    }}>Refresh review status</button>}
-  </>;
+  return message ? <p role="status">{message}</p> : null;
 }
 
 interface AssistanceSource {
@@ -123,12 +108,6 @@ export interface PlayScreenProps {
 function readBoardPosition(chess: Chess): { fen: string; pgn: string; previousFen: string | null } {
   const history = chess.history({ verbose: true });
   return { fen: chess.fen(), pgn: chess.pgn(), previousFen: history.length ? history[history.length - 1].before : null };
-}
-
-// Recorded assistance is permanent, so a reply read before a newer record must not hide it.
-function keepAssistance(current: PlaySessionRead | null, next: PlaySessionRead): PlaySessionRead {
-  if (current?.id !== next.id) return next;
-  return { ...next, assistance_modes: [...new Set([...current.assistance_modes, ...next.assistance_modes])] };
 }
 
 export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScreenProps = {}) {
@@ -374,36 +353,18 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   useEffect(() => {
     clearAssistance();
     setCandidateMoves([]);
-    if (!online) setAssistanceError('Candidates and blunder guard require a connection. Protected moves are never queued.');
     return () => { assistanceRequest.current += 1; };
   }, [online, currentSessionId, currentSessionStatus, session?.player_id, clearAssistance]);
   const handleHintPreview = useCallback((preview: HintPreview | null) => {
     setHintPreview(preview);
     if (preview) clearAssistance();
   }, [clearAssistance]);
-  const handleHintRecorded = useCallback((recordedSessionId: string) => {
-    const activeSession = sessionRef.current;
-    if (activeSession?.id !== recordedSessionId || activeSession.assistance_modes.includes('hint')) return;
-    const updated = { ...activeSession, assistance_modes: [...activeSession.assistance_modes, 'hint' as const] };
-    sessionRef.current = updated;
-    setSession(updated);
-  }, []);
   // Assistance belongs to the live position. A move that blunder guard is still checking stays in progress.
   const browsing = view !== null;
   useEffect(() => {
     const current = assistanceRef.current;
     if (browsing && current && !(current.pending && current.mode === 'guard')) clearAssistance();
   }, [browsing, clearAssistance]);
-
-  // A counted health reading is hint use: show it with the other assistance.
-  // A reply can arrive late: ignore another game's, and never drop a recorded mode.
-  const handleHealthAssistance = useCallback((sessionId: string, modes: AssistanceMode[]) => {
-    const activeSession = sessionRef.current;
-    if (activeSession?.id !== sessionId) return;
-    const updated = keepAssistance(activeSession, { ...activeSession, assistance_modes: modes });
-    sessionRef.current = updated;
-    setSession(updated);
-  }, []);
 
   const refreshConversionResult = useCallback(async (sessionId: string) => {
     setConversionRefreshing(true);
@@ -421,14 +382,13 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         chessRef.current = restoredChess;
         updateBoard();
       }
-      const keptFresh = keepAssistance(sessionRef.current, fresh);
-      sessionRef.current = keptFresh;
-      setSession(keptFresh);
+      sessionRef.current = fresh;
+      setSession(fresh);
       setError(null);
     } catch (caught) {
       if (sessionRef.current?.id !== sessionId) return;
       setConversionRefreshFailed(true);
-      setError(errorNotice(caught, 'load the conversion practice result'));
+      setError(errorNotice(caught, 'show your result'));
     } finally {
       if (sessionRef.current?.id === sessionId) setConversionRefreshing(false);
     }
@@ -471,7 +431,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       setCriticalInterruption(null);
       updateBoard();
     } catch (caught) {
-      setError(errorNotice(caught, 'retry conversion practice'));
+      setError(errorNotice(caught, 'retry this position'));
     } finally {
       conversionRetryPending.current = false;
       setConversionRetrying(false);
@@ -545,7 +505,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           setRefreshSessionId(currentSession.id);
         }
         setError(
-          errorNotice(error, 'play the opponent move'),
+          errorNotice(error, 'let the bot move'),
         );
         return false;
       }
@@ -565,7 +525,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             setSession(terminalSession);
           } catch (caught) {
             if (sessionRef.current?.id !== updatedSession.id) return;
-            setError(errorNotice(caught, 'load the completed game review'));
+            setError(errorNotice(caught, 'open your review'));
           }
         })();
       }
@@ -584,7 +544,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     if (refreshGenerationRef.current !== generation || sessionRef.current?.id !== sessionId) return false;
     if (getStoredPlayerId() !== ownerId || sessionRef.current.player_id !== ownerId) {
       setRefreshSessionId(sessionId);
-      setError('Return to the game owner to refresh this game.');
+      setError('Switch back to your profile to open your saved position.');
       return false;
     }
     return true;
@@ -622,10 +582,9 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         result = game.result;
       }
       chessRef.current = refreshedChess;
-      const keptRefreshedSession = keepAssistance(sessionRef.current, refreshedSession);
-      sessionRef.current = keptRefreshedSession;
+      sessionRef.current = refreshedSession;
       queuedMoveNeedsRefreshRef.current.delete(sessionId);
-      setSession(keptRefreshedSession);
+      setSession(refreshedSession);
       setClockSnapshotAt(receivedAt);
       const refreshedClock = refreshedSession.clock;
       if (refreshedSession.status === 'active' && refreshedClock?.active_color) {
@@ -661,7 +620,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     } catch (error: unknown) {
       if (!canRefreshQueuedSession(sessionId, generation, ownerId)) return false;
       setRefreshSessionId(sessionId);
-      setError(errorNotice(error, 'refresh the synchronised game'));
+      setError(errorNotice(error, 'open your saved position'));
       return false;
     }
   }, [canRefreshQueuedSession, updateBoard]);
@@ -696,7 +655,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       await ApiClient.resumePlaySessionOpponentMove(current.id, current.clock.version);
     } catch (cause) {
       conflict = cause instanceof ApiRequestError && cause.status === 409;
-      failure = errorNotice(cause, 'resume the opponent move');
+      failure = errorNotice(cause, 'let the bot move');
       failedOpponentVersions.current.add(versionKey);
     }
     let refreshed = await refreshQueuedSession(current.id);
@@ -710,7 +669,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (refreshed && sameOpponentTurn()) {
         setOpponentRetry(true);
         setRefreshSessionId(current.id);
-        setError('The opponent move is still pending. Retry game refresh to check the saved position.');
+        setError('Open your saved position to see if the bot has moved.');
       }
     } else if (failure && !conflict && sessionRef.current?.id === current.id &&
       sessionRef.current.player_id === current.player_id && getStoredPlayerId() === current.player_id) {
@@ -761,7 +720,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         );
         if (queuedMoves.some((queuedMove) => queuedMove.sessionId === sessionId)) {
           setSyncRetrySessionId(sessionId);
-          setError('Queued move could not be synchronized. Reconnect to retry.');
+          setError('Your saved moves could not be played.');
           return;
         }
         setSyncRetrySessionId(null);
@@ -770,7 +729,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         if (!canRefreshQueuedSession(sessionId, generation, ownerId)) return;
         setSyncRetrySessionId(sessionId);
         setError(
-          errorNotice(error, 'synchronise queued moves'),
+          errorNotice(error, 'play your saved moves'),
         );
       }
     })();
@@ -783,7 +742,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       current.player_id !== confirmation.playerId || legacyDiscardPendingRef.current ||
       !navigator.onLine) return;
     if (getStoredPlayerId() !== confirmation.playerId) {
-      setError('Return to the game owner before discarding queued moves.');
+      setError('Switch back to your profile to discard these moves.');
       return;
     }
     legacyDiscardPendingRef.current = true;
@@ -815,7 +774,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       setLegacyDiscard(null);
     } catch (cause) {
       if (stillCurrent()) setError(
-        errorNotice(cause, 'discard queued moves'),
+        errorNotice(cause, 'discard your unsent moves'),
       );
       return;
     } finally {
@@ -867,7 +826,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     if (graded.pending || assistanceRef.current !== graded || movePendingRef.current) return;
     if (!sourceIsCurrent(graded.source) || !navigator.onLine) {
       clearAssistance();
-      setAssistanceError('This checked move is no longer current. Reconnect or refresh, then check it again.');
+      setAssistanceError(navigator.onLine ? 'Check your move again.' : 'Reconnect to check your move again.');
       return;
     }
     if (!graded.result.grades.some(grade => grade.move === move)) return;
@@ -902,7 +861,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     } catch (caught) {
       if (graded.source.clockVersion !== undefined) {
         await refreshQueuedSession(graded.source.sessionId);
-        setAssistanceError(errorNotice(caught, 'save your move', 'No move was queued.'));
+        setAssistanceError(errorNotice(caught, 'save your move'));
         return;
       }
       if (!sourceIsCurrent(graded.source)) {
@@ -917,10 +876,10 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (caught instanceof BotPlayUnavailableError) {
         // The server saved the player's move before the bot failed; the refresh shows it.
         setAssistanceError(null);
-        setBotPlayNotice(errorNotice(caught, 'play the opponent move'));
+        setBotPlayNotice(errorNotice(caught, 'let the bot move'));
         return;
       }
-      setAssistanceError(errorNotice(caught, 'save your move', 'No move was queued. Refresh the game if needed.'));
+      setAssistanceError(errorNotice(caught, 'save your move', 'Open your saved position to see if your move is there.'));
     } finally {
       movePendingRef.current = false;
       setMovePending(false);
@@ -954,8 +913,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     } catch (caught) {
       requireProtectedRefresh(source);
       if (getStoredPlayerId() === source.playerId) {
-        if (caught instanceof BotPlayUnavailableError) setBotPlayNotice(errorNotice(caught, 'play the opponent move'));
-        else setError(errorNotice(caught, 'play the opponent move', 'Refresh the game before retrying; your move was not replayed.'));
+        if (caught instanceof BotPlayUnavailableError) setBotPlayNotice(errorNotice(caught, 'let the bot move'));
+        else setError(errorNotice(caught, 'let the bot move', 'Open your saved position to see if your move is there.'));
       }
     } finally {
       movePendingRef.current = false;
@@ -973,7 +932,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     };
     clearAssistance();
     if (!navigator.onLine || !sourceIsCurrent(source)) {
-      setAssistanceError('Move checking requires your active game, your turn, and a connection. No move was played.');
+      setAssistanceError('Check a move on your turn while you’re online.');
       return;
     }
     const request = ++assistanceRequest.current;
@@ -986,23 +945,16 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         player_id: source.playerId, fen: source.fen, moves, mode,
       });
       // Cancellation hides the verdict, not assistance already durably recorded for this position.
-      const current = sessionRef.current;
-      if (current?.id === source.sessionId && current.player_id === source.playerId &&
-        getStoredPlayerId() === source.playerId && result.fen === source.fen && result.mode === mode) {
-        const updated = { ...current, assistance_modes: [...new Set([...current.assistance_modes, ...result.assistance_modes])] };
-        sessionRef.current = updated;
-        setSession(updated);
-      }
       if (request !== assistanceRequest.current) return;
       if (!sourceIsCurrent(source) || !navigator.onLine || result.fen !== source.fen || result.mode !== mode) {
         clearAssistance();
-        setAssistanceError('The game changed while checking. No move was played. Check the current position again.');
+        setAssistanceError('Check a move in the new position.');
         return;
       }
       if (!Number.isSafeInteger(result.generation) || result.generation < 0 ||
         result.grades.length !== moves.length || result.grades.some((grade, index) =>
           grade.move !== moves[index] || !['sound', 'inaccuracy', 'mistake', 'blunder'].includes(grade.band))) {
-        throw new Error('The engine did not return complete scored move grades. Check again.');
+        throw new Error('Your move could not be checked. Try again.');
       }
       const graded: AssistanceState = { source, mode, pending: false, result };
       assistanceRef.current = graded;
@@ -1020,8 +972,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         setRefreshSessionId(source.sessionId);
       }
       setAssistanceError(caught instanceof ApiRequestError && caught.status === 503
-        ? 'The engine is busy or could not grade this position. No move was played. Try checking again.'
-        : errorNotice(caught, 'check your move', 'No move was played.'));
+        ? 'Your move could not be checked. Try again.'
+        : errorNotice(caught, 'check your move', 'Your move stays unplayed.'));
     }
   }, [clearAssistance, commitProtectedMove, resigning, sourceIsCurrent]);
 
@@ -1066,7 +1018,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         if (!activeSession.clock && !navigator.onLine) {
           await queueMove(activeSession.id, lan, sourcePgn);
           queuedMoveNeedsRefreshRef.current.add(activeSession.id);
-          setError('Offline. Move queued. Waiting for network to resume game...');
+          setError(OFFLINE_MOVES);
           return;
         }
         throw error;
@@ -1104,7 +1056,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       const queued = await getQueuedMoves();
       if (queued.some(move => move.sessionId === activeSession.id)) {
         queuedMoveNeedsRefreshRef.current.add(activeSession.id);
-        setError('Synchronize queued moves before taking back.');
+        setError('Play your saved moves before taking back.');
         return;
       }
       if (!navigator.onLine || sessionRef.current?.id !== activeSession.id ||
@@ -1117,9 +1069,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       const restoredChess = new Chess();
       restoredChess.loadPgn(game.pgn);
       chessRef.current = restoredChess;
-      const keptRestoredSession = keepAssistance(sessionRef.current, restoredSession);
-      sessionRef.current = keptRestoredSession;
-      setSession(keptRestoredSession);
+      sessionRef.current = restoredSession;
+      setSession(restoredSession);
       updateBoard();
       setError(null);
     } catch (caught) {
@@ -1128,7 +1079,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         queuedMoveNeedsRefreshRef.current.add(activeSession.id);
         setRefreshSessionId(activeSession.id);
       }
-      setError(errorNotice(caught, 'take back the move'));
+      setError(errorNotice(caught, 'take back your move'));
     } finally {
       takebackPendingRef.current = false;
       setTakingBack(false);
@@ -1170,9 +1121,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         setServerResult(endedSession.result ?? null);
         updateBoard();
       }
-      const keptEndedSession = keepAssistance(sessionRef.current, endedSession);
-      sessionRef.current = keptEndedSession;
-      setSession(keptEndedSession);
+      sessionRef.current = endedSession;
+      setSession(endedSession);
       if (activeSession.clock) await refreshQueuedSession(activeSession.id);
       setResigned(true);
       criticalInterruptionRef.current = null;
@@ -1181,7 +1131,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (!activeSession.clock) setError(null);
     } catch (caught) {
       if (activeSession.clock) await refreshQueuedSession(activeSession.id);
-      setError(errorNotice(caught, 'resign from the game'));
+      setError(errorNotice(caught, 'resign'));
     } finally {
       setResigning(false);
     }
@@ -1240,7 +1190,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             if (cancelled || sessionRef.current) return;
             hasQueuedMove = queuedMoves.some((queuedMove) => queuedMove.sessionId === resumedSession.id);
           } catch (error: unknown) {
-            queuedMoveError = errorNotice(error, 'check queued moves');
+            queuedMoveError = errorNotice(error, 'check your saved moves');
           }
         }
         if (cancelled || sessionRef.current) return;
@@ -1264,7 +1214,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         updateBoard();
         setError(
           queuedMoveError ??
-            (hasQueuedMove ? 'Queued move is waiting to synchronize. Reconnect to resume the game.' : null),
+            (hasQueuedMove && !navigator.onLine ? OFFLINE_MOVES : null),
         );
         if (needsRefresh && navigator.onLine) {
           synchronizeQueuedSession(resumedSession.id);
@@ -1281,7 +1231,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           }
           setRestoreRetry(null);
           if (requestedSessionId) consumeRequestedSession();
-          setError('Previous game is no longer available.');
+          setError('You can’t open your last game. Start a new game.');
           return;
         }
         setRefreshSessionId(activeSessionId);
@@ -1330,7 +1280,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (currentSession.clock) return;
       queuedMoveNeedsRefreshRef.current.add(queuedMove.sessionId);
       if (response !== null) applyMoveResponse(response);
-      if (botPlayUnavailable !== undefined) setBotPlayNotice(errorNotice(botPlayUnavailable, 'play the opponent move'));
+      if (botPlayUnavailable !== undefined) setBotPlayNotice(errorNotice(botPlayUnavailable, 'let the bot move'));
     };
     const handleSyncFailure = (event: Event) => {
       const { queuedMove, error } =
@@ -1339,7 +1289,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         if (queuedMove && queuedMoveNeedsRefreshRef.current.has(queuedMove.sessionId)) {
           setSyncRetrySessionId(queuedMove.sessionId);
         }
-        setError(errorNotice(error, 'synchronise the queued move', 'Reconnect before sending the move.'));
+        setError(errorNotice(error, 'play your saved move', 'Reconnect to try again.'));
       }
     };
 
@@ -1369,11 +1319,14 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const sessionId = session?.id;
   useEffect(() => {
     if (!sessionId) { setSessionAnnouncement(''); return; }
-    const lastMove = chessRef.current.history().at(-1);
-    const side = chessRef.current.turn() === 'w' ? 'White' : 'Black';
+    const chess = chessRef.current;
+    const lastMove = chess.history().at(-1);
+    const whiteToMove = chess.turn() === 'w';
+    const turn = `${whiteToMove ? 'White' : 'Black'} to move.`;
+    const number = chess.moveNumber();
     setSessionAnnouncement(lastMove
-      ? `Position loaded. Last move: ${lastMove}. ${side} to move.`
-      : `Game started. ${side} to move.`);
+      ? `Last move: ${whiteToMove ? `${number - 1}...` : `${number}.`} ${lastMove}. ${turn}`
+      : turn);
   }, [sessionId]);
 
 
@@ -1429,13 +1382,13 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const [setupReady, setSetupReady] = useState(false);
   if (!setupReady && botsRead && (botChoiceReady || botChoiceError !== null)) setSetupReady(true);
 
-  useBoardChrome(resuming ? { title: 'Play', desk: true } : session ? { title: session.sparring ? 'Convert the win' : `You – ${bots.find(bot => String(bot.level) === session.opponent_config.bot_level)?.name ?? 'Spot64'}`, desk: true } : null);
+  useBoardChrome(resuming ? { title: 'Play', desk: true } : session ? { title: session.sparring ? 'Convert the win' : `You – ${bots.find(bot => String(bot.level) === session.opponent_config.bot_level)?.name ?? 'Bot'}`, desk: true } : null);
 
   return (
     <div className="play-screen working-screen" data-testid="play-screen">
-      <h1 ref={heading} tabIndex={-1}>{session?.sparring ? 'Convert the win — conversion practice' : 'Play against Spot64'}</h1>
+      <h1 ref={heading} tabIndex={-1}>{session?.sparring ? 'Convert the win' : 'Play a bot'}</h1>
       <div className="visually-hidden" role="status" aria-label="Game position">{sessionAnnouncement}</div>
-      {resuming ? <LoadingLine data-testid="resuming-game">Resuming game…</LoadingLine> : null}
+      {resuming ? <LoadingLine data-testid="resuming-game">Opening your saved game…</LoadingLine> : null}
       <div className={session ? 'board-workspace play-game' : 'play-setup'}>
       {!session && !resuming && !refreshSessionId && <SetupBoard bottom={playerColor === 'black' ? 'black' : 'white'} />}
       {session && <div className="board-workspace__board">
@@ -1464,7 +1417,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       </div>}
       <div className="board-workspace__side">
       {!session && !resuming && !refreshSessionId && (setupReady ?
-        <Panel className="player-setup" title="Your opponent">
+        <Panel className="player-setup" title="Your bot">
           {selectedBot ? <OpponentCard bot={selectedBot} total={bots.length} /> : null}
           <label>Bot level
             <select data-testid="bot-level-select" value={botLevel} disabled={!playerId || !botChoiceReady || botChoicePending}
@@ -1472,8 +1425,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
               {bots.map(bot => <option key={bot.level} value={String(bot.level)}>{bot.level}. {bot.name}</option>)}
             </select>
           </label>
-          {botChoiceError ? <div role="alert"><p>{botChoiceError}</p><button onClick={() => setBotChoiceRequest(value => value + 1)}>Retry bot choice</button></div> : null}
-          <p className="meta">Your last manual choice takes priority over your starting suggestion. Bot levels are not chess Elo.</p>
+          {botChoiceError ? <div role="alert"><p>{botChoiceError}</p><button onClick={() => setBotChoiceRequest(value => value + 1)}>Get your bot level</button></div> : null}
           <div className="player-setup__pair">
           <label>Play as
             <select data-testid="player-color-select" value={playerColor}
@@ -1488,11 +1440,10 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             </select>
           </label>
           </div>
-          {!getStoredPlayerId() && <><label htmlFor="play-player-id">Player ID</label>
+          {!getStoredPlayerId() && <><label htmlFor="play-player-id">Player profile</label>
           <input 
             type="text" 
             id="play-player-id"
-            placeholder="Player ID" 
             value={playerId} 
             disabled={botChoicePending}
             onChange={e => setPlayerId(e.target.value)} 
@@ -1505,11 +1456,11 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
               onChange={e => setCoachMode(e.target.checked)} 
               data-testid="coach-mode-toggle"
             />
-            Coach Mode
+            Coach mode
           </label>
-          <button className="btn btn--primary" onClick={startGame} disabled={!botChoiceReady || botChoicePending || startingGame} data-testid="start-btn">Start Game</button>
-          {(botChoicePending || (!botChoiceReady && botChoiceError === null)) && <LoadingLine>{botChoicePending ? 'Saving your bot choice…' : 'Loading your opponent…'}</LoadingLine>}
-        </Panel> : <LoadingLine>Loading your opponent…</LoadingLine>
+          <button className="btn btn--primary" onClick={startGame} disabled={!botChoiceReady || botChoicePending || startingGame} data-testid="start-btn">Start game</button>
+          {(botChoicePending || (!botChoiceReady && botChoiceError === null)) && <LoadingLine>{botChoicePending ? 'Keeping your bot level…' : 'Getting your bot ready…'}</LoadingLine>}
+        </Panel> : <LoadingLine>Getting your bot ready…</LoadingLine>
       )}
       {botPlayNotice && <div className="error report-error" role="alert">{botPlayNotice}</div>}
       {error && <div className="error report-error" role="alert">{error}</div>}
@@ -1518,32 +1469,30 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           <button
             type="button"
             data-testid="retry-move-sync"
-            disabled={discardingLegacy || legacyDiscard?.sessionId === syncRetrySessionId}
+            disabled={!online || discardingLegacy || legacyDiscard?.sessionId === syncRetrySessionId}
             onClick={() => synchronizeQueuedSession(syncRetrySessionId)}
           >
-            Retry move synchronization
+            Play saved moves
           </button>
           {session && legacyQueuedMoves.some(move => move.sessionId === session.id) && (
-            <button type="button" disabled={discardingLegacy || !online}
+            <button type="button" disabled={discardingLegacy || !online || legacyDiscard !== null}
               onClick={() => setLegacyDiscard({
                 sessionId: session.id, playerId: session.player_id, moves: legacyQueuedMoves,
               })}>
-              Discard legacy queued moves…
+              Discard older moves…
             </button>
           )}
         </>
       ) : null}
       {legacyDiscard && legacyDiscard.sessionId === session?.id && (
-        <div role="region" aria-label="Confirm legacy move discard" aria-busy={discardingLegacy}>
-          <p>These older queued moves have no recorded source position and cannot be replayed safely.
-            Discard only the selected local moves and reload the saved game? Unsent moves will be lost.
-            Saved games and moves with a recorded source are kept.</p>
+        <div role="region" aria-label="Discard older moves" aria-busy={discardingLegacy}>
+          <p>You lose only the older unsent moves from this game. Your other moves stay saved.</p>
           <button type="button" disabled={discardingLegacy || !online}
             onClick={() => void discardLegacyQueuedMoves()}>
-            {discardingLegacy ? 'Discarding…' : 'Discard and refresh'}
+            Discard older moves
           </button>
           <button type="button" disabled={discardingLegacy} onClick={() => setLegacyDiscard(null)}>
-            Keep queued moves
+            Keep moves
           </button>
         </div>
       )}
@@ -1556,13 +1505,13 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             else setRestoreRetry({ sessionId: refreshSessionId });
           }}
         >
-          Retry game refresh
+          Open saved position
         </button>
       ) : null}
-      {session?.clock && !online ? <p role="status">Timed moves require a connection and are never queued offline. The clock keeps running.</p> : null}
+      {session?.clock && session.status === 'active' && !online ? <p role="status">Reconnect to move. Your clock keeps running.</p> : null}
       {opponentRetry && !opponentPending && session?.status === 'active' ? <button type="button"
         disabled={!online || queuedMoveNeedsRefreshRef.current.has(session.id)}
-        onClick={() => void resumeOpponent()}>Retry opponent move</button> : null}
+        onClick={() => void resumeOpponent()}>Let the bot move</button> : null}
       {session && <Panel title="Current game" className="play-table">
         <PlayerStrips bottom={bottomSide} player={playerSide} active={session.status === 'active'}
           bot={bots.find(bot => String(bot.level) === session.opponent_config.bot_level)}
@@ -1571,35 +1520,32 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           clock={session.clock} snapshotAt={clockSnapshotAt} onDeadline={onClockDeadline} />
         <div className="play-sheet">
         <p className="play-sheet__caption">
-          <span className="visually-hidden" role="status">{opponentPending || movePending ? 'Opponent thinking…' : ''}</span>
+          <span className="visually-hidden" role="status">{opponentPending || movePending ? 'The bot is thinking…' : ''}</span>
           {view ? <span>Earlier position</span>
             : session.status !== 'active' ? <span>Game over</span>
             : sessionPlayerColor(session) === undefined ? <span>Game in progress</span>
-            : <span>{chessRef.current.turn() === (playerSide === 'white' ? 'w' : 'b') ? 'Your move' : 'Opponent to move'}</span>}
-          {session.clock ? <span>{session.clock.initial_seconds / 60} min + {session.clock.increment_seconds} s</span> : <span>Untimed</span>}
-          <span className="visually-hidden" data-testid="session-info">Status: {session.status}</span></p>
+            : <span>{chessRef.current.turn() === (playerSide === 'white' ? 'w' : 'b') ? 'Your move' : 'Bot to move'}</span>}
+          {session.sparring ? (session.status === 'active' ? <span>Win this position.</span> : null)
+            : session.clock ? <span>{session.clock.initial_seconds / 60} min + {session.clock.increment_seconds} s</span> : <span>Untimed</span>}
+          <span className="visually-hidden" aria-hidden="true" data-testid="session-info">Status: {session.status}</span></p>
         <MoveSheet moves={moves} current={currentPly} onSelect={showPly} testId="chessground-board-san-move-list" />
       {botTurnPending && !movePending && <div className="play-sheet__wait" role="status">
-        <p>Your move is saved. Resume the bot turn without replaying it.</p>
         <button type="button" onClick={() => void resumeBotTurn()}
           disabled={resigning || takingBack || !online || criticalInterruption !== null}>
-          Resume bot turn
+          Let the bot move
         </button>
       </div>}
       {session && session.status !== 'active' && <div ref={resultPanel} role={resigned ? 'status' : undefined} data-testid="game-result" className="play-result felt on-wood">
-        {score ? <ResultBoard score={score} player={playerSide} moves={Math.ceil(moves.length / 2)} /> : null}
+        {score && !session.sparring ? <ResultBoard score={score} player={playerSide} /> : null}
         <div className="play-result__text">
         {session.sparring ? <section aria-label="Conversion result">
-          {conversionRefreshing && <LoadingLine>Loading recorded conversion result…</LoadingLine>}
-          {conversionRefreshFailed && <button type="button" onClick={() => void refreshConversionResult(session.id)}>Retry conversion result</button>}
-          {!conversionRefreshing && !conversionRefreshFailed && <>
-            <p>{session.sparring.verification_status === 'historical' ? 'Historical result (not verified)' : 'Verified conversion practice'}
-              {' · '}{session.sparring.outcome ?? 'Result not recorded'}{session.sparring.result ? ` · ${session.sparring.result}` : ''}</p>
-            {session.sparring.completed_at && <p>Completed: <time dateTime={session.sparring.completed_at}>{session.sparring.completed_at}</time></p>}
-            {session.sparring.next_review_at && <p>Next review: <time dateTime={session.sparring.next_review_at}>{session.sparring.next_review_at}</time></p>}
-          </>}
+          {conversionRefreshFailed && <button type="button" onClick={() => void refreshConversionResult(session.id)}>Show result</button>}
+          {!conversionRefreshing && !conversionRefreshFailed && <p>{session.sparring.outcome === 'win' ? 'You win.'
+            : session.sparring.outcome === 'draw' ? 'Draw.' : session.sparring.outcome === 'loss' ? 'You lose.' : 'Result unavailable.'}</p>}
+          {session.sparring.outcome === 'win' && session.sparring.verification_status === 'historical' &&
+            !conversionRefreshing && !conversionRefreshFailed && <p>Win again to count this position in your practice.</p>}
           {(session.sparring.outcome !== 'win' || session.sparring.verification_status === 'historical') && <>
-            <label>Conversion bot level
+            <label>Bot level
               <select value={botLevel} disabled={conversionRetrying || conversionRefreshing || conversionRefreshFailed}
                 onChange={event => setBotLevel(event.target.value)}>
                 {bots.map(bot => <option key={bot.level} value={String(bot.level)}>{bot.level}. {bot.name}</option>)}
@@ -1607,14 +1553,14 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             </label>
             <button type="button" onClick={() => void retryConversion()}
               disabled={conversionRetrying || conversionRefreshing || conversionRefreshFailed || bots.length === 0}>
-              {conversionRetrying ? 'Starting...' : 'Retry conversion practice'}
+              Retry position
             </button>
           </>}
         </section> : session.clock ? <>
           {serverResult === '1-0' ? 'White wins.' : serverResult === '0-1' ? 'Black wins.'
-            : serverResult === '1/2-1/2' ? 'Draw.' : 'Game ended. Awaiting the server result.'}
+            : serverResult === '1/2-1/2' ? 'Draw.' : 'Result unavailable.'}
           {session.clock.terminal_reason === 'flag' ? ' Time expired.' : null}
-        </> : resigned ? 'You resigned. Opponent wins.' : chessRef.current.isCheckmate()
+        </> : resigned ? 'You resign. The bot wins.' : chessRef.current.isCheckmate()
           ? `Checkmate. ${chessRef.current.turn() === 'w' ? 'Black' : 'White'} wins.`
           : chessRef.current.isStalemate() ? 'Draw by stalemate.'
           : chessRef.current.isDraw() ? 'Draw.' : 'Game ended.'}
@@ -1630,21 +1576,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       </Panel>}
       </div>
       <div className="play-panel">
-      {session && (session.sparring || session.assistance_modes.length > 0 || session.clock) ? <div className="play-notes">
-        {session.sparring && <p>Source game {session.sparring.source_game_id}, ply {session.sparring.source_ply}.
-          {' '}Your original side is preserved. Custom starts do not earn ordinary strength credit.</p>}
-        {session.sparring && <p>Stored analysis {session.sparring.source_analysis_id}
-          {' · '}Practice session {session.id} · seed {session.sparring.seed}</p>}
-        {session.assistance_modes.length > 0 ? <p data-testid="play-assistance-used">
-          Engine assistance used: {session.assistance_modes.map(mode =>
-            mode === 'guard' ? 'blunder guard' : mode === 'candidates' ? 'Candidates' : 'hints').join(', ')}.
-          {' '}Recorded permanently, including after takeback or reload. Assisted positions do not earn good-move skill credit.
-        </p> : null}
-        {session.clock ? <p>Hints and coach review do not pause the clock.</p> : null}
-      {session?.clock && session.status === 'active' ? <p>Takebacks are unavailable in timed games.</p> : null}
-      </div> : null}
       {session?.status === 'active' && <HintPanel playerId={session.player_id} sessionId={session.id} board={boardFrame}
-        fen={boardPosition.fen} onPreview={handleHintPreview} onRecorded={handleHintRecorded}
+        fen={boardPosition.fen} onPreview={handleHintPreview}
         disabled={browsing || movePending || opponentPending || resigning || takingBack || assistance !== null || criticalInterruption !== null ||
           (sessionPlayerColor(session) !== undefined && chessRef.current.turn() !==
             (sessionPlayerColor(session) === 'white' ? 'w' : 'b')) ||
@@ -1655,8 +1588,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             onChange={event => { clearAssistance(); setGuardEnabled(event.target.checked); }} />
           Blunder guard
         </label>
-        {browsing ? <p role="status">Hints and candidate checks work on the live position. Go to the last move to use them.</p> : null}
-        {!online ? <p role="status">Move assistance is online-only. Turn off blunder guard to use ordinary offline play.</p> : null}
+        {browsing ? <p role="status">Go to the latest move to ask for help.</p> : null}
+        {!online && guardEnabled ? <p role="status">Turn off blunder guard to move offline.</p> : null}
         <label>Add candidate move
           <select aria-label="Add candidate move" value="" disabled={assistanceBlocked || assistance?.pending || candidateMoves.length >= 3}
             onChange={event => {
@@ -1680,19 +1613,18 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           </li>)}
         </ul> : null}
         <button type="button" disabled={assistanceBlocked || assistance?.pending || candidateMoves.length === 0}
-          onClick={() => void gradeMoves('candidates', candidateMoves)}>Grade candidates</button>
+          onClick={() => void gradeMoves('candidates', candidateMoves)}>Check moves</button>
         {candidateMoves.length > 0 || assistance ? <button type="button" disabled={movePending}
           onClick={() => { clearAssistance(); setCandidateMoves([]); }}>
-          {assistance?.pending ? 'Cancel checking' : 'Clear candidates and checks'}
+          {assistance?.pending ? 'Cancel check' : 'Clear moves'}
         </button> : null}
         {assistance?.pending ? <p role="status" aria-live="polite">
-          {assistance.mode === 'guard' ? 'Checking your move…' : 'Grading candidates…'} No move has been played.
+          Checking your {assistance.mode === 'guard' ? 'move' : 'moves'}…
         </p> : null}
         {assistanceError ? <p role="alert">{assistanceError}</p> : null}
         {assistance && !assistance.pending && assistance.mode === 'candidates' ? <ul aria-label="Candidate grades">
           {assistance.result.grades.map(grade => <li key={grade.move}>
-            <strong>{grade.san}: {grade.band}</strong>
-            {' '}({Math.round(grade.win_probability_loss * 100)} percentage points of winning chance lost)
+            <strong>{chessRef.current.moveNumber()}{chessRef.current.turn() === 'w' ? '. ' : '... '}{grade.san}: {grade.band === 'sound' ? 'good move' : grade.band}</strong>
             {' '}<button type="button" disabled={assistanceBlocked}
               onClick={() => void commitProtectedMove(grade.move, assistance)}>Play {grade.san}</button>
           </li>)}
@@ -1701,25 +1633,25 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           aria-label="Blunder warning" aria-describedby="play-blunder-warning" onKeyDown={event => {
             if (event.key === 'Escape') { clearAssistance(); guardToggle.current?.focus(); }
           }}>
-          <p id="play-blunder-warning"><strong>{assistance.result.grades[0].san} is a blunder.</strong>
-            {' '}Your original position is unchanged. Cancel to choose another move, or explicitly play this move anyway.</p>
+          <p id="play-blunder-warning"><strong>{chessRef.current.moveNumber()}{chessRef.current.turn() === 'w' ? '. ' : '... '}{assistance.result.grades[0].san} is a blunder.</strong></p>
           <button ref={guardCancel} type="button" className="btn btn--primary" onClick={() => { clearAssistance(); guardToggle.current?.focus(); }}>Cancel</button>
           <button type="button" disabled={assistanceBlocked}
             onClick={() => void commitProtectedMove(assistance.result.grades[0].move, assistance)}>Play anyway</button>
         </div> : null}
         <details className="play-how">
           <summary>How this works</summary>
-        <p>A hint is recorded for its position, also after a takeback or a reload, and that position earns no good-move credit.</p>
-        <p>Candidates and blunder guard use full engine assistance. Checking is recorded before results appear, even if you cancel.</p>
-        <p>Off by default. When enabled, your move is checked before it is played. Blunders need your confirmation.</p>
-        <p>Select one to three legal moves. The board stays unchanged until you choose Play.</p>
+          {session.clock ? <p>In a timed game, you cannot take back, and asking for help does not stop your clock.</p> : null}
+          <p>Moves you check or play with a hint don’t count as good moves, even after a take back.</p>
+          <p>Blunder guard asks before you play a blunder.</p>
+          <p>Choose up to three moves to check before you play.</p>
+          <p>Turn on “Count the meters as a hint” to count a reading on your turn.</p>
         </details>
       </Panel>}
       {session?.status === 'active' && <PlayHealth playerId={session.player_id} sessionId={session.id}
         fen={boardPosition.fen} previousFen={boardPosition.previousFen} learner={sessionPlayerColor(session)}
         learnerToMove={sessionPlayerColor(session) !== undefined && chessRef.current.turn() ===
           (sessionPlayerColor(session) === 'white' ? 'w' : 'b')}
-        browsing={browsing} onAssistance={handleHealthAssistance} />}
+        browsing={browsing} />}
       {session ? <KeyboardHelp letters={singleKeys} onLettersChange={on => {
         setSingleKeys(on);
         try { localStorage.setItem(SINGLE_KEYS_STORAGE_KEY, on ? 'on' : 'off'); } catch { /* The choice lasts for this visit. */ }

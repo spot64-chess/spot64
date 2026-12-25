@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import { ApiClient } from '../api/client';
-import type { AssistanceMode } from '../api/types';
 import { readPlayHealth, readPlayHealthCounts, savePlayHealth, savePlayHealthCounts } from '../healthPanel';
 import { HealthHintRecordingError } from '../errorWords';
 import { PositionHealthPanel } from './PositionHealthPanel';
@@ -14,7 +13,7 @@ import { Panel, StatusLine } from './Primitives';
  * server has recorded the position, and a position whose reading fails is
  * not recorded.
  */
-export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, learnerToMove, browsing = false, onAssistance }: {
+export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, learnerToMove, browsing = false }: {
   playerId: string;
   sessionId: string;
   fen: string;
@@ -23,7 +22,6 @@ export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, lea
   learnerToMove: boolean;
   /** An earlier position is on the board; the meters keep reading the live one. */
   browsing?: boolean;
-  onAssistance: (sessionId: string, modes: AssistanceMode[]) => void;
 }) {
   const [shown, setShown] = useState(readPlayHealth);
   const [counted, setCounted] = useState(readPlayHealthCounts);
@@ -36,15 +34,17 @@ export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, lea
     const key = `${sessionId}:${fen}`;
     const started = writes.current.get(key);
     if (started) return started;
-    const write = ApiClient.recordHealthHint(sessionId, playerId, fen).then(
-      read => { onAssistance(sessionId, read.assistance_modes); },
-      (error: unknown) => {
+    const write = (async () => {
+      try {
+        await ApiClient.recordHealthHint(sessionId, playerId, fen);
+      } catch (error) {
         writes.current.delete(key);
         throw new HealthHintRecordingError(error);
-      });
+      }
+    })();
     writes.current.set(key, write);
     return write;
-  }, [sessionId, playerId, fen, onAssistance]);
+  }, [sessionId, playerId, fen]);
 
   return <Panel title="Health meters" aria-label="Health meters" className="play-health">
     <label><input type="checkbox" checked={shown} data-testid="play-health-setting" onChange={event => {
@@ -55,15 +55,10 @@ export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, lea
       setCounted(event.target.checked);
       setSaveError(!savePlayHealthCounts(event.target.checked));
     }} /> Count the meters as a hint</label>
-    {saveError ? <StatusLine kind="error">Changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
-    {shown && browsing ? <p role="status">The meters read the live position, not the earlier one on the board.</p> : null}
+    {saveError ? <StatusLine kind="error">Your choice lasts until you leave Play.</StatusLine> : null}
+    {shown && browsing ? <p role="status">The meters show the latest position.</p> : null}
     {/* The key drops a reading from before counting was turned on, or from another game. */}
     {shown && <PositionHealthPanel key={`${sessionId}:${counted}`} fen={fen} previousFen={previousFen} learner={learner}
       beforeReveal={counted && learnerToMove ? countReading : undefined} />}
-    <details className="play-how">
-      <summary>How this works</summary>
-      <p>Subtler than a hint: how each side's king safety, material and other factors stand, and whether they rose or fell. The meters never name a move or a square.</p>
-      <p>Off by default: the meters do not count as a hint. When on, every position you see them on your move counts as the first hint level.</p>
-    </details>
   </Panel>;
 }
