@@ -208,6 +208,7 @@ def test_saved_template_evidence_uses_the_search_for_each_sentence(
     monkeypatch.setattr(chess.engine, "popen_uci", unexpected_search)
     body = _read_lesson_sentences(client, game, token)
     lesson = body["lessons"][0]
+    assert body["played_moves"][lesson["lesson_id"]] == game.moves[0]
     sentences = body["explanation_sentences"][lesson["lesson_id"]]
     expected = [*game.moves, *proof.payload["mating_line"]]
     assert [sentence["moves"] for sentence in sentences[:2]] == [expected, expected[:2]]

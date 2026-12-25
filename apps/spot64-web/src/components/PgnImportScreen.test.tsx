@@ -46,7 +46,7 @@ describe('PgnImportScreen', () => {
     vi.mocked(ApiClient.createGame).mockResolvedValue({ variant: 'chess', id: 'game-1', pgn: '...', white: 'w', black: 'b', result: '*' });
     vi.mocked(ApiClient.createAnalysisJob).mockResolvedValue({ id: 'job-1', game_id: 'game-1', status: 'pending' });
     vi.mocked(ApiClient.getLearningOpportunities).mockResolvedValue({
-      session_id: 'study-1', lessons: [], next_cursor: null, skill_names: {}, provisional_lesson_ids: [], explanation_outcomes: {}, explanation_sentences: {},
+      session_id: 'study-1', lessons: [], next_cursor: null, skill_names: {}, provisional_lesson_ids: [], explanation_outcomes: {}, explanation_sentences: {}, played_moves: {},
     });
     vi.mocked(ApiClient.watchAnalysisJob).mockImplementation((_jobId, onUpdate, signal) => readProgress<AnalysisJobRead>(
       events.response, signal, onUpdate, job => job.status === 'completed' || job.status === 'failed',
@@ -284,7 +284,7 @@ describe('PgnImportScreen', () => {
           mastery: { skill_key: 'key', delta: 0.1 },
         },
       ],
-      skill_names: { [primary]: label }, provisional_lesson_ids: ['les-1'],
+      skill_names: { [primary]: label }, provisional_lesson_ids: ['les-1'], played_moves: { 'les-1': 'd2d4' },
       explanation_outcomes: {},
       explanation_sentences: {},
       next_cursor: null,

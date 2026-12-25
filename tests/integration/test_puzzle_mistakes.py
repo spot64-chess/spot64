@@ -413,6 +413,7 @@ def test_start_reverifies_once_reuses_review_session_and_preserves_lifetime_assi
     started = response.json()
     assert calls == [(lesson.id, False)]
     assert started["session_id"] == latest.id
+    assert started["played_move"] == "d2d4"
     assert started["moment"]["ply"] == 1
     assert started["moment"]["lesson_id"] == str(lesson.id)
     assert started["moment"]["lesson"]["lesson_id"] == str(lesson.id)

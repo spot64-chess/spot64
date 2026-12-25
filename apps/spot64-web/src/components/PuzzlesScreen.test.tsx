@@ -620,7 +620,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     vi.mocked(ApiClient.startPuzzleMistake).mockResolvedValue({
       moment: { lesson_id: reviewLesson.lesson_id, lesson: reviewLesson, ply: 3, provisional: false, attempts_used: 1, attempts_remaining: 2,
         explanation_outcome: null, explanation_sentences: [] },
-      session_id: 'owned-study',
+      session_id: 'owned-study', played_move: 'd2d4',
     });
     await mount(run({ state: 'solved' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Your mistakes' }));
@@ -659,7 +659,7 @@ describe('pattern practice routes', () => {
     vi.mocked(ApiClient.startPuzzleMistake).mockResolvedValue({
       moment: { lesson_id: reviewLesson.lesson_id, lesson: reviewLesson, ply: 3, provisional: false, attempts_used: 0, attempts_remaining: 3,
         explanation_outcome: null, explanation_sentences: [] },
-      session_id: 'owned-study',
+      session_id: 'owned-study', played_move: 'd2d4',
     });
     render(<PuzzlesScreen onNavigate={vi.fn()} />);
     const retry = await screen.findByRole('region', { name: 'Retry move 2' });

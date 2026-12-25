@@ -3665,6 +3665,13 @@
             ],
             "title": "Next Cursor"
           },
+          "played_moves": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Played Moves",
+            "type": "object"
+          },
           "provisional_lesson_ids": {
             "items": {
               "type": "string"
@@ -3696,6 +3703,7 @@
           "lessons",
           "explanation_outcomes",
           "explanation_sentences",
+          "played_moves",
           "next_cursor",
           "skill_names",
           "provisional_lesson_ids"
@@ -9994,6 +10002,10 @@
           "moment": {
             "$ref": "#/components/schemas/ReviewKeyMomentRead"
           },
+          "played_move": {
+            "title": "Played Move",
+            "type": "string"
+          },
           "session_id": {
             "title": "Session Id",
             "type": "string"
@@ -10001,7 +10013,8 @@
         },
         "required": [
           "moment",
-          "session_id"
+          "session_id",
+          "played_move"
         ],
         "title": "PuzzleMistakeStartRead",
         "type": "object"

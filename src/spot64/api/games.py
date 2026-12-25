@@ -46,6 +46,7 @@ from spot64.chess.analysis.live_progress import AnalysisProgress
 from spot64.chess.analysis.models import (
     AnalysisJob,
     EngineAnalysis,
+    GameMoveReview,
     PersistedDiagnosis,
     PersistedLessonOpportunity,
 )
@@ -201,6 +202,7 @@ class GameLearningSessionRead(BaseModel):
     lessons: list[LessonSpec]
     explanation_outcomes: dict[str, ExplanationOutcome] = Field(default_factory=dict)
     explanation_sentences: dict[str, list[SentenceEvidence]] = Field(default_factory=dict)
+    played_moves: dict[str, str] = Field(default_factory=dict)
     next_cursor: str | None
     # A name for every lesson diagnosis code in ``lessons``.
     skill_names: dict[str, str]
@@ -477,6 +479,23 @@ def list_learning_opportunities(
     specs = []
     explanation_outcomes: dict[str, ExplanationOutcome] = {}
     explanation_sentences: dict[str, list[SentenceEvidence]] = {}
+    played_moves: dict[str, str] = {}
+    move_by_position = (
+        dict(
+            session.exec(
+                select(GameMoveReview.source_position_id, GameMoveReview.move_uci)
+                .where(GameMoveReview.game_id == game_id)
+                .where(GameMoveReview.mover == game.owner_color)
+                .where(
+                    col(GameMoveReview.source_position_id).in_(
+                        [opportunity.source_position_id for opportunity in opportunities]
+                    )
+                )
+            ).all()
+        )
+        if opportunities and game.owner_color is not None
+        else {}
+    )
     fallbacks_remaining = 1
     for opportunity in opportunities:
         sentences: list[SentenceEvidence] = []
@@ -506,6 +525,9 @@ def list_learning_opportunities(
         spec.lesson_id = str(opportunity.id)
         specs.append(spec)
         explanation_sentences[spec.lesson_id] = sentences
+        played_move = move_by_position.get(opportunity.source_position_id)
+        if played_move is not None:
+            played_moves[spec.lesson_id] = played_move
         outcome = saved_explanation_outcome(opportunity)
         if outcome is not None:
             explanation_outcomes[spec.lesson_id] = outcome
@@ -524,6 +546,7 @@ def list_learning_opportunities(
         lessons=specs,
         explanation_outcomes=explanation_outcomes,
         explanation_sentences=explanation_sentences,
+        played_moves=played_moves,
         next_cursor=next_cursor,
         skill_names=skill_names(spec.diagnosis.primary for spec in specs if spec.diagnosis),
         provisional_lesson_ids=[

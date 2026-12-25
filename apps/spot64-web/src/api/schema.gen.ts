@@ -3304,6 +3304,10 @@ export interface components {
             lessons: components["schemas"]["LessonSpec"][];
             /** Next Cursor */
             next_cursor: string | null;
+            /** Played Moves */
+            played_moves: {
+                [key: string]: string;
+            };
             /** Provisional Lesson Ids */
             provisional_lesson_ids: string[];
             /** Session Id */
@@ -5436,6 +5440,8 @@ export interface components {
         /** PuzzleMistakeStartRead */
         PuzzleMistakeStartRead: {
             moment: components["schemas"]["ReviewKeyMomentRead"];
+            /** Played Move */
+            played_move: string;
             /** Session Id */
             session_id: string;
         };
