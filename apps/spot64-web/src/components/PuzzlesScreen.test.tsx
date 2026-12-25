@@ -31,7 +31,7 @@ vi.mock('./CoachBoard', () => ({ CoachBoard: (props: NonNullable<typeof board.pr
 const puzzleImport = vi.hoisted(() => ({ desktop: false }));
 vi.mock('./PuzzleImport', async importOriginal => ({ ...await importOriginal<typeof PuzzleImportModule>(),
   usePuzzleImport: () => puzzleImport.desktop ? { desktop: true, state: { status: 'idle' } } : null,
-  PuzzleLibraryControls: ({ compact }: { compact: boolean }) => <button>{compact ? 'Get puzzles' : 'Download puzzles'}</button> }));
+  PuzzleLibraryControls: () => <button>Get puzzles</button> }));
 vi.mock('../api/client', async importOriginal => {
   const actual = await importOriginal<typeof ClientModule>();
   return { ...actual, ApiClient: { ...actual.ApiClient,

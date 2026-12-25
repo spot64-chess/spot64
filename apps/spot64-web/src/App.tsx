@@ -96,7 +96,6 @@ function SettingsNavigationButton(props: ComponentProps<typeof Button>) {
 
 function App() {
   useState(initializeAppearance);
-  const [puzzleLibraryRevision, setPuzzleLibraryRevision] = useState(0);
   const [savedPlayer, setSavedPlayer] = useState(getStoredPlayerId);
   const [pathname, setPathname] = useState(() =>
     savedPlayer === null && window.location.pathname === '/' && window.location.search === ''
@@ -412,7 +411,7 @@ function App() {
       break;
     case '/puzzles':
       // Puzzles reads its themed or lesson practice from the address once, so a new query is a new screen.
-      screen = <PuzzlesScreen key={`${puzzleLibraryRevision}:${search}`} onNavigate={navigate} />;
+      screen = <PuzzlesScreen key={search} onNavigate={navigate} />;
       break;
     case '/profile':
       screen = <ProfileScreen onNavigate={navigate} />;
@@ -436,7 +435,7 @@ function App() {
   return (
     <BoardChromeContext value={setScreenChrome}>
     <UpdatesProvider>
-    <PuzzleImportProvider onStartPuzzles={() => { setPuzzleLibraryRevision(value => value + 1); navigate('/puzzles'); }}>
+    <PuzzleImportProvider>
     <div className="app-shell" data-viewport={viewport} data-sidebar-expanded={sidebarExpanded} data-drawer-open={drawerVisible} data-native={isDesktop()} data-board={boardBar || undefined}>
       <a className="skip-link" href="#main-content" inert={drawerVisible}>Skip to content</a>
       {drawerVisible ? <div className="sidebar-backdrop" aria-hidden="true" onClick={() => dismissDrawer()} /> : null}
