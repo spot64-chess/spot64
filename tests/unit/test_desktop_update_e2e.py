@@ -25,6 +25,8 @@ def trace() -> list[dict[str, object]]:
     return [
         {"event": "startup", "version": updater.FROM_VERSION},
         {"state": "checking"},
+        {"state": "available"},
+        {"event": "download-click"},
         {"state": "downloading", "percent": 0},
         {"state": "downloading", "percent": 42},
         {"state": "ready"},
@@ -62,6 +64,15 @@ def test_install_requires_relaunch_not_just_version_in_available_state() -> None
         updater.assert_trace(rows, "install")
 
 
+def test_install_requires_the_explicit_download_action() -> None:
+    rows = trace()
+    first_chunk = next(row for row in rows if row.get("state") == "downloading")
+    rows.remove(first_chunk)
+    rows.insert(3, first_chunk)
+    with pytest.raises(AssertionError):
+        updater.assert_trace(rows, "install")
+
+
 def test_install_requires_the_explicit_restart_action() -> None:
     rows = [row for row in trace() if row.get("event") != "restart-click"]
     with pytest.raises(AssertionError):
@@ -77,6 +88,8 @@ def test_rejection_cannot_pass_after_install_or_relaunch() -> None:
         [
             {"event": "startup", "version": updater.FROM_VERSION},
             {"state": "checking"},
+            {"state": "available"},
+            {"event": "download-click"},
             {"state": "downloading", "percent": 10},
             {"state": "failed", "reason": "signature mismatch"},
         ],
@@ -88,6 +101,8 @@ def test_network_failure_does_not_count_as_signature_rejection() -> None:
     rows = [
         {"event": "startup", "version": updater.FROM_VERSION},
         {"state": "checking"},
+        {"state": "available"},
+        {"event": "download-click"},
         {"state": "downloading", "percent": 10},
         {"state": "failed", "reason": "Connection reset"},
     ]
@@ -129,7 +144,9 @@ def observed_check(terminal: str) -> list[dict[str, object]]:
             "event": "webview",
             "stage": "terminal",
             "revision": 3,
-            "text": "Update failed." if terminal == "failed" else "Spot64 is up to date.",
+            "text": "Could not check for updates. Check your connection."
+            if terminal == "failed"
+            else "Spot64 is up to date.",
         },
         *({"event": "native-event", "status": state.copy()} for state in states[1:]),
     ]

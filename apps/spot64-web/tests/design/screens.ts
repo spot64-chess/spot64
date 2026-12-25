@@ -507,7 +507,18 @@ test.describe('desktop app', () => {
     await asDesktopApp(page);
     await page.goto('/settings');
     await shows(page, 'Download five-piece tables');
+    await expect(page.getByRole('region', { name: 'Updates', exact: true }).getByRole('button', { name: 'Update', exact: true })).toBeEnabled();
     await photograph(page, info, 'desktop-settings');
+  });
+
+  test('desktop-endgame-offer', async ({ page, data }, info) => {
+    await signIn(page, data.player);
+    await asDesktopApp(page);
+    await page.goto('/analysis');
+    await page.getByLabel('FEN', { exact: true }).fill('8/8/3k4/8/3P4/4Q3/3K1r2/8 w - - 0 1');
+    await page.getByRole('button', { name: 'Load FEN' }).click();
+    await expect(page.getByRole('region', { name: 'Engine evaluation' }).getByRole('button', { name: 'Not now' })).toBeVisible();
+    await photograph(page, info, 'desktop-endgame-offer');
   });
 
   test('desktop-failure', async ({ page }, info) => {

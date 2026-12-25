@@ -1,5 +1,23 @@
 import { expect, test } from '@playwright/test';
 import { prepareToday } from './today';
+import { asDesktopApp } from '../design/seed';
+
+test('an available desktop update marks only Settings until you open its row', async ({ page }) => {
+  await prepareToday(page);
+  await asDesktopApp(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  const settings = nav.getByRole('button', { name: 'Settings, update available' });
+  await expect(settings).toBeVisible();
+  await expect(page.getByText('Version 1.3.0 is ready to download.')).toHaveCount(0);
+  await expect(nav.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0);
+  await settings.click();
+  const row = page.getByRole('region', { name: 'Updates', exact: true });
+  await expect(row).toContainText('Version 1.3.0 is ready to download.');
+  await expect(row.getByRole('button')).toHaveText('Update');
+  await expect(page.getByRole('checkbox', { name: 'Automatically check for updates' })).toHaveAccessibleDescription('Looks for updates. You choose when to download.');
+});
 
 test('Settings fits in two desktop screens with four groups and preserved controls', async ({ page }) => {
   await prepareToday(page);

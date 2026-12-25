@@ -9,7 +9,7 @@ const url = '/v1/app/endgame-tables';
 const initial: EndgameTableState = {
   revision: 1, status: 'idle', files_done: 0, files_total: 220, bytes_done: 0, bytes_total: 979_000_000,
   bytes_per_second: null, error: null, error_code: null, installed: {
-    complete: false, materials_covered: 0, materials_total: 110, files_on_disk: 0, bytes_on_disk: 0, rejected_files: [],
+    complete: false, materials_covered: 0, materials_total: 110, covered_materials: [], files_on_disk: 0, bytes_on_disk: 0, rejected_files: [],
   },
 };
 const partial: EndgameTableState = {

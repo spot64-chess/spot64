@@ -15,7 +15,7 @@ const VOICE_NAMES: Record<NarratorVoice, string> = { coach: 'Coach', terse: 'Ter
 
 /** Which wording new explanations get, in one sentence. A grant saved without a voice uses the default voice. */
 function wordingInUse(settings: ExplanationSettings): string {
-  if (settings.mode === 'operator') return 'The person who runs your Spot64 server chooses how explanations are worded.';
+  if (settings.mode === 'operator') return 'Whoever runs this copy of Spot64 chooses how explanations are worded.';
   if (settings.mode === 'local') return `Explanations are worded by ${settings.model} on this computer, in the ${VOICE_NAMES[settings.voice ?? DEFAULT_NARRATOR_VOICE]} voice.`;
   return 'Explanations use the built-in wording.';
 }

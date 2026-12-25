@@ -7,6 +7,7 @@ import { DesktopHost } from './DesktopHost';
 vi.mock('../platform', () => ({
   initializeDesktop: vi.fn(), refreshDesktopConnection: vi.fn(), restartDesktopServer: vi.fn(), showServerLog: vi.fn(),
   apiBase: () => '/v1', apiFetch: async () => new Response(''), subscribeUpdateStatus: async () => {},
+  subscribeDesktopMenu: async () => () => undefined,
   isDesktop: () => true, FEEDBACK_URL_LIMIT: 8000, feedbackIssueUrl: () => 'https://example.test',
   openFeedbackIssue: vi.fn(), updateStatus: async () => ({ installedVersion: '1.2.3' }),
 }));
@@ -44,8 +45,7 @@ describe('desktop failure screen', () => {
     await renderFailure({ ...stopped, kind });
     expect(screen.getByRole('heading', { name: "Spot64 couldn't start" })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(sentence);
-    expect(screen.getByText('Details').closest('details')).not.toHaveAttribute('open');
-    expect(screen.getByText(/Process exited/)).not.toBeVisible();
+    expect(screen.queryByText(/Process exited/)).not.toBeInTheDocument();
   });
 
   it('reveals logs, prefills a private review of the feedback, and retries', async () => {
@@ -54,7 +54,7 @@ describe('desktop failure screen', () => {
     expect(showServerLog).toHaveBeenCalledOnce();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Report a problem' })); });
     expect(screen.getByLabelText('Summary')).toHaveValue("Spot64 couldn't start");
-    expect(screen.getByLabelText('Details (optional)')).toHaveValue('Start-up failure: stopped');
+    expect(screen.getByLabelText('Details (optional)')).toHaveValue('Part of Spot64 stopped before it was ready.');
     expect(screen.getByRole('region', { name: 'Issue preview' })).toHaveTextContent('Spot64 1.2.3');
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
@@ -68,10 +68,9 @@ describe('desktop failure screen', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     try {
       await renderFailure({ kind: 'database', message: 'The server stopped during start: signal: 9 (SIGKILL)', logPath: '/tmp/spot64 test/logs/server.log' });
-      fireEvent.click(screen.getByText('Details'));
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy' })); });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy start-up details' })); });
       expect(writeText).toHaveBeenCalledWith('Start-up failure: database\nThe server stopped during start: signal: 9 (SIGKILL)\nLog file: /tmp/spot64 test/logs/server.log');
-      expect(screen.getByRole('status')).toHaveTextContent('Technical details copied.');
+      expect(screen.getByRole('status')).toHaveTextContent('Start-up details copied.');
     } finally {
       if (original) Object.defineProperty(navigator, 'clipboard', original);
       else Reflect.deleteProperty(navigator, 'clipboard');
@@ -100,7 +99,7 @@ describe('desktop failure screen', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Opening Spot64…');
     await act(async () => { pendingRestart.reject({ kind: 'database', message: 'Restart failed', logPath: '/tmp/spot64/new-server.log' }); });
     expect(screen.getByRole('alert')).toHaveTextContent('could not open your saved games and progress');
-    expect(screen.getByText(/new-server.log/)).not.toBeVisible();
+    expect(screen.queryByText(/new-server.log/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     expect(screen.getByRole('heading', { name: "Spot64 couldn't start" })).toHaveFocus();
   });
@@ -108,7 +107,7 @@ describe('desktop failure screen', () => {
   it('shows neutral advice and keeps the unknown rejection in technical details', async () => {
     await renderFailure({ kind: 'unknown', message: 'Unrecognised error', logPath: '' });
     expect(screen.getByRole('alert')).toHaveTextContent('Try again; if it keeps happening, report the problem.');
-    expect(screen.getByText(/Unrecognised error/)).not.toBeVisible();
+    expect(screen.queryByText(/Unrecognised error/)).not.toBeInTheDocument();
   });
 
   it('stops polling when the desktop host is unmounted', async () => {

@@ -1,13 +1,22 @@
-import { errorNotice } from './ErrorNotice';
+import { ErrorNotice } from './ErrorNotice';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { browserUpdateStatus, checkUpdates, downloadUpdate, isDesktop, openReleaseUrl, restartToUpdate, setCheckAutomatically, setPreviewUpdates, subscribeUpdateStatus, type UpdateStatus } from '../platform';
+import { browserUpdateStatus, cancelUpdateDownload, checkUpdates, downloadUpdate, isDesktop, openReleaseUrl, restartToUpdate, retryUpdate, setCheckAutomatically, setPreviewUpdates, subscribeUpdateStatus, type UpdateStatus } from '../platform';
 import { Button, SettingRow, StatusLine } from './Primitives';
-import './Updates.css';
 
-function useUpdater() {
+interface Updater {
+  status: UpdateStatus | null;
+  busy: boolean;
+  error: { failure: unknown; action: string; retry: () => void } | null;
+  act: (action: () => Promise<UpdateStatus>, description: string) => Promise<void>;
+  command: (action: () => Promise<UpdateStatus>, description: string) => Promise<void>;
+  openRelease: (url: string) => Promise<void>;
+}
+
+function useUpdater(): Updater {
   const [status, setStatus] = useState<UpdateStatus | null>(() => isDesktop() ? null : browserUpdateStatus);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ failure: unknown; action: string } | null>(null);
+  const [error, setError] = useState<{ failure: unknown; action: string; retry: () => void } | null>(null);
+  const [subscription, reconnect] = useState(0);
   const mounted = useRef(false);
   const acting = useRef(false);
   function receive(next: UpdateStatus) {
@@ -17,48 +26,39 @@ function useUpdater() {
     mounted.current = true;
     const controller = new AbortController();
     void subscribeUpdateStatus(receive, controller.signal).catch((failure: unknown) => {
-      if (!controller.signal.aborted) setError({ failure, action: 'read the update status' });
+      if (!controller.signal.aborted) setError({ failure, action: 'read the update status', retry: () => { setError(null); reconnect(value => value + 1); } });
     });
     return () => { mounted.current = false; controller.abort(); };
-  }, []);
+  }, [subscription]);
+  async function run(operation: () => Promise<void>, action: string, retry: () => void) {
+    setError(null);
+    try {
+      await operation();
+    } catch (failure) {
+      if (mounted.current) setError({ failure, action, retry });
+    }
+  }
   async function act(action: () => Promise<UpdateStatus>, description: string) {
     if (acting.current) return;
     acting.current = true;
     setBusy(true);
-    setError(null);
-    try {
-      receive(await action());
-    } catch (failure) {
-      if (mounted.current) setError({ failure, action: description });
-    } finally {
-      acting.current = false;
-      if (mounted.current) setBusy(false);
-    }
+    await run(async () => receive(await action()), description, () => { void act(action, description); });
+    acting.current = false;
+    if (mounted.current) setBusy(false);
   }
-  async function openRelease(url: string) {
-    setError(null);
-    try {
-      await openReleaseUrl(url);
-    } catch (failure) {
-      if (mounted.current) setError({ failure, action: 'open the release information' });
-    }
+  function command(action: () => Promise<UpdateStatus>, description: string): Promise<void> {
+    return run(async () => receive(await action()), description, () => { void command(action, description); });
   }
-  return { status, busy, error, act, openRelease };
-}
-
-interface Updater {
-  status: UpdateStatus | null;
-  busy: boolean;
-  error: { failure: unknown; action: string } | null;
-  act: (action: () => Promise<UpdateStatus>, description: string) => Promise<void>;
-  openRelease: (url: string) => Promise<void>;
+  function openRelease(url: string) {
+    return run(() => openReleaseUrl(url), 'open the release information', () => { void openRelease(url); });
+  }
+  return { status, busy, error, act, command, openRelease };
 }
 const UpdatesContext = createContext<Updater | null>(null);
 export function UpdatesProvider({ children }: { children: ReactNode }) {
   const updater = useUpdater();
   return <UpdatesContext.Provider value={updater}>{children}</UpdatesContext.Provider>;
 }
-
 /** An update is on its way or waits for a restart: Settings carries a dot until it is dealt with. */
 export function useUpdateAvailable() {
   const state = useContext(UpdatesContext)?.status?.state;
@@ -68,51 +68,48 @@ export function useUpdateAvailable() {
 function statusText(status: UpdateStatus): string {
   switch (status.state) {
     case 'idle': return 'Ready to check for updates.';
-    case 'checking': return 'Checking for updates…';
+    case 'checking': return '';
     case 'upToDate': return status.reason ?? 'Spot64 is up to date.';
-    case 'available': return `Version ${status.availableVersion} is available.`;
-    case 'downloading': return `Downloading ${status.availableVersion}${status.percent === null ? '…' : ` · ${Math.round(status.percent)}%`}`;
-    case 'ready': return `Version ${status.availableVersion} is ready. Restart when you are ready to update.`;
-    case 'installing': return 'Installing update and restarting…';
-    case 'failed': return 'Update failed.';
-    case 'unavailable': return 'In-app updates are unavailable.';
+    case 'available': return `Version ${status.availableVersion} is ready to download.`;
+    case 'downloading': return status.percent === null ? 'Downloading the update…' : `Downloading the update · ${Math.round(status.percent)}%`;
+    case 'ready': return `Version ${status.availableVersion} is ready to install.`;
+    case 'installing': return 'Updating Spot64…';
+    case 'failed': return status.reason ?? 'Could not update Spot64.';
+    case 'unavailable': return status.reason ?? 'Download a new copy to update.';
   }
 }
 
-function UpdateActions({ updater }: { updater: Updater }) {
-  const { status, busy, act } = updater;
-  if (!status) return null;
-  if (status.state === 'available') return <Button disabled={busy} onClick={() => { void act(downloadUpdate, 'update Spot64'); }}>Download</Button>;
-  if (status.state === 'ready') return <Button disabled={busy} onClick={() => { void act(restartToUpdate, 'update Spot64'); }}>Restart to update</Button>;
-  if (status.state === 'failed') return <Button disabled={busy} onClick={() => { void act(checkUpdates, 'check for updates'); }}>Retry</Button>;
-  return null;
+function UpdateAction({ updater }: { updater: Updater }) {
+  const { status, busy, error, act, command } = updater;
+  if (error) return <Button disabled={busy && status?.state !== 'downloading'} onClick={error.retry}>Try again</Button>;
+  switch (status?.state) {
+    case 'available': return <Button disabled={busy} onClick={() => { void act(downloadUpdate, 'download the update'); }}>Update</Button>;
+    case 'ready': return <Button disabled={busy} onClick={() => { void act(restartToUpdate, 'install the update'); }}>Restart to update</Button>;
+    case 'failed': return <Button disabled={busy} onClick={() => { void act(retryUpdate, 'update Spot64'); }}>Try again</Button>;
+    case 'downloading': return <>
+      <progress aria-label="Update download" max={100} value={status.percent ?? undefined} />
+      <Button onClick={() => { void command(cancelUpdateDownload, 'cancel the update download'); }}>Cancel</Button>
+    </>;
+    case 'unavailable': return <ReleaseLink updater={updater} download />;
+    default: return <Button disabled={busy || !status || status.state === 'checking' || status.state === 'installing'} onClick={() => { void act(checkUpdates, 'check for updates'); }}>Check for updates</Button>;
+  }
 }
 
 function UpdatesPanelContent({ updater }: { updater: Updater }) {
-  const { status, busy, error, act } = updater;
+  const { status, busy, error, act, command } = updater;
   if (!isDesktop()) return <SettingRow id="app-updates" title="Updates" note="Update the copy of Spot64 you use in your browser." />;
   const unavailable = status?.state === 'unavailable';
   const pending = !status || ['checking', 'downloading', 'installing'].includes(status.state);
-  const hasAction = status && ['available', 'ready', 'failed'].includes(status.state);
-  const note = error ? errorNotice(error.failure, error.action)
-    : !status ? 'Checking your update settings…'
-    : unavailable ? status.reason ?? 'Download a new copy to update.'
-    : statusText(status);
-
   return <>
-    <SettingRow id="app-updates" title="Updates" className="settings-download" note={<>
-      <StatusLine kind={error ? 'error' : 'status'} data-state={status?.state}>{note}</StatusLine>
-      {!error && status?.state === 'failed' ? <p role="alert">{status.reason ?? 'Try again.'}</p> : null}
-    </>} control={<div className="settings-download-action">
-      {status?.state === 'downloading' ? <progress aria-label="Update download" max={100} value={status.percent ?? undefined} />
-        : unavailable ? <ReleaseLink updater={updater} download />
-        : hasAction ? <UpdateActions updater={updater} />
-        : <Button disabled={busy || pending} onClick={() => { void act(checkUpdates, 'check for updates'); }}>Check for updates</Button>}
-    </div>} />
-    <SettingRow title="Automatically check for updates" note={<span id="automatic-updates-description">When this is on, Spot64 downloads updates by itself. You choose when to restart.</span>} control={
-      <input type="checkbox" aria-label="Automatically check for updates" aria-describedby="automatic-updates-description" checked={status?.checkAutomatically ?? false} disabled={!status || busy || unavailable} onChange={event => {
+    <SettingRow id="app-updates" title="Updates" className="settings-download" note={
+      <StatusLine kind={error || status?.state === 'failed' ? 'error' : 'status'} data-state={status?.state}>
+        {error ? <ErrorNotice error={error.failure} action={error.action} compact /> : status && statusText(status)}
+      </StatusLine>
+    } control={<div className="settings-download-action"><UpdateAction updater={updater} /></div>} />
+    <SettingRow title="Automatically check for updates" note={<span id="automatic-updates-description">Looks for updates. You choose when to download.</span>} control={
+      <input type="checkbox" aria-label="Automatically check for updates" aria-describedby="automatic-updates-description" checked={status?.checkAutomatically ?? false} disabled={!status || unavailable} onChange={event => {
         const enabled = event.target.checked;
-        void act(() => setCheckAutomatically(enabled), 'save your update setting');
+        void command(() => setCheckAutomatically(enabled), 'save your update setting');
       }} />
     } />
     <SettingRow title="Get Preview builds" note={<span id="preview-updates-description">Try changes early. Spot64 backs up your data before each update.</span>} control={

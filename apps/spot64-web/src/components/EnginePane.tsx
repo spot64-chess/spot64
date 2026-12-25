@@ -8,6 +8,7 @@ import { LinePlayback } from './LinePlayback';
 import { ExplanationSentences } from './ExplanationSentences';
 import { Button, LoadingLine } from './Primitives';
 import { San } from './San';
+import { EndgameOffer } from './EndgameOffer';
 import './EnginePane.css';
 
 interface Props {
@@ -191,6 +192,7 @@ export function EnginePane({ engine, title, fen, onPlay, onPreview, selectedClai
           </p>}
         </>}
       </section>}
+      <EndgameOffer fen={fen} />
     </div>
   </section>;
 }

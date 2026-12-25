@@ -203,6 +203,7 @@ def test_cancel_during_read_keeps_verified_files_and_rejects_competing_mutations
     state = _finished(job)
     assert unblocked.is_set() and state.status == "cancelled"
     assert state.installed.materials_covered == 1 and not state.installed.complete
+    assert client.get(ENDPOINT).json()["installed"]["covered_materials"] == ["KRvK"]
     assert not list(job.directory.glob("*.part"))
     assert client.post(ENDPOINT).status_code == 202
     assert _finished(job).status == "succeeded"

@@ -126,13 +126,13 @@ describe('restoring a player archive', () => {
     await choose('Restore a player archive…', archiveOf('ben'));
     refuse('Player bearer token does not match', 403);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restore and switch player' })); });
-    expect(area().getByRole('alert')).toHaveTextContent('Restore it in the app or browser that saved it.');
+    expect(area().getByRole('alert')).toHaveTextContent('Restore it in the copy that saved it.');
     expect(localStorage.getItem('spot64_player_id')).toBe('anna');
   });
 
   it.each([
     [400, 'Invalid archive: made by a newer version of Spot64 (archive format 9)', 'update Spot64 and try again'],
-    [403, 'Player bearer token does not match', 'Restore it in the app or browser that saved it.'],
+    [403, 'Player bearer token does not match', 'Restore it in the copy that saved it.'],
     [409, 'Player already exists', 'This player is already in Spot64, so nothing was changed.'],
     [413, 'The archive is too large', 'larger than 256 MiB'],
   ])('explains a %i refusal in plain words and keeps the raw text under Details', async (status, detail, words) => {
@@ -163,7 +163,7 @@ describe('restoring a player archive', () => {
     if (open === null) localStorage.clear();
     render(<RecordFiles />);
     await choose('Restore a player archive…', archiveOf('ben'));
-    expect(area().getByRole('alert')).toHaveTextContent('Restore it in the app or browser that saved it.');
+    expect(area().getByRole('alert')).toHaveTextContent('Restore it in the copy that saved it.');
     expect(screen.queryByRole('button', { name: 'Restore and switch player' })).not.toBeInTheDocument();
     expect(localStorage.getItem('spot64_player_id')).toBe(open);
     expect(sent).not.toHaveBeenCalled();
