@@ -149,8 +149,8 @@ Coach shows ratings for students who share their progress.
 
 1. Open **Play**. Choose your bot level, colour and time, or keep your last choices, and select **Start game**.
 2. Play by tapping or dragging pieces, or type a move in the move field. Choose a piece when a pawn promotes.
-3. Use **Hint**, **Take back** or **Resign** under the board. **Take back** undoes your last move and the bot’s reply. It is unavailable in a timed game or with coach questions on.
-4. Open **Tools** for move checks, blunder guard, position meters and coach questions. To turn coach questions on before your first game, open **More options**. Changes to coach questions apply to the next game.
+3. Use **Hint**, **Take back** or **Resign** at the bottom of the game panel on a wide window, or under the board in a narrower one. **Take back** undoes your last move and the bot’s reply. It is unavailable in a timed game or with coach questions on.
+4. Open **Tools** for move checks, blunder guard, position meters and coach questions. On a wide window, Tools covers the moves without moving the clocks or game actions. To turn coach questions on before your first game, open **More options**. Changes to coach questions apply to the next game.
 5. Return to **Play** to resume the game. In an untimed game, moves you make offline play when you reconnect. Choose **Open saved position** if you cannot continue.
 6. When the game ends, select **Review this game** to see the review. Choose **Play again** to keep the same settings, or **Change game settings** to choose again. An untimed game you resign before the first move has no review.
 
