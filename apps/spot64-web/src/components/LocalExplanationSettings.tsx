@@ -69,7 +69,7 @@ function ExplanationDetails({ settings, probe }: { settings?: ExplanationSetting
   return <Rules title="Set up local wording">
     <p>Looking for Ollama sends no chess data and downloads no models.</p>
     <p>Start Ollama and install a model, then look again.</p>
-    {probe?.available && probe.recommended_model && !probe.models.includes(probe.recommended_model) ? <p>The recommended model is {probe.recommended_model}. It needs a GPU with 4 GiB free. To install it, run <code>spot64-cli narrator install</code> (see the user guide), then look again. Without a language model, explanations use the built-in wording.</p> : null}
+    {probe?.available && probe.recommended_model && !probe.models.includes(probe.recommended_model) ? <p>The recommended model is {probe.recommended_model}. It needs a GPU with 4 GiB free. To install it, run <code>spot64-cli narrator install</code> (<b>Get started</b> in the documentation explains it), then look again. Without a language model, explanations use the built-in wording.</p> : null}
   </Rules>;
 }
 
