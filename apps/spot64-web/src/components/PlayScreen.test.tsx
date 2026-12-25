@@ -1282,7 +1282,7 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
     const result = await screen.findByRole('region', { name: 'Conversion result' });
     await waitFor(() => expect(result).toHaveTextContent('You lose.'));
-    expect(within(result).queryByText('Verified conversion practice')).not.toBeInTheDocument();
+    expect(within(result).getByRole('button', { name: 'Retry position' })).toBeEnabled();
     expect(result).not.toHaveTextContent('You resign. The bot wins.');
     expect(ApiClient.getPlaySession).toHaveBeenCalledTimes(2);
   });
