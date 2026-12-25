@@ -99,7 +99,10 @@ impl ServerState {
                     let _ = server.connection();
                 }
                 if state.exiting.load(Ordering::Acquire) {
-                    state.stop_if_idle();
+                    // This thread may wait for a page request that holds the server.
+                    if let Ok(mut server) = state.server.lock() {
+                        server.stop();
+                    }
                 }
             })
     }
@@ -608,6 +611,8 @@ mod tests {
                 let state = state.clone();
                 let sent = sent.clone();
                 thread::spawn(move || {
+                    // The start holds the server until the parent releases readiness.
+                    assert!(state.server.try_lock().is_err());
                     sent.send(()).unwrap();
                     let mut server = state.server.lock().unwrap();
                     let connection = server.connection().unwrap();
