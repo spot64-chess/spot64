@@ -313,7 +313,8 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     {!finished && lesson.interaction.maximum_attempts - attemptCount === 1 ? <p className="meta">Last try.</p> : null}
     {finished ? <section ref={resultBlock} className="training-result" data-testid="lesson-explanation">
       {reason ? <p>{reason}</p> : null}
-      {betterMove ? <p>Better move: <strong>{betterMove.san}</strong></p> : null}
+      {reason && wording.explanation_outcomes[lesson.lesson_id]?.kind === 'accepted' ? <p className="meta">Written by your local model</p> : null}
+      {betterMove && !ending?.correct ? <p>Better move: <strong>{betterMove.san}</strong></p> : null}
       <div className="study-button-row">
         <Button variant="primary" data-testid="next-lesson-button" disabled={submitting} onClick={nextLesson}>Next</Button>
         {ending ? <Button onClick={() => { playback.clear(); setShowIdea(value => !value); }}>
@@ -330,10 +331,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
       {context ? <p data-testid="lesson-context">From your game against {context.opponent}, move {Math.ceil(context.ply / 2)}.
         {revealGameMove ? <> You played {gameMove(context)}.{' '}
           <AppLink className="study-link" path={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`} onNavigate={onNavigate}>Open the game</AppLink></> : null}</p> : null}
-      {finished && explanation?.length ? <LessonExplanationText lesson={lesson} evidence={{
-        explanation_outcome: wording.explanation_outcomes[lesson.lesson_id],
-        explanation_sentences: explanation,
-      }} board={playback.board} selected={example?.sentence} onPreview={playback.onPreview} /> : null}
+      {finished && explanation?.length ? <LessonExplanationText lesson={lesson} evidence={{ explanation_outcome: null, explanation_sentences: explanation }} board={playback.board} selected={example?.sentence} onPreview={playback.onPreview} /> : null}
     </Rules> : null}
   </BoardWithPanel>);
 };

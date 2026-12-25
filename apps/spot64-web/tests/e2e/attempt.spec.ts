@@ -130,7 +130,7 @@ for (const phone of [false, true]) {
       const evidence = page.locator('details.study-rules', { has: more });
       const show = evidence.getByRole('button', { name: 'Show on the board' });
       if (phone) await show.tap(); else await show.press('Enter');
-      await expect(evidence.getByText('Written by your local model')).toBeAttached();
+      await expect(explanation.getByText('Written by your local model')).toBeVisible();
       if (!phone) await expect(evidence.getByRole('button', { name: 'Hide on the board' })).toBeFocused();
       const clip = evidence.getByRole('group', { name: 'Example: Lesson line' });
       await expect(clip.getByRole('status')).toHaveText('Start of the example. Move 0 of 1.');

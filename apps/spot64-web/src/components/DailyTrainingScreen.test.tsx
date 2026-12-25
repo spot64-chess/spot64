@@ -140,7 +140,7 @@ describe('DailyTrainingScreen', () => {
       explanation_sentences: { 'lesson-1': [{
         text, kind: 'line', detail: 'd4', origin_fen: mockLesson.source.fen, moves: ['d2d4'], squares: [], premises: [],
       }] },
-      explanation_outcomes: { 'lesson-1': { kind: 'not_attempted', model: null, reason: null } },
+      explanation_outcomes: { 'lesson-1': { kind: 'accepted', model: 'local', reason: null } },
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
       id: 'evidence-attempt', success: true, attempts_used: 1,
@@ -150,7 +150,8 @@ describe('DailyTrainingScreen', () => {
     const board = await screen.findByTestId('submit-daily-move');
     expect(screen.queryByRole('button', { name: 'Show on the board' })).not.toBeInTheDocument();
     fireEvent.click(board);
-    fireEvent.click(await screen.findByText('More about this move'));
+    expect(await screen.findByText('Written by your local model')).toBeVisible();
+    fireEvent.click(screen.getByText('More about this move'));
     const show = within(screen.getByText('More about this move').closest('details')!).getByRole('button', { name: 'Show on the board' });
     const answer = board.getAttribute('data-fen');
     expect(board).toHaveAttribute('data-last-move', 'e2e4');
@@ -388,6 +389,7 @@ describe('DailyTrainingScreen', () => {
       submitted_move: 'e2e4',
     }));
     expect(submitMove).toBeDisabled();
+    expect(screen.queryByText(/Better move/)).not.toBeInTheDocument();
   });
 
   it.each([true, false])('draws all three hints and the final explanation (last success: %s)', async (success) => {
