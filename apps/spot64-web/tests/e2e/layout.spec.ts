@@ -126,6 +126,7 @@ test('compact navigation expands without squeezing the workspace and dismisses w
 
 test('desktop review keeps the board visible while selecting a late move', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem('spot64-notation', JSON.stringify({ layout: 'sheet' })));
   await prepareToday(page);
   const id = '00000000-0000-0000-0000-000000000001';
   const game = new Chess();
