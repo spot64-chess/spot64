@@ -95,6 +95,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - If you haven't chosen your pieces or board, you see classic black and white pieces on walnut and maple; **Settings → Chessboard** lets you choose from pictures.
 - Play, Train, Puzzles, an opened game and the opening explorer stay still while they load: the board and the panels open where they stay.
 - The desktop app opens to a Spot64 screen instead of a blank window with a start-up message.
+- **Game review** marks moves and fills in the graph as it checks them. The finished review opens by itself.
 - Text comes in four sizes that say what it is for: title, heading, body and note. Explanations of your mistakes and engine lines are larger, help and caveats are smaller, and the small capitals above page titles are gone ([UI standard](docs/ui-standard.md#text-sizes)).
 - The [roadmap](docs/ROADMAP.md) marks the recurring-weakness report as done: **Profile** shows how often each kind of mistake happens per 100 of your moves. Lessons that say why a move fails move up to wave 2.
 - The [roadmap](docs/ROADMAP.md) is now version 4. It adds lessons that say in plain words why a move fails, ahead of the other work in wave 3, and the narrator benchmark will also report how often an explanation helps a player.
