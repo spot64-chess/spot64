@@ -28,7 +28,7 @@ There are four, as tokens in `src/tokens.css`. The size says what a text is for:
 | `--type-note` | 13 px | Help, status lines, caveats, field labels and table headings |
 
 - Nothing a player must read is a note, such as an error or a mistake's explanation. A caveat is never as large as the content it belongs to.
-- Moves follow **Settings → Moves and notation → Notation size**, which starts at body size.
+- Moves follow **Settings → Board → Notation size**, which starts at body size.
 - Use `--heading` only for the brand and page titles. Use Inter (`--sans`) at weight 650 for headings, tasks and numbers. FEN, PGN and code use `--mono`.
 - No small capitals above a title. If such a line says something, it is a note.
 
@@ -73,6 +73,8 @@ Pages build on three layouts from `src/components/Layout.tsx`, shown under **Lay
 - **`BoardWithPanel`**: a board with its side panel, beside the board from 960 px and below it on narrower windows. Beside the board, the panel ends with the board and its content stays at the top. A page that shows one takes the board canvas, `--canvas-board`. Puzzles, Train and Opening Explorer use it.
 
 A new page or a page you rework uses these instead of its own grid. Review asks for the reason when a pull request adds a hand-written page grid instead. Pages that still have their own grids move to them as they are touched.
+
+Settings uses `SettingRow` from `src/components/Primitives.tsx`: the name on the left, at most one note below it, and the control on the right. The style guide shows it under **Setting rows**. Use a dialog when a choice needs a picture or a confirmation.
 
 ## Board marks
 
@@ -131,4 +133,4 @@ Use full SHAs present in local Git; optionally pin `--base-run RUN_ID` and `--he
 - **A proper name** that keeps its own case: add it to `PROPER_NAMES` in `src/labels.ts`. `sentenceCase` and the text-case check both read it.
 - **A known failure** of the layout checks: add an entry to `KNOWN` in `layout.ts` with the screen, the check, only the sizes where it happens, a `detail` pattern that matches the failure, and the open issue that fixes it. List the entry in the pull request. An entry that no longer fails at one of its sizes fails the check, so the fix removes it.
 - **The lint rules** are off only where the work they protect is done: `no-code-words` in `src/labels.ts`; `no-raw-errors` in `src/labels.ts`, `src/errorWords.ts`, `src/api/` and `src/platform.ts`; both in tests, `lint/` and `scripts/`. Other code goes through those modules instead.
-- A sticky item, such as the Settings index, is not checked for empty blocks.
+- A sticky item is not checked for empty blocks.

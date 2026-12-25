@@ -42,9 +42,9 @@ The desktop app opens on the **Play** board the first time, without asking for a
 
 `logs/server.log`, the database backups and the temporary puzzle downloads live under the same directory. Keep the app's local storage to retain your player token; on Linux it is in the same directory, in `localstorage/`, and on Windows it is in `%LOCALAPPDATA%\org.spot64.desktop\EBWebView`. The shell uses a fixed origin, so a different server port does not sign you out. Data from the older desktop app is not migrated.
 
-Puzzles and **Settings → Puzzle library** offer **Download puzzles** and **Choose a file…**. Return there to check or cancel an import. Puzzle downloads always require a click.
+Puzzles and **Settings → Downloads** offer **Download puzzles** and **Choose a file…**. Return there to check or cancel an import. Puzzle downloads always require a click.
 
-**Settings → Endgame tables** offers an optional [five-piece download](#endgame-tables). Positions with up to four pieces are already included.
+**Settings → Downloads → Endgame tables** offers an optional [five-piece download](#endgame-tables). Positions with up to four pieces are already included.
 
 The desktop window cannot shrink below 960 logical pixels wide. Navigation stays on the left, including when zooming; bottom navigation is reserved for narrow browser windows. The chevron button under the Spot64 logo toggles the sidebar: **Expand sidebar** reveals button labels and **Collapse sidebar** returns to icons; hovering shows which one it does. In compact windows, labels open over the content without shrinking the board; Escape, the backdrop, or a navigation selection closes the drawer. Wide windows remember your expanded/collapsed preference.
 
@@ -52,16 +52,16 @@ An empty puzzle library shows setup across the main content area. During practic
 
 ### Board appearance
 
-Open **Settings → Chessboard** and choose a piece thumbnail and a board swatch. The preview changes as you choose. Without a saved choice, you see Classic Staunton on Walnut and maple.
+Open **Settings → Board** and select the current **Piece set** or **Board palette** to open its picture choices. Your choice applies as soon as you select it. Without a saved choice, you see Classic Staunton on Walnut and maple.
 
-For the board artwork, standards and credits, open **Read software and artwork licences** under **Settings → About and licences**.
+For board standards, artwork credits and software licences, open **Settings → About → Licences**.
 
 ### Board controls
 
 - **Premove (Play only):** while the bot thinks, drag your next move. It is queued locally, then checked against the bot's reply and submitted only if legal. An illegal premove is discarded. Use **Cancel premove**, Escape inside the board controls, or right-click the board to cancel. Promotion choices appear when the premove becomes legal. Premoves are disabled during coach interruptions, hint previews, offline play or queued-move synchronization, and in puzzles and lessons.
 - **Your annotations:** right-drag on any board for a purple arrow; right-click a square for a purple circle. Click the board to clear your drawings. These unnumbered marks stay on your device and are separate from numbered coach/hint arrows; clearing them does not remove server annotations.
 - **Flip board:** Play, Review, Analysis and Puzzles each have a **Flip board** button. It reverses the pieces and coordinates for that board without changing the position, your playing colour or legal moves. **Read board position** reports the same position and viewing side.
-- **Move sounds:** **Settings → Sound and position health → Move sounds** is off by default. Moves, captures, checks and game endings use quiet, locally synthesised sounds, with no audio files or downloads. Sound starts after a keyboard or pointer interaction. Turn it on to hear them; the setting survives restarts.
+- **Move sounds:** **Settings → Board → Move sounds** is off by default. Moves, captures, checks and game endings use quiet, locally synthesised sounds, with no audio files or downloads. Sound starts after a keyboard or pointer interaction. Turn it on to hear them; the setting survives restarts.
 
 ### Endgame tables
 
@@ -73,7 +73,7 @@ If you use Spot64 in a browser, whoever runs it can [place the files in the data
 
 ### Reset learning progress
 
-Open **Settings → Reset learning progress** to start fresh without deleting your account, imported libraries or settings. Reset clears puzzle and lesson results, learning ratings and strength estimates, streaks, mastery, achievements and review schedules, including active learning sessions. Configured goals are kept. By default, saved games and analyses are also kept. To remove them as part of the reset, tick **Also delete all games** (off by default). The confirmation screen explicitly lists whether games will be deleted and requires the exact phrase **RESET PROGRESS** before **Permanently reset learning progress** becomes available.
+Open **Settings → You → Start over** to start fresh without deleting your account, imported libraries or settings. Reset clears puzzle and lesson results, learning ratings and strength estimates, streaks, mastery, achievements and review schedules, including active learning sessions. Configured goals are kept. By default, saved games and analyses are also kept. To remove them as part of the reset, tick **Also delete all games** (off by default). The confirmation lists whether games will be deleted and requires the exact phrase **RESET PROGRESS** before **Permanently reset learning progress** becomes available.
 
 Reset cannot be undone. After success, choose **Continue and reload** to load fresh state; reload other open Spot64 tabs too.
 
@@ -83,7 +83,7 @@ When games are kept, historical games remain reviewable. Reanalysing or finishin
 
 Updates work in the desktop app. Browser and container installs do not update themselves.
 
-In the desktop app, open **Settings → Updates** to **Check for updates** or read the release notes. In a browser, the panel links to the release notes and the Spot64 download. **Check for Updates…** is also in the Spot64 application menu on macOS and the Help menu on Windows/Linux. Linux `.deb` installs, read-only installations and macOS App Translocation cannot update themselves and never check. There, **Check for updates** and both checkboxes are disabled, and the panel gives the reason and a download link; the menu item stays available but does not check.
+In the desktop app, open **Settings → Downloads → Updates** to **Check for updates**. Read release notes under **About**, where your installed version also appears. **Check for Updates…** is also in the Spot64 application menu on macOS and the Help menu on Windows/Linux. Linux `.deb` installs, read-only installations and macOS App Translocation cannot update themselves and never check. There, the updates row gives the reason and a download link, and both update checkboxes are disabled. Browser users can find the desktop download under **About**.
 
 **Automatically check for updates** is on by default. The app checks ten seconds after launch and every 24 hours while it stays open, and downloads signed updates in the background. Turn the box off to check only when you choose **Check for updates**, use the application menu or change the update channel; then use **Download** for an available version. You must always explicitly choose **Restart to update**, which stops the local server before installation and relaunch.
 
@@ -103,7 +103,7 @@ The development-only `scripts/run.sh` instead uses the API on port 8001 and Vite
 
 The one-port source command is `uv run spot64-cli serve` after building the web client. It serves the UI, API and API reference at `http://127.0.0.1:8001`; use `--port PORT` to choose another port and `--no-browser` to suppress browser launch. Docker serves the same application on container port 8001 and keeps its database in `/data/spot64.db`; retain the `/data` volume. Source operation defaults to `database.db` in the working directory unless `SPOT64_DATABASE_URL` is set. Browser identity is tied to the exact browser origin, so changing hostname or port does not carry the stored token across.
 
-Spot64 opens on **Play** the first time. Select **Start game** to play the level 1 bot, or change **Bot level**. Spot64 keeps the last level you chose; your results never change it. To add, change or clear your name, use **Settings → Display name**. Your games and progress stay with the same player. Spot64 creates that player once and keeps its key in this browser's local storage, so use a separate browser profile for a separate player.
+Spot64 opens on **Play** the first time. Select **Start game** to play the level 1 bot, or change **Bot level**. Spot64 keeps the last level you chose; your results never change it. To add, change or clear your name, open **Settings → You → Your name**. Your games and progress stay with the same player. Spot64 creates that player once and keeps its key in this browser's local storage, so use a separate browser profile for a separate player.
 
 If Spot64 says it can’t find your saved player here, choose **Try again** to check again or **Start as a new player** to open Play with a new player.
 
@@ -342,7 +342,7 @@ Qualifying comparisons show how often the pattern appears before and after per
 A lower rate does not prove that practice caused the change.
 Use **Refresh** there to reload this section, or **Try again** if loading failed.
 
-In **Settings → Share with a coach**, **Download for your coach** explicitly saves one local
+From **Settings → You → Share with a coach**, **Download for your coach** explicitly saves one local
 `spot64-coach-packet.zip` for a human coach. In the desktop app, choose a new `.zip` filename in the save dialog;
 existing files are not overwritten. The packet contains only `summary.md` and
 `evidence.pgn`, not a personal archive. The summary preserves this report's
@@ -457,7 +457,7 @@ An arbitrary mistake does not guarantee an interruption. Ordinary play, independ
 
 ### Optional local explanation wording
 
-In **Settings → Explanations**, choose **Look for a language model on this computer** (it looks for Ollama), select an installed local model, and confirm before enabling it. Spot64 does not download models or connect to a cloud provider from this setting. Detection lists the models at `127.0.0.1:11434` without sending chess evidence. The section names the wording in use, for example "Explanations are worded by gemma4:12b-mlx on this computer, in the Coach voice" or "Explanations use the built-in wording", and confirms each change beside the button you chose.
+In **Settings → Downloads → Local explanations → Configure**, choose **Look for a language model on this computer** (it looks for Ollama), select an installed local model, and confirm before enabling it. Spot64 does not download models or connect to a cloud provider from this setting. Detection lists the models at `127.0.0.1:11434` without sending chess evidence. The section names the wording in use, for example "Explanations are worded by gemma4:12b-mlx on this computer, in the Coach voice" or "Explanations use the built-in wording", and confirms each change beside the button you chose.
 
 For lessons, the local model chooses and orders sentences that Spot64 has checked. It cannot add its own claims. Without a local model, or without a GPU that can run one, Spot64 uses its built-in wording.
 
@@ -484,7 +484,7 @@ Without a source checkout (the desktop app), do the same steps by hand:
 3. In the same folder, save the [Modelfile](../benchmarks/narrator/modelfiles/gemma4-e4b-q3km.Modelfile) as `narrator.Modelfile`, with `@GGUF@` replaced by `./gemma-4-E4B-it-Q3_K_M.gguf`, `@NUM_CTX@` by `4096` and `@NUM_PREDICT@` by `2048`.
 4. Run `ollama create spot64-narrator-gemma4-e4b-q3km -f narrator.Modelfile` in that folder.
 
-Then choose **Look for a language model on this computer** in **Settings → Explanations**. Settings preselects the recommended model when it is installed, unless you already enabled another model; your saved choice stays until you change it. Spot64 turns the model’s thinking mode off (`think: false`) on every request. The model was measured with Ollama 0.40.18. If `ollama create` fails on an older Ollama, update Ollama and try again.
+Then choose **Look for a language model on this computer** in **Settings → Downloads → Local explanations → Configure**. Settings preselects the recommended model when it is installed, unless you already enabled another model; your saved choice stays until you change it. Spot64 turns the model’s thinking mode off (`think: false`) on every request. The model was measured with Ollama 0.40.18. If `ollama create` fails on an older Ollama, update Ollama and try again.
 
 When enabled, Spot64 sends checked lesson sentences and facts for other new explanations to the selected local service. For Analysis board and Game Review explanations, Spot64 checks the model's claims against the evidence before showing them. Ollama is a separate process and can log or forward what it receives. Enable this setting only if you trust the service. Missing, slow or rejected replies use the built-in wording. Coach mode keeps its short response budget, so a cold or slow model falls back without delaying the move beyond that budget.
 
@@ -648,7 +648,7 @@ historical awards under new policy or refreshed catalog ratings.
 
 ### Share with a coach
 
-In **Settings → Share with a coach**, enter your coach's code (shown under **Your coach code** on their **Coach** page) and select **Share**. Your coach then sees your skills, recurring pattern, ratings and progress. They cannot open or replay your games, practise for you or change anything. **Coaches you share with** lists each coach; select **Stop sharing** and confirm to remove one, and they lose access at once.
+Open **Settings → You → Share with a coach**, enter your coach's code (shown under **Your coach code** on their **Coach** page) and select **Share**. Your coach then sees your skills, recurring pattern, ratings and progress. They cannot open or replay your games, practise for you or change anything. **Coaches you share with** lists each coach; select **Stop sharing** and confirm to remove one, and they lose access at once. If you are a coach, **Settings → You → Your students** opens your student list.
 
 Sharing works when you and your coach use the same Spot64 server. To share from your own computer instead, use **Download for your coach** in this section and send the ZIP.
 
@@ -733,7 +733,7 @@ Engine lines need an engine that plays the variant, such as Fairy-Stockfish. You
 
 Select one of your scored moves and choose **Review tools (⋯) → Explain my move**. **You played** shows the line beginning with your move. **Better move** shows another line when one is available. Both start before your move. Open **Show moves on the board** and select a move to see it. **Before your move** takes you back to the starting position. **Return to game** restores the selected game position.
 
-On both **Explain my move** and **Analysis board → Explain lines**, the voice you choose in **Settings → Explanations** can change how a verified idea is worded. In Blackburne–Wilson, Black plays `19...Bxd1`. White can then check on e6. Here is how the same line reads in three voices.
+On both **Explain my move** and **Analysis board → Explain lines**, the voice you choose in **Settings → Downloads → Local explanations → Configure** can change how a verified idea is worded. In Blackburne–Wilson, Black plays `19...Bxd1`. White can then check on e6. Here is how the same line reads in three voices.
 
 | Voice | Explanation |
 | --- | --- |
@@ -743,7 +743,7 @@ On both **Explain my move** and **Analysis board → Explain lines**, the voice 
 
 All three explain why the square is weak. “After that move, no black pawn guards e6, and none can reach a square that guards it just by moving straight ahead.” You can replay both moves in every version. If the model is unavailable or its wording fails the check, Spot64 uses the built-in version.
 
-In **Settings → Moves and notation**, choose **Notation** for a running move list or **Score sheet** for side-by-side moves. Use **Notation size** to change the text size. In Game Review, a star marks a move you can retry. Read its explanation in **Your mistakes**.
+In **Settings → Board → Move list layout**, choose **Notation** for a running move list or **Score sheet** for side-by-side moves. Use **Notation size** to change the text size. In Game Review, a star marks a move you can retry. Read its explanation in **Your mistakes**.
 
 The board, move list, probability graph and retry markers share one selection. Use **Previous** and **Next** to step through the game, including the starting and final positions. On desktop, **First** and **Last** jump to either end. With a keyboard, press **Home** to return to the starting position. In **Review tools (⋯)**, choose **Play from here** to start a game at the selected position. **Copy position (FEN)** copies it, and **Download game (PGN)** saves the replay. The graph always shows White's win probability, even when you played Black. Missing scores appear as gaps and hollow points, not 50% or zero loss.
 
@@ -840,7 +840,7 @@ All player-reachable game, play-session, position, analysis-job, and lesson-atte
 
 ### Save and restore your record
 
-**Settings → Save and restore your record** saves two files to your downloads and restores them. Everything happens on your computer.
+In **Settings → You**, choose **Save a copy…** to save a file to your downloads, or **Restore a copy…** to open one. Everything happens on your computer.
 
 - **Player archive:** everything of yours, such as games, analyses, lessons, schedules and progress. **Save player archive** writes it. **Restore a player archive…** brings you back when Spot64 no longer has you as a player, for example after its data was lost; then choose **Continue and reload**. If Spot64 still has you, nothing is changed.
 - **Training record:** your review schedules and every review, without your games. **Restore a training record…** adds the training that is missing here, for example after you went back to an older copy of your data, and tells you how many records it added, updated and already had. It never counts a review twice.
