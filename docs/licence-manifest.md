@@ -49,12 +49,14 @@ Each engine is a separate program that Spot64 starts. Its source archive and lic
 
 ## Piece artwork
 
+Classic Staunton (`cburnett`) on Walnut and maple is the default. The [in-app licences page](../apps/spot64-web/public/licenses.html#board-artwork) describes the board artwork and tournament standards.
+
 `pieces/NOTICE.txt` names every author, source and change, and `pieces/UPSTREAM-COPYING.txt` is a copy of the Lichess licence list, which also names work that Spot64 doesn't include. Keep both with the pieces.
 
 | Files | Asset | Licence | What you must do | Full text |
 |---|---|---|---|---|
 | `apps/spot64-web/public/pieces/satin-wood/*`, `apps/spot64-web/public/pieces/staunton-ivory/*`, `apps/spot64-web/public/pieces/porcelain-and-navy/*`, `apps/spot64-web/public/pieces/maple-and-mahogany/*`, `apps/spot64-web/public/pieces/deep-sea/*`, `apps/spot64-web/public/pieces/arcade-robots/*` | Original Spot64 sets | GPL-3.0-or-later | As for Spot64 | [LICENSE](../LICENSE) |
-| `apps/spot64-web/public/pieces/cburnett/*`, `apps/spot64-web/public/pieces/wood/*`, `apps/spot64-web/public/pieces/figurines/*` | Classic black and white by Colin M.L. Burnett, and Spot64's Wooden Staunton and notation figurines made from it | GPL-2.0-or-later | Keep the notices, say what you changed, and pass on the licence and the SVG files | [Licence](../apps/spot64-web/public/pieces/GPL-2.0.txt) |
+| `apps/spot64-web/public/pieces/cburnett/*`, `apps/spot64-web/public/pieces/wood/*`, `apps/spot64-web/public/pieces/figurines/*` | Classic Staunton by Colin M.L. Burnett, and Spot64's Wooden Staunton and notation figurines made from it | GPL-2.0-or-later | Keep the notices, say what you changed, and pass on the licence and the SVG files | [Licence](../apps/spot64-web/public/pieces/GPL-2.0.txt) |
 | `apps/spot64-web/public/pieces/merida/*` | Merida by Armando Hernandez Marroquin | GPL-2.0-or-later | As for the row above | [Licence](../apps/spot64-web/public/pieces/GPL-2.0.txt) |
 | `apps/spot64-web/public/pieces/mpchess/*` | mpchess by Maxime Chupin | GPL-3.0-or-later | As for Spot64 | [Licence](../apps/spot64-web/public/pieces/mpchess/LICENSE.txt) |
 | `apps/spot64-web/public/pieces/firi/*` | Firi by James Faure | CC-BY-4.0 | Name the author, link the licence and say what you changed | [Licence](../apps/spot64-web/public/pieces/CC-BY-4.0.txt) |
@@ -68,7 +70,7 @@ Each engine is a separate program that Spot64 starts. Its source archive and lic
 | Files | Asset | Licence | What you must do | Full text |
 |---|---|---|---|---|
 | `apps/spot64-web/public/boards/*`, `apps/spot64-web/public/textures/board-*.webp` | Wood and stone boards and their previews, from Poly Haven and ambientCG photographs | CC0-1.0 | Nothing | [Notice](../apps/spot64-web/public/boards/NOTICE.txt) |
-| `apps/spot64-web/public/textures/wood-*.svg` | Interface wood textures by Sydney Lewis | GPL-3.0-or-later | As for Spot64 | [Notices](../THIRD_PARTY_NOTICES.md#interface-wood-textures-and-piece-marks) |
+| `apps/spot64-web/public/textures/wood-*.svg` | Interface wood textures by Sydney Lewis | GPL-3.0-or-later | As for Spot64 | [Notices](../THIRD_PARTY_NOTICES.md#interface-wood-textures) |
 | `apps/spot64-web/public/textures/mark-check.svg` | The tick in a checkbox | GPL-3.0-or-later | As for Spot64 | [LICENSE](../LICENSE) |
 
 ## Datasets and chess content

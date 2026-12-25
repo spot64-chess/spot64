@@ -251,10 +251,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **Source**: https://gitlab.gnome.org/GNOME/gnome-chess/-/tree/de63bdec5cf9f0770890086262e6a127d5c4a619/data/pieces/simple.
 - **Bundled files**: `apps/spot64-web/public/pieces/sophia/{w,b}{K,Q,R,B,N,P}.svg`. Files renamed on 2026-11-25 from `whiteKing.svg` … `blackPawn.svg`.
 
-## Interface wood textures and piece marks
+## Interface wood textures
 - **Author**: Sydney Lewis, who drew them for karchess.in.
 - **License**: contributed to Spot64 under GPL-3.0-or-later.
-- **Files**: the SVG wood textures `apps/spot64-web/public/textures/wood-*.svg`, and the flat piece marks in `apps/spot64-web/src/components/PieceMark.tsx`, used on Today and Library.
+- **Files**: the SVG wood textures `apps/spot64-web/public/textures/wood-*.svg`.
 
 ## Material board textures
 - **License**: CC0-1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/. Compatible with GPL-3.0-or-later.

@@ -52,42 +52,9 @@ An empty puzzle library shows setup across the main content area instead of rese
 
 ### Board appearance
 
-Open **Settings → Chessboard** to choose a piece set and a board. The welcome picture and players who have not saved a choice use **Satin Wood Staunton** on **Green and buff**. Original Staunton finishes: Satin Wood, Ivory and Charcoal, Porcelain and Navy, and Maple and Mahogany. Other Staunton sets: Wooden Staunton, Classic black and white, Merida, Chessnut, mpchess and Sophia (GNOME Chess). Other designs: Spatial and Firi. Expressive sets: **Deep Sea**, made for **Tidewater and slate**, and **Arcade Robots**, made for **Lavender and plum**. Flat colours: Brown and cream, Green and buff, Classic brown, Classic green, Walnut, Sand, Slate, Sage, Graphite, Tidewater and slate, or Lavender and plum. Wood: Walnut and maple, Rosewood and boxwood, Mahogany and maple, or Ebony and boxwood. Stone: White and black marble, or Grey and blue granite. You can mix any pieces with any board. A saved choice stays. Piece and palette choices persist independently of **Appearance → System / Light / Dark**. Settings links to the artwork licences and attribution. **Promotion picker** sets where you choose a promoted pawn's piece: **Vertical** (the default) shows a column on the pawn's file with the queen on the promotion square; **Horizontal** shows a row next to the square.
+Open **Settings → Chessboard** and choose a piece thumbnail and a board swatch. The preview changes as you choose. Without a saved choice, you see Classic Staunton on Walnut and maple.
 
-The traditional palettes follow FIDE's equipment standard for tournament boards. The current [FIDE Handbook C.02](https://handbook.fide.com/chapter/ChessEquipmentWithoutElectronicComponenets032026) (from 1 March 2026) gives white, cream, ivory or buff light squares and brown or walnut-tone dark squares: Brown and cream and Classic brown. Earlier editions also named green dark squares with buff or off-white light squares ([FIDE Arbiters' Manual 2020](https://www.fide.com/docs/regulations/ARB%20Manual%202020.pdf), "Chess boards"): Green and buff and Classic green. Brown and cream uses darker dark squares than Classic brown for stronger contrast (3.10:1 against 2.29:1). Green and buff uses a muted sage and buff; its light-to-dark ratio is 2.66:1, a little below Classic green (2.84:1).
-
-Spot64 compares the mean relative luminance of opaque piece pixels with each square colour, giving each piece type equal weight. For Satin Wood Staunton on Green and buff, the lowest ratio from these comparisons is about 1.63:1. The existing test requires at least 1.60:1 for the default pairing.
-
-The wood and stone boards use photographed veneer and stone with a matte finish. They use colour maps only, with no gloss, specular highlight or glare. Every square takes its own crop and orientation of the source, so the grain and veining do not repeat. FIDE gives no numeric contrast for light and dark squares, so Spot64 measures the mean [WCAG relative-luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) ratio of the light squares to the dark squares and requires at least the Brown and cream palette (3.10:1). The ratio is measured on the encoded texture and checked again on the rendered board in Chromium.
-
-| Board | Group | Light/dark luminance ratio | AVIF | WebP |
-|---|---|---|---|---|
-| Walnut and maple | Wood | 5.26:1 | 175 KB | 228 KB |
-| Rosewood and boxwood | Wood | 7.80:1 | 306 KB | 437 KB |
-| Mahogany and maple | Wood | 6.30:1 | 299 KB | 395 KB |
-| Ebony and boxwood | Wood | 9.68:1 | 179 KB | 231 KB |
-| White and black marble | Stone | 11.62:1 | 520 KB | 532 KB |
-| Grey and blue granite | Stone | 6.32:1 | 471 KB | 660 KB |
-
-**Budget.** Each board is one 2000 × 2000 px image, sharp at one texel per device pixel for a 1000 px board on a 2x screen. A board downloads at most 700 KB: AVIF where the browser supports `type()` in `image-set()` (Chromium, including WebView2 in the Windows desktop app, Firefox, and Safari 17 or later), otherwise WebP. Older Safari (14–16), and the macOS desktop app on a Mac whose newest Safari is 16 or older, gets the WebP texture. Decoded, the selected texture uses 16 MB of image memory (2000 × 2000 × 4 bytes); only the selected board loads. From navigation to the second frame after the texture decodes, the Analysis board must paint within 1.5 s. On 2026-11-26, the production web bundle that the desktop app ships (`pnpm build`, served by `vite preview`, Chromium through Playwright on Windows 11) painted each textured board in 435–509 ms over three runs, except Rosewood and boxwood at 460–943 ms. Until a texture has loaded, and in a browser offline before its first use, the board shows flat squares in the texture's mean colours. Rebuild the textures with `uv run scripts/build-board-textures.py`; the build fails if a board exceeds the budget or falls below the contrast minimum. Sources and licences (CC0) are listed in `THIRD_PARTY_NOTICES.md`.
-
-Settings lists the piece sets in two groups: **Staunton pattern** and **Other designs**. FIDE Handbook C.02 (section 6.1, from 1 March 2026) requires Staunton-style tournament pieces, a light set and a dark set, and a matte finish that does not shine excessively. Its height and base proportions apply to physical pieces; flat board graphics do not reproduce them. Every set in the Staunton group draws the standard Staunton forms: a cross-topped king, a crowned queen, a mitred bishop, a horse-head knight, a crenellated rook and a ball-headed pawn. Saved choices keep working after an update. If an earlier installation saved only one valid choice, the other still uses its former default (Wooden Staunton or Walnut and maple). With no valid saved choice, the new default pair applies. California, Maestro and Staunty are no longer included, because they may not be used commercially; a player who had chosen one sees Satin Wood Staunton on the same board as before.
-
-| Piece set | Staunton pattern | Licence |
-|---|---|---|
-| Satin Wood Staunton, default | Yes | GPL-3.0-or-later |
-| Ivory and Charcoal, Porcelain and Navy, Maple and Mahogany | Yes | GPL-3.0-or-later |
-| Deep Sea, Arcade Robots | No | GPL-3.0-or-later |
-| Wooden Staunton (adapted from cburnett) | Yes | GPL-2.0-or-later |
-| Classic black and white (cburnett) | Yes | GPL-2.0-or-later |
-| Merida | Yes | GPL-2.0-or-later |
-| Chessnut | Yes | Apache-2.0 |
-| mpchess | Yes | GPL-3.0-or-later |
-| Sophia (GNOME Chess) | Yes | W3C Software Notice and License |
-| Spatial | No | MIT |
-| Firi | No | CC BY 4.0 |
-
-In every set, each piece's visible outline sits centred in its square while keeping its original proportions.
+For the board artwork, standards and credits, open **Read software and artwork licences** under **Settings → About and licences**.
 
 ### Board controls
 
