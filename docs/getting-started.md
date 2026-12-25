@@ -120,7 +120,7 @@ Puzzles need a one-time import of the free [Lichess puzzle database](https://dat
 uv run spot64-cli puzzles import --download --json
 ```
 
-The download is about 310 MB. See [Import a puzzle catalog](user-guide.md#import-a-puzzle-catalog) for local files, Docker and filters. In the desktop app, open **Settings → Downloads → Puzzle library** to download, or **Import a puzzle file** to add a local file.
+The download is about 310 MB. See [Import a puzzle catalog](how-it-works.md#import-a-puzzle-catalog) for local files, Docker and filters. In the desktop app, open **Settings → Downloads → Puzzle library** to download, or **Import a puzzle file** to add a local file.
 
 ## Development
 

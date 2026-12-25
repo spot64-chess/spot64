@@ -15,7 +15,7 @@ The desktop app sets its own server variables (marked *desktop*). Do not set tho
 
 `spot64-cli serve` takes `--host` (default `127.0.0.1`), `--port` (default `8001`) and `--no-browser`. Spot64 is built for loopback use only; it is not a hardened LAN or hosted server.
 
-Where the desktop app keeps its data on each system is listed in the [user guide](user-guide.md#desktop-first-run-and-data).
+See [desktop data locations](how-it-works.md#desktop-first-run-and-data) for each system.
 
 ## Engines
 

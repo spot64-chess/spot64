@@ -126,4 +126,4 @@ The optional `scripts/live-evidence.mjs` records six screens at four widths in b
 
 ## User documentation
 
-Use [Get started](../../docs/getting-started.md) for installation and the [user guide](../../docs/user-guide.md) for workflows and manual acceptance testing.
+Use [Get started](../../docs/getting-started.md) for installation, the [player guide](../../docs/user-guide.md) for workflows and [How Spot64 works](../../docs/how-it-works.md#manual-acceptance-walkthrough) for manual acceptance testing.
