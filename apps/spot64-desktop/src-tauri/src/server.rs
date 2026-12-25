@@ -556,7 +556,9 @@ mod tests {
     #[test]
     #[ignore = "run as the child of the startup tests"]
     fn startup_fixture() {
-        let data = PathBuf::from(env::var_os("SPOT64_DATA_DIR").unwrap());
+        let Some(data) = env::var_os("SPOT64_DATA_DIR").map(PathBuf::from) else {
+            return; // Run on its own, it has no parent to serve.
+        };
         let control_address = fs::read_to_string(data.join("fixture-address")).unwrap();
         let port = env::var("SPOT64_PORT").unwrap().parse().unwrap();
         let mut control = TcpStream::connect(control_address).unwrap();
