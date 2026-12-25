@@ -107,7 +107,6 @@ export function LessonPacksPanel() {
   }
   return <Panel aria-labelledby={headingId}>
     <h2 id={headingId} ref={heading} tabIndex={-1}>Community lesson packs</h2>
-    <p>Add lesson packs that other players share as a file. Spot64 checks every lesson before you can play it. Pack lessons are practice only: they do not change your progress or skills.</p>
     <div className="pack-tools"><label>Add a lesson pack file <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
       const file = event.target.files?.[0];
       event.target.value = '';

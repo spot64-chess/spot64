@@ -11,7 +11,7 @@ import { VisualizationDescriptions } from './BoardVisualizations';
 import { reviewLesson } from './review.test-fixtures';
 const board = vi.hoisted(() => ({ props: null as null | {
   fen: string; orientation: string; disabled: boolean; resetAfterAttempt: boolean;
-  pgn?: string; selectedPly?: number; lastMove?: string; statusLabel?: string;
+  pgn?: string; selectedPly?: number; lastMove?: string; statusLabel?: string; positionLabel?: string;
   visualizations?: Visualization[];
   onMove: (move: string) => void | Promise<void>;
 } }));
@@ -24,6 +24,7 @@ vi.mock('./CoachBoard', () => ({ CoachBoard: (props: NonNullable<typeof board.pr
     : history[props.selectedPly - 1]?.after ?? history[0]?.before ?? props.fen;
   return <div data-testid={props.testId} data-fen={fen} data-orientation={props.orientation} data-disabled={String(props.disabled)}>
     <VisualizationDescriptions fen={fen} visualizations={props.visualizations ?? []} />
+    {props.positionLabel && <p role="status">{props.positionLabel}</p>}
   </div>;
 } }));
 const puzzleImport = vi.hoisted(() => ({ desktop: false }));
@@ -692,9 +693,15 @@ describe('interactive puzzle review', () => {
     expect(await screen.findByRole('heading', { name: 'This move also works' })).toBeVisible();
     expectBoard(attempted, true);
     expect(screen.getByRole('list', { name: 'Board annotations' })).toHaveTextContent('Opponent reply');
+    const replayBoard = within(screen.getByTestId('puzzle-board'));
+    expect(replayBoard.getByRole('status')).toHaveTextContent('1... a6.');
     fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
     expectBoard(afterMove(attempted, 'g1f3'), true);
+    expect(replayBoard.getByRole('status')).toHaveTextContent('2. Nf3.');
     expect(screen.queryByRole('list', { name: 'Board annotations' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }));
+    expect(replayBoard.getByRole('status')).toHaveTextContent('Start of the puzzle.');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expectBoard(SETUP);
     vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({ fen: REPLY, cursor: 2, revision: 3, played_moves: ['e7e5', 'g1f3'] }));

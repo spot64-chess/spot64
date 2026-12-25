@@ -23,7 +23,7 @@ interface Replay {
   fen: string;
   pgn: string;
   ply: number;
-  length: number;
+  labels: string[];
   explanation?: PuzzleMoveExplanationRead;
 }
 interface Practice { fen: string; cursor: number; complete: boolean; last: string }
@@ -40,8 +40,12 @@ function outcome(run: PuzzleRunRead, baseline: RoundBaseline | null): string | n
 
 function replayLine(fen: string, moves: string[]): Replay {
   const game = new Chess(fen);
-  for (const move of moves) game.move(move);
-  return { fen, pgn: game.pgn(), ply: 0, length: moves.length };
+  const labels = ['Start of the puzzle.'];
+  for (const move of moves) {
+    const { before, color, san } = game.move(move);
+    labels.push(`${before.split(' ')[5]}${color === 'w' ? '.' : '...'} ${san}.`);
+  }
+  return { fen, pgn: game.pgn(), ply: 0, labels };
 }
 
 export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove, onRunChange, children }: {
@@ -206,7 +210,7 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
         orientation={solverBlack ? 'black' : 'white'}
         lastMove={attempt?.move ?? practice?.last ?? run.played_moves.at(-1) ?? run.setup}
         statusLabel={showingAttempt && !replay ? `Your move ${attempt.san} is shown.` : undefined}
-        positionLabel={replay ? replay.ply === 0 ? 'Start position.' : `Move ${replay.ply} of ${replay.length}.` : undefined}
+        positionLabel={replay?.labels[replay.ply]}
         disabled={blocked || !!attempt || !!replay || (practice ? practice.complete : !active)}
         resetAfterAttempt showMoves={!!replay} testId="puzzle-board" onMove={play} visualizations={annotations} />
   }>
@@ -232,7 +236,7 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
       {replay.explanation ? <p>{replay.explanation.summary}</p> : null}
       <div className="puzzles-actions">
         <Button disabled={replay.ply === 0} onClick={() => setReplay({ ...replay, ply: replay.ply - 1 })}>Previous move</Button>
-        <Button disabled={replay.ply === replay.length} onClick={() => setReplay({ ...replay, ply: replay.ply + 1 })}>Next move</Button>
+        <Button disabled={replay.ply === replay.labels.length - 1} onClick={() => setReplay({ ...replay, ply: replay.ply + 1 })}>Next move</Button>
         {!attempt ? <Button onClick={() => setReplay(null)}>Close solution</Button> : null}
       </div>
     </section> : null}
