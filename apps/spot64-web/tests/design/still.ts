@@ -128,6 +128,7 @@ const PAGES: { name: string; path: (data: Seed) => string; shown: string; local?
   { name: 'play', path: () => '/play', shown: '[data-testid="start-btn"]' },
   { name: 'train', path: () => '/training', shown: 'cg-board' },
   { name: 'puzzles', path: () => '/puzzles', shown: '[data-testid="puzzle-board"]' },
+  { name: 'analysis board', path: () => '/analysis', shown: '[data-testid="free-analysis-board"]' },
   { name: 'library', path: () => '/library', shown: '[aria-label="Study paths"]', local: true },
   { name: 'opened game', path: seeded => `/games/${seeded.games[0]}/analysis`, shown: '.review-mistakes input:checked' },
   { name: 'missing game', path: () => '/games/00000000-0000-4000-8000-000000000000/analysis', shown: '[role="alert"]' },
