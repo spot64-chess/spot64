@@ -37,7 +37,7 @@ There are four, as tokens in `src/tokens.css`. The size says what a text is for:
 - Keep the board rich and the table quiet: only boards, frames and board thumbnails use textures or gradients. Use space before adding a hairline, and don't outline a panel inside another panel.
 - Use the colour roles in `tokens.css`: ground and surface for the page and panels, surface-2 for inset or hovered content, ink and muted for text, line for hairlines, border for controls, accent for actions and focus, accent-ink for text on accent, and accent-soft for the current row or move. Use warning for mistakes and success for good moves. The move mark or label, not colour alone, tells you which.
 - Use `Button` in primary (filled) or secondary (outlined), with at most one primary per region. Icon-only buttons are 44 px squares with an accessible name and tooltip. Use the shared 20 px icons on a 24 px grid.
-- Use the six spacing steps: 4, 8, 12, 16, 24 and 32 px. Use an 8 px radius, round corners, or no radius. Buttons and fields use a 44 px height. The moves in a list, the engine lines and the symbol keys under the moves are rows of text, not buttons to the eye, and stay compact with a mouse.
+- Use the six spacing steps: 4, 8, 12, 16, 24 and 32 px. Use an 8 px radius, round corners, or no radius. Action buttons and fields use a 44 px height. What opens or picks something else takes the height of its content: navigation, cards, table rows, the bars around a board, the moves, the engine lines and the symbol keys.
 - Use the one floating shadow for menus, the promotion picker, dialogs and drawers. A piece keeps its lift while you drag it.
 
 ## Errors
