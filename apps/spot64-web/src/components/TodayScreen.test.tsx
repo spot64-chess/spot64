@@ -86,13 +86,14 @@ describe('Today', () => {
     vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...patterns, eligible_game_count: 5, recent_game_count: 5, provisional: [],
       recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 3 }], status: 'recurring_diagnosis', recurring_diagnoses: [pattern] });
     vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...habit, qualifying_solves: 1, remaining: 2 });
-    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'idle', run: null, daily: { ...daily, total: 10, remaining: 10 }, streak, message: '' });
+    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'idle', run: null, daily: { ...daily, rating: 1216, rated_count: 1, total: 10, remaining: 10 }, streak, message: '' });
     const navigate = await showToday();
     expect(panelHeadings()).toEqual(['Your next step', 'Your latest game', 'Your puzzle practice', 'Skills to practise', 'Your daily goal', 'Recurring pattern']);
     expect(screen.getByRole('region', { name: 'Skills to practise' })).toHaveTextContent('Pin in 3 of your last 5 games');
     const figures = screen.getByLabelText('Today in figures');
     expect(screen.getByRole('heading', { name: 'Your latest game' }).compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(figures).toHaveTextContent('Games this week1');
+    expect(figures).toHaveTextContent('Games in the last seven days1');
+    expect(figures).toHaveTextContent('Puzzle rating1216 after 1 puzzle');
     expect(screen.getByRole('link', { name: 'Start puzzles' })).toHaveAttribute('href', '/puzzles');
     expect(screen.queryByRole('link', { name: 'Continue puzzles' })).not.toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('region', { name: 'Your next step' })).getByRole('button', { name: /^Train/ }));
@@ -141,7 +142,7 @@ describe('Today', () => {
     vi.mocked(ApiClient.getWeeklyReport).mockResolvedValue({ ...weekly, games_played: 1 });
     await showToday();
     expect(panelHeadings()).toEqual(['Your next step', 'Your latest game']);
-    expect(screen.getByLabelText('Today in figures')).toHaveTextContent('Games this week1');
+    expect(screen.getByLabelText('Today in figures')).toHaveTextContent('Games in the last seven days1');
     expect(screen.getByRole('alert')).toHaveTextContent("Introduction could not load: Couldn't load your introduction.");
     fireEvent.click(screen.getByRole('button', { name: 'Retry introduction' }));
     expect(await screen.findByRole('heading', { name: 'Your starting point' })).toBeInTheDocument();

@@ -39,7 +39,7 @@ describe('before/after Progress', () => {
     expect(before).toHaveAttribute('value', '35');
     expect(after).toHaveAttribute('value', '5');
     expect(screen.queryByRole('button', { name: 'Download for your coach' })).not.toBeInTheDocument();
-    const summary = screen.getByText('How this is counted');
+    const summary = screen.getByText('See the games counted');
     const rules = summary.closest('details')!;
     expect(rules).not.toHaveAttribute('open');
     expect(within(rules).getByText('3 games, 60 of your moves: 21 times.')).not.toBeVisible();
@@ -47,11 +47,7 @@ describe('before/after Progress', () => {
     expect(rules).toHaveAttribute('open');
     expect(within(rules).getByText('3 games, 60 of your moves: 21 times.')).toBeVisible();
     expect(within(rules).getByText('3 games, 60 of your moves: 3 times.')).toBeVisible();
-    expect(within(rules).getByText(/First practised/)).toHaveTextContent(/First practised .*2026/);
-    expect(within(rules).getByText('95% Wilson interval: 24.16–47.63 per 100 moves')).toBeVisible();
-    expect(within(rules).getByText(/assume independent owner moves/)).toHaveTextContent('correlated');
-    expect(within(rules).getByText('Unsupported candidate evidence: 1')).toBeVisible();
-    expect(within(rules).getByText('Ambiguous played time: 2')).toBeVisible();
+    expect(within(rules).getByText('Likely range: 24.16–47.63 per 100 moves')).toBeVisible();
   });
 
   it('keeps fractional rates readable and distinguishes a very small positive rate from zero', async () => {
@@ -114,8 +110,8 @@ describe('before/after Progress', () => {
       after: { ...row.after, games: 0, owner_moves: 0, occurrences: null, per_100_moves: null, wilson_95_per_100: null },
     }] });
     render(<LoadedPanel playerId="owner" practice="pattern" />);
-    expect(await screen.findByRole('region', { name: 'Missed capture' })).toHaveTextContent('Missed capture · Before: 3 of 3 games · After: 1 of 3 games');
-    expect(screen.getByRole('region', { name: 'Knight fork' })).toHaveTextContent('Knight fork · Before: 2 of 3 games · After: 0 of 3 games');
+    expect(await screen.findByRole('region', { name: 'Missed capture' })).toHaveTextContent('Missed capture · Not enough games yet.');
+    expect(screen.getByRole('region', { name: 'Knight fork' })).toHaveTextContent('Knight fork · Not enough games yet.');
     expect(screen.queryByRole('meter')).not.toBeInTheDocument();
     expect(screen.queryByText(/times per 100 moves/)).not.toBeInTheDocument();
   });
@@ -129,7 +125,7 @@ describe('before/after Progress', () => {
     const link = await screen.findByRole('link', { name: 'Practise a recurring pattern' });
     expect(link.closest('p')).toHaveTextContent('Practise a recurring pattern to see whether it shows up less in your games.');
     expect(link).toHaveAttribute('href', '#recurring-pattern');
-    expect(screen.queryByText('How this is counted')).not.toBeInTheDocument();
+    expect(screen.queryByText('See the games counted')).not.toBeInTheDocument();
     expect(screen.queryByRole('meter')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });

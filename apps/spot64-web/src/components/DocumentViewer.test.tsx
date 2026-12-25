@@ -183,7 +183,7 @@ describe('licence links in the desktop app', () => {
   it('names a link outside the app instead of following it', async () => {
     const dialog = await openPage();
     expect(fireEvent.click(within(dialog).getByRole('link', { name: 'CC0 1.0' }))).toBe(false);
-    expect(within(dialog).getByRole('status')).toHaveTextContent('This link opens outside Spot64: https://creativecommons.org/publicdomain/zero/1.0/');
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Open this link separately: https://creativecommons.org/publicdomain/zero/1.0/');
     expect(screen.getByRole('dialog', { name: 'Read software and artwork licences' })).toBeInTheDocument();
   });
 

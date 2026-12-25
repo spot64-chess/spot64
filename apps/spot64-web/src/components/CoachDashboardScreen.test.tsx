@@ -95,7 +95,7 @@ describe('CoachDashboardScreen', () => {
     const [ana, unnamed] = within(list).getAllByRole('listitem');
     expect(ana).toHaveTextContent('Most frequent mistakeKnight fork, in 3 of the last 3 games');
     expect(ana).toHaveTextContent('Recurring patternKnight fork, in 3 games');
-    expect(ana).toHaveTextContent('Puzzle rating1216, still settling');
+    expect(ana).toHaveTextContent('Puzzle rating1216 after 2 puzzles');
     expect(within(unnamed).getByRole('button', { name: 'Unnamed student' })).toBeInTheDocument();
     expect(unnamed).toHaveTextContent('Most frequent mistakeNot enough games yet');
     expect(unnamed).toHaveTextContent('Recurring patternNot enough analysed games');
@@ -118,7 +118,7 @@ describe('CoachDashboardScreen', () => {
   it('says how students arrive when none share yet', async () => {
     vi.mocked(ApiClient.getCoachDashboard).mockResolvedValue({ coach_id: 'coach-1', students: [] });
     render(<Coach />);
-    expect(await screen.findByText('No students share with you yet. A student appears here once they enter your coach code.')).toBeInTheDocument();
+    expect(await screen.findByText('Give a student your code to see their progress here.')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Your coach code' })).toBeInTheDocument();
   });
 
@@ -135,14 +135,14 @@ describe('CoachDashboardScreen', () => {
     expect(skills).not.toHaveTextContent(/%|needs work|improving|solid|weakest|give or take/i);
     expect(screen.getByRole('region', { name: 'Recurring pattern' })).toHaveTextContent('Found in 3 games (4 moves).');
     expect(screen.queryByRole('button', { name: 'Practise this pattern' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Ratings in figures')).toHaveTextContent(/From their level: Developing/);
+    expect(screen.getByLabelText('Ratings in figures')).toHaveTextContent('Bot level to try3');
     const comparison = await screen.findByRole('region', { name: 'Before and after practice' });
     expect(within(comparison).getByText('35 → 5 times per 100 moves')).toBeVisible();
-    fireEvent.click(within(comparison).getByText('How this is counted'));
+    fireEvent.click(within(comparison).getByText('See the games counted'));
     expect(within(comparison).getByText('3 games, 60 of their moves: 21 times.')).toBeVisible();
     expect(within(comparison).queryByRole('link', { name: 'Practise a recurring pattern' })).not.toBeInTheDocument();
-    const evidence = screen.getByRole('region', { name: 'Evidence records' });
-    const summary = within(evidence).getByText('Show the evidence record');
+    const evidence = screen.getByRole('region', { name: 'Game and practice notes' });
+    const summary = within(evidence).getByText('Read the notes');
     expect(summary.closest('details')).not.toHaveAttribute('open');
     expect(within(evidence).getByText('Missed a knight fork')).not.toBeVisible();
     expect(within(evidence).getByText('Tactical motif')).toBeInTheDocument();

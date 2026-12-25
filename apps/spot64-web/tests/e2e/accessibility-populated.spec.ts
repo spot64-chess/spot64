@@ -80,7 +80,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
       await capture(page, info, 'coach-students');
       await page.getByRole('button', { name: long }).click();
       await expect(page.getByRole('heading', { name: 'Puzzle rating' })).toBeVisible();
-      await expect(page.getByRole('region', { name: 'Evidence records' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Before and after practice' })).toBeVisible();
       await capture(page, info, 'coach-populated');
       await page.goto('/games');
       await expect(page.getByRole('button', { name: /vs/ })).toBeVisible();

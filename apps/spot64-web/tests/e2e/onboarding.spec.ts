@@ -80,9 +80,9 @@ test('new registration, native keyboard declaration, reload and manual-choice pr
   await expect(page.getByRole('radio', { name: 'Developing' })).toBeChecked();
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('radio', { name: 'Beginner' })).toBeChecked();
-  await tabTo(page, page.getByRole('button', { name: 'Save level and show suggestion' }));
+  await tabTo(page, page.getByRole('button', { name: 'Save level' }));
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'Suggested bot level 2.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Bot level 2.' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your starting point' })).toBeFocused();
   await expect(page.getByRole('progressbar', { name: '0 of 5 introductory puzzles closed' })).toHaveAttribute('value', '0');
   const identity = await page.evaluate(() => localStorage.getItem('spot64_player_id'));
@@ -118,7 +118,7 @@ test('existing opt-in, keyboard skip and continue-later retain identity and mult
   await page.keyboard.press('ArrowUp');
   await tabTo(page, page.getByRole('button', { name: 'Save level' }));
   await page.keyboard.press('Enter');
-  await expect(page.getByText(/^Saved\. Suggested bot level: \d+\.$/)).toBeVisible();
+  await expect(page.getByText(/^Bot level to try: \d+\.$/)).toBeVisible();
   expect(state.get().status).toBe('in_progress');
   await page.goto('/');
   await tabTo(page, page.getByRole('button', { name: 'Continue later' }));
@@ -146,7 +146,7 @@ test('existing opt-in, keyboard skip and continue-later retain identity and mult
     streak: { current: 0, best: 0, reset_reason: null },
   } }));
   await page.route('**/v1/puzzles/modes', route => route.fulfill({ json: { themes: [], streak: { current: 0, best: 0, reset_reason: null } } }));
-  await page.getByRole('link', { name: 'Start/resume daily puzzles' }).click();
+  await page.getByRole('link', { name: 'Play daily puzzles' }).click();
   await expect(page).toHaveURL('/puzzles');
   await expect(page.getByRole('status', { name: 'Puzzle progress' })).toHaveText('No new puzzles here.');
   const controls = page.getByRole('region', { name: 'Puzzle controls' });

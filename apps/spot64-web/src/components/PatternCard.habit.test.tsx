@@ -21,6 +21,6 @@ describe('PatternCard habit footer', () => {
   it('does not expose the owned target footer to linked coaches', () => {
     render(<PatternCard report={report} owner={false}><button>Track my progress on Fork</button></PatternCard>);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText(/3 of 4 moves have a score/)).not.toBeVisible();
+    expect(screen.getByText(/Moves scored: 3 of 4/)).not.toBeVisible();
   });
 });

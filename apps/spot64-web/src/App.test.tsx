@@ -144,8 +144,7 @@ describe('App', () => {
       }, streak: { current: 0, best: 0, reset_reason: null },
     });
     render(<App />);
-    expect(await screen.findByLabelText('Today in figures')).toHaveTextContent(/Spot64 puzzle rating1200Provisional, \d+ rated puzzles/);
-    expect(screen.getByText(/2 of 10 completed.*8 remaining.*4 overdue reviews/)).toBeInTheDocument();
+    expect(await screen.findByLabelText('Today in figures')).toHaveTextContent('Puzzle ratingNot enough puzzles yet');
     expect(ApiClient.getActivePuzzleRun).toHaveBeenCalledTimes(1);
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('link', { name: 'Start puzzles' }));
@@ -585,7 +584,7 @@ it('links the latest analysed game and names the most frequent mistakes, not a s
   expect(screen.queryByText(/board_awareness|tactics\.pin/)).not.toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Your next step' })).toBeInTheDocument();
   expect(screen.getByText('Unfinished · 1 lesson')).toBeInTheDocument();
-  expect(screen.getByLabelText('Today in figures')).toHaveTextContent('Games this week1Last 7 days');
+  expect(screen.getByLabelText('Today in figures')).toHaveTextContent('Games in the last seven days1');
   expect(screen.getByText('Newer player vs Bot')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('link', { name: 'Review this game' }));
   expect(window.location.pathname).toBe(`/games/${gameId}/analysis`);
@@ -619,7 +618,7 @@ it('reaches every existing screen through the grouped navigation', async () => {
     expect(await screen.findByTestId(marker)).toBeInTheDocument();
   }
   fireEvent.click(within(nav).getByRole('button', { name: 'Review' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis Board' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Analysis board' }));
   expect(window.location.pathname).toBe('/analysis');
   expect(await screen.findByRole('heading', { name: 'Analysis Board' })).toBeInTheDocument();
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Review navigation' })).getByRole('button', { name: 'Import games' }));

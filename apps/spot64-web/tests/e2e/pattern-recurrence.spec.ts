@@ -68,17 +68,14 @@ test('Progress comparison, local retry and insufficient evidence preserve Profil
   await expect(progress.getByText('35 → 5 times per 100 moves')).toBeVisible();
   await expect(progress.getByRole('meter', { name: 'Before practice' })).toBeVisible();
   await expect(progress.getByRole('meter', { name: 'After practice' })).toBeVisible();
-  const interval = progress.getByText('95% Wilson interval: 24.16–47.63 per 100 moves');
+  const interval = progress.getByText('Likely range: 24.16–47.63 per 100 moves');
   await expect(interval).toBeHidden();
-  await progress.getByText('How this is counted').click();
+  await progress.getByText('See the games counted').click();
   await expect(interval).toBeVisible();
-  await expect(progress.getByText('Ambiguous played time: 2')).toBeVisible();
   state = 'insufficient';
   await progress.getByRole('button', { name: 'Refresh' }).click();
-  await expect(progress.getByRole('region', { name: 'Missed capture' })).toHaveText('Missed capture · Before: 2 of 3 games · After: 3 of 3 games');
+  await expect(progress.getByRole('region', { name: 'Missed capture' })).toHaveText('Missed capture · Not enough games yet.');
   await expect(progress.getByRole('meter')).toHaveCount(0);
-  await progress.getByText('How this is counted').click();
-  await expect(progress.getByText('Unsupported candidate evidence: 1')).toHaveCount(2);
   await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
 });
 

@@ -47,7 +47,7 @@ test.describe('without data', () => {
     ['games-empty', '/games', 'No games yet'],
     ['training-empty', '/training', 'No lessons yet'],
     ['profile-empty', '/profile', 'Your skills'],
-    ['coach-empty', '/coach', 'No students share with you yet'],
+    ['coach-empty', '/coach', 'Your coach code'],
     ['not-found', '/no-such-page', 'Page not found'],
   ] as const) {
     test(name, async ({ page, data }, info) => {

@@ -63,7 +63,7 @@ describe('FeedbackPanel', () => {
   it('blocks text whose encoded form exceeds the browser limit before the shell is asked', async () => {
     render(<FeedbackPanel />);
     fill('Translated report', '\u68cb'.repeat(900));
-    await waitFor(() => expect(screen.getByText('Too long to open in a browser; shorten the details.')).toBeVisible());
+    await waitFor(() => expect(screen.getByText('Shorten the details to open the form.')).toBeVisible());
     expect(screen.getByRole('button', { name: 'Open GitHub issue' })).toBeDisabled();
 
     fill('Translated report', '\u68cb'.repeat(800));

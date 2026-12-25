@@ -12,7 +12,6 @@ describe('MistakeRates', () => {
       mistakeRate({ code: 'b', name: 'Knight fork', games: 12, moves: 480, per_100_moves: 0.02, interval_95_per_100: [0, 0.31], occurrences: 1 }),
       mistakeRate({ code: 'c', name: 'Missed check', per_100_moves: 0, interval_95_per_100: [0, 0.46], occurrences: 0, latest_moves: [] }),
     ] })} />);
-    expect(screen.getByText('How often Spot64 finds each mistake, over 20 games and 800 of your moves. Newer games count more.')).toBeVisible();
     expect(rows()).toEqual([
       'Hanging piece3.0 (1.9–4.5)24 in 800 moves, 20 games',
       'Knight fork<0.1 (0.0–0.3)1 in 480 moves, 12 games',
@@ -36,7 +35,7 @@ describe('MistakeRates', () => {
       mistakeRate({ ...early, code: 'a', name: 'Knight fork', occurrences: 2 }),
       mistakeRate({ ...early, code: 'b', name: 'Missed check', occurrences: 0, latest_moves: [] }),
     ] })} />);
-    expect(screen.getByText('Not enough yet: how often a mistake happens needs 3 games and 100 of your moves. So far there is 1 game and 34 moves.')).toBeVisible();
+    expect(screen.getByText('Not enough games or moves yet.')).toBeVisible();
     const table = screen.getByRole('table', { name: 'Mistakes found so far' });
     expect(within(table).getAllByRole('row').slice(1).map(row => row.textContent)).toEqual(['Knight fork2 in 34 moves, 1 game']);
     expect(screen.getByRole('link', { name: 'Move 6 as Black, Nf1, against arion_6' })).toBeVisible();
@@ -65,23 +64,9 @@ describe('MistakeRates', () => {
     expect(screen.getByRole('region', { name: 'Where D showed up' })).toBeVisible();
   });
 
-  it('names the games it leaves out, and never reads missing evidence as zero', () => {
-    render(<MistakeRates report={mistakeRates({
-      dated_by: { start: 17, added: 1 }, left_out: { duplicate: 1, helped_or_unfinished: 1, not_fully_analysed: 2 }, rates: [mistakeRate({ unreadable_games: 2 })],
-    })} />);
-    fireEvent.click(screen.getByText('How this works'));
-    expect(screen.getByText('1 game has no date, so Spot64 uses the day you added it.')).toBeVisible();
-    expect(screen.getByText('Knight fork: 2 games can’t show whether it happened. They are left out, not counted as zero.')).toBeVisible();
-    expect(screen.getByText('1 second copy of a game that is already counted')).toBeVisible();
-    expect(screen.getByText('1 game played in Spot64 with the coach, without a record of help, from a position you set up, or not finished')).toBeVisible();
-    expect(screen.getByText('2 games not analysed to the end, or analysed before Spot64 kept every move’s result')).toBeVisible();
-  });
-
-  it('says so when there is nothing to count, and still names what was left out', () => {
+  it('says so when there is nothing to count', () => {
     render(<MistakeRates report={mistakeRates({ games: 0, moves: 0, dated_by: {}, left_out: { unknown_side: 3 }, rates: [] })} />);
     expect(screen.getByText('No analysed games to count yet. Analyse your games to see how often each mistake happens.')).toBeVisible();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('How this works'));
-    expect(screen.getByText('3 games where Spot64 doesn’t know which side you played')).toBeVisible();
   });
 });

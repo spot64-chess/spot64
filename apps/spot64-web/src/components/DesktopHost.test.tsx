@@ -36,15 +36,15 @@ async function renderFailure(failure: StartupFailure) {
 describe('desktop failure screen', () => {
   it.each<[StartupFailureKind, string]>([
     ['could_not_launch', 'Spot64 could not open a file it needs to start.'],
-    ['port_in_use', 'Another program is using the port Spot64 needs.'],
+    ['port_in_use', 'Something else is stopping Spot64 from opening.'],
     ['timed_out', 'Spot64 did not finish starting within 30 seconds.'],
     ['stopped', 'Part of Spot64 stopped before it was ready.'],
-    ['database', 'Spot64 could not open or upgrade your saved games and progress.'],
+    ['database', 'Spot64 could not open your saved games and progress.'],
   ])('shows plain wording for %s and hides technical details', async (kind, sentence) => {
     await renderFailure({ ...stopped, kind });
     expect(screen.getByRole('heading', { name: "Spot64 couldn't start" })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(sentence);
-    expect(screen.getByText('Technical details').closest('details')).not.toHaveAttribute('open');
+    expect(screen.getByText('Details').closest('details')).not.toHaveAttribute('open');
     expect(screen.getByText(/Process exited/)).not.toBeVisible();
   });
 
@@ -68,7 +68,7 @@ describe('desktop failure screen', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     try {
       await renderFailure({ kind: 'database', message: 'The server stopped during start: signal: 9 (SIGKILL)', logPath: '/tmp/spot64 test/logs/server.log' });
-      fireEvent.click(screen.getByText('Technical details'));
+      fireEvent.click(screen.getByText('Details'));
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy' })); });
       expect(writeText).toHaveBeenCalledWith('Start-up failure: database\nThe server stopped during start: signal: 9 (SIGKILL)\nLog file: /tmp/spot64 test/logs/server.log');
       expect(screen.getByRole('status')).toHaveTextContent('Technical details copied.');
@@ -97,9 +97,9 @@ describe('desktop failure screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.getByRole('button', { name: 'Trying again…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Show log file' })).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('up to 30 seconds');
+    expect(screen.getByRole('status')).toHaveTextContent('Opening Spot64…');
     await act(async () => { pendingRestart.reject({ kind: 'database', message: 'Restart failed', logPath: '/tmp/spot64/new-server.log' }); });
-    expect(screen.getByRole('alert')).toHaveTextContent('could not open or upgrade');
+    expect(screen.getByRole('alert')).toHaveTextContent('could not open your saved games and progress');
     expect(screen.getByText(/new-server.log/)).not.toBeVisible();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     expect(screen.getByRole('heading', { name: "Spot64 couldn't start" })).toHaveFocus();
