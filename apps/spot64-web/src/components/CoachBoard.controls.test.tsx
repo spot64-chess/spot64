@@ -51,6 +51,15 @@ describe('Board controls', () => {
     expect(playMoveSound).toHaveBeenCalledExactlyOnceWith('Nf3', 0);
   });
 
+  it('plays the move and its reply when a puzzle returns both in one position', async () => {
+    const game = new Chess();
+    const reply = vi.fn(() => { game.move('e4'); game.move('e5'); view.rerender(<CoachBoard fen={game.fen()} onMove={reply} />); });
+    const view = render(<CoachBoard fen={game.fen()} onMove={reply} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'e4' } });
+    await act(async () => { fireEvent.submit(screen.getByRole('textbox')); });
+    expect(vi.mocked(playMoveSound).mock.calls).toEqual([['e4'], ['e5', 0.18]]);
+  });
+
   it('steps through the moves of a study with the replay bar and lets the player move again at the end', () => {
     const game = new Chess(); game.move('e4'); game.move('e5');
     render(<CoachBoard browseLine fen={game.fen()} pgn={game.pgn()} onMove={vi.fn()} />);

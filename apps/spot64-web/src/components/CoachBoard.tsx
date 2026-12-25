@@ -137,7 +137,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   const [announcement, setAnnouncement] = useState('');
   const announcedFen = useRef('');
   const ended = useRef(gameEnded);
-  const submittedMove = useRef(false);
+  const submittedMove = useRef<Move | null>(null);
   const [ready, setReady] = useState(false);
   const animationFen = animation?.fen;
   const animationRef = useRef<string | undefined>(undefined);
@@ -210,7 +210,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     moving.current = true;
     setEntryError('');
     setAnnouncement('');
-    submittedMove.current = true;
+    submittedMove.current = played;
     draw();
     try {
       await latest.current.onMove?.(`${played.from}${played.to}${played.promotion ?? ''}`);
@@ -248,11 +248,14 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     } else if (previous.length && !prefixMatches) setAnnouncement('Position changed.');
     const nextFen = chess.current.fen();
     if (!committed.length && submittedMove.current && nextFen !== committedFen.current) {
-      const transition = new Chess(committedFen.current).moves({ verbose: true }).find(move => move.after === nextFen);
-      if (transition) playMoveSound(transition.san);
+      // Without a PGN the reply arrives in the same position as the move it answers.
+      const sent = submittedMove.current;
+      const reply = sent.after === nextFen ? undefined : new Chess(sent.after).moves({ verbose: true }).find(move => move.after === nextFen);
+      if (sent.after === nextFen || reply) playMoveSound(sent.san);
+      if (reply) playMoveSound(reply.san, 0.18);
     }
     committedFen.current = nextFen;
-    submittedMove.current = false;
+    submittedMove.current = null;
     committedHistory.current = history;
   }, [moves, controlled, preview, animationFen, liveMove]);
   useEffect(() => {
