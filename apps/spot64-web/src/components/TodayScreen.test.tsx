@@ -46,6 +46,16 @@ describe('Today', () => {
     expect(ApiClient.getActivePuzzleRun).not.toHaveBeenCalled();
   });
 
+  it('opens an imported variant game without drawing its position', async () => {
+    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [{ ...game, variant: 'crazyhouse' }], next_cursor: null });
+    vi.mocked(ApiClient.getGame).mockResolvedValue({ ...game, variant: 'crazyhouse', pgn: '[Variant "Crazyhouse"]\n\n1. e4 d5 2. exd5 Qxd5 3. P@e4 0-1' });
+    render(<TodayScreen onNavigate={vi.fn()} />);
+    const review = await screen.findByRole('link', { name: 'Review' });
+    expect(review).toHaveAttribute('href', '/games/game-1/analysis');
+    expect(review.querySelector('.board-picture')).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('opens the matching game, due lesson, puzzle and progress in order', async () => {
     const solved = { lesson_id: 'solved', game_id: 'game-1', ply: 1, diagnosis: 'tactics.pin', due: false, attempts_remaining: 2, provisional: false };
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValueOnce({ ...mistakes, items: [solved], has_more: true })

@@ -75,7 +75,9 @@ async function loadToday(): Promise<TodayData> {
   if (!latest && !active) return { first: FIRST_GAME, board: START, lines: [], startPuzzle: false, errors: [] };
   const players = latest ? gamePlayers(latest, playerId) : null;
   const [board, lesson, puzzles, insights] = await Promise.allSettled([
-    active ? Promise.resolve().then(() => ranks(active.pgn)) : ApiClient.getGame(latest!.id).then(game => ranks(game.pgn)),
+    active ? Promise.resolve().then(() => ranks(active.pgn))
+      // The small board draws standard chess only; an imported variant opens from its row.
+      : latest!.variant === 'chess' ? ApiClient.getGame(latest!.id).then(game => ranks(game.pgn)) : null,
     nextLesson(), ApiClient.getActivePuzzleRun(), ApiClient.getPlayerInsights(playerId),
   ]);
   const first: TodayLine = active ? { title: 'Your game', text: 'Your game against the bot is unfinished.', action: 'Continue', path: '/play' }
