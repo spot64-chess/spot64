@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Button, LoadingLine, Panel, StatusLine } from './Primitives';
+import { Button, LoadingLine, StatusLine } from './Primitives';
 import { Rules } from './Study';
 import { DEFAULT_NARRATOR_VOICE, NARRATOR_VOICES, initialModel, probeLocalExplanations, readExplanationAcceptance, readExplanationSettings, saveExplanationSettings, storedExplanationOwner } from '../api/explanationSettings';
 import type { ExplanationAcceptance, ExplanationSettings, LocalExplanationProbe, NarratorVoice } from '../api/types';
@@ -20,7 +20,7 @@ function wordingInUse(settings: ExplanationSettings): string {
   return 'Explanations use the built-in wording.';
 }
 
-export function LocalExplanationSettings({ asRow = false }: { asRow?: boolean } = {}) {
+export function LocalExplanationSettings() {
   const [refreshGeneration, refresh] = useState(0);
   useEffect(() => {
     const changed = () => refresh(value => value + 1);
@@ -32,18 +32,18 @@ export function LocalExplanationSettings({ asRow = false }: { asRow?: boolean } 
     };
   }, []);
   const playerId = storedExplanationOwner();
-  if (playerId) return <OwnerSettings key={playerId} playerId={playerId} refreshGeneration={refreshGeneration} asRow={asRow} />;
-  return <ExplanationLayout asRow={asRow} note="Sign in to choose your wording.">
+  if (playerId) return <OwnerSettings key={playerId} playerId={playerId} refreshGeneration={refreshGeneration} />;
+  return <ExplanationLayout note="Sign in to choose your wording.">
     <Intro />
     <StatusLine>Sign in to change how Spot64 words its explanations.</StatusLine>
     <ExplanationDetails />
   </ExplanationLayout>;
 }
 
-function ExplanationLayout({ asRow, note, children }: { asRow: boolean; note: string; children: React.ReactNode }) {
-  return asRow ? <SettingsDialogRow className="settings-download" id="settings-local-explanations" title="Local explanations" note={<StatusLine>{note}</StatusLine>} action="Configure">
+function ExplanationLayout({ note, children }: { note: string; children: React.ReactNode }) {
+  return <SettingsDialogRow className="settings-download" id="settings-local-explanations" title="Local explanations" note={<StatusLine>{note}</StatusLine>} action="Configure">
     <div className="settings-stack">{children}</div>
-  </SettingsDialogRow> : <Panel id="settings-explanations" tabIndex={-1} className="settings-stack" title="Explanations">{children}</Panel>;
+  </SettingsDialogRow>;
 }
 
 function AcceptanceSummary({ acceptance }: { acceptance: ExplanationAcceptance }) {
@@ -73,7 +73,7 @@ function ExplanationDetails({ settings, probe }: { settings?: ExplanationSetting
   </Rules>;
 }
 
-function OwnerSettings({ playerId, refreshGeneration, asRow }: { playerId: string; refreshGeneration: number; asRow: boolean }) {
+function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refreshGeneration: number }) {
   const [settings, setSettings] = useState<ExplanationSettings | null>(null);
   const [acceptance, setAcceptance] = useState<ExplanationAcceptance | null>(null);
   const [acceptanceError, setAcceptanceError] = useState(false);
@@ -175,7 +175,7 @@ function OwnerSettings({ playerId, refreshGeneration, asRow }: { playerId: strin
     }
   }
 
-  if (storedExplanationOwner() !== playerId) return <ExplanationLayout asRow={asRow} note="Reopen Settings with your current player.">
+  if (storedExplanationOwner() !== playerId) return <ExplanationLayout note="Reopen Settings with your current player.">
     <StatusLine>Reopen Settings with your current player.</StatusLine>
   </ExplanationLayout>;
   const inUse = settings?.mode === 'local' ? { model: settings.model, voice: settings.voice ?? DEFAULT_NARRATOR_VOICE } : null;
@@ -186,7 +186,7 @@ function OwnerSettings({ playerId, refreshGeneration, asRow }: { playerId: strin
     : settings?.mode === 'operator' ? 'Your Spot64 host chooses the wording.'
     : settings ? 'You use built-in wording.'
     : 'Checking which wording you use…';
-  return <ExplanationLayout asRow={asRow} note={status}>
+  return <ExplanationLayout note={status}>
     {settings?.mode !== 'operator' ? <Intro /> : null}
     {uncertain ? <StatusLine>Spot64 could not confirm which wording is in use. Choose Use built-in wording to turn off the language model.</StatusLine> : settings ? <StatusLine>{wordingInUse(settings)}</StatusLine> : null}
     {acceptance ? <AcceptanceSummary acceptance={acceptance} /> : null}
