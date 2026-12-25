@@ -192,7 +192,7 @@ export function EnginePane({ engine, title, fen, onPlay, onPreview, selectedClai
           </p>}
         </>}
       </section>}
-      <EndgameOffer fen={fen} />
     </div>
+    <EndgameOffer fen={fen} />
   </section>;
 }

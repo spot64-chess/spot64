@@ -519,7 +519,10 @@ test.describe('desktop app', () => {
     await boardTool(page, 'Analysis', 'Load position');
     await page.getByLabel('FEN', { exact: true }).fill('8/8/3k4/8/3P4/4Q3/3K1r2/8 w - - 0 1');
     await page.getByRole('button', { name: 'Load FEN' }).press('Enter');
-    await expect(page.getByRole('region', { name: 'Engine evaluation' }).getByRole('button', { name: 'Not now' })).toBeVisible();
+    await expect(page.getByText('New position. White to move.', { exact: true })).toBeAttached();
+    const engine = page.getByRole('region', { name: 'Engine evaluation' });
+    await expect(engine.getByRole('group', { name: 'Engine line 3' })).toBeVisible();
+    await expect(engine.getByRole('button', { name: 'Not now' })).toBeInViewport({ ratio: 1 });
     await photograph(page, info, 'desktop-endgame-offer');
   });
 
