@@ -1,4 +1,4 @@
-import { numberedMove } from '../labels';
+import { betterMoveTask, numberedMove } from '../labels';
 import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -88,7 +88,7 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
 
   return (
     <Panel className="critical-moment-review working-screen" data-testid="critical-moment-review">
-      <h2 ref={heading} tabIndex={-1}>{playedMove ? `Find a better move than ${playedMove}` : lesson.objective.instruction}</h2>
+      <h2 ref={heading} tabIndex={-1}>{playedMove ? betterMoveTask(playedMove, lesson.objective.instruction) : lesson.objective.instruction}</h2>
       <BoardWithPanel panelLabel="Retry controls" board={
         <CoachBoard
           key={lesson.lesson_id}

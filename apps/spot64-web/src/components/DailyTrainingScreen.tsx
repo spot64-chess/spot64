@@ -15,7 +15,7 @@ import { BoardWithPanel } from './Layout';
 import { Button, EmptyState, LoadingLine, Panel } from './Primitives';
 import { PieceMark } from './PieceMark';
 import { FOUNDATIONS_ROUTE } from '../foundationsRoute';
-import { FOUNDATIONS_DESCRIPTION, FOUNDATIONS_TITLE } from '../labels';
+import { betterMoveTask, FOUNDATIONS_DESCRIPTION, FOUNDATIONS_TITLE } from '../labels';
 import './Study.css';
 import './WorkingScreens.css';
 
@@ -36,15 +36,11 @@ function gameMove(context: LessonContext): string {
 }
 
 function instruction(lesson: LessonSpec, context: LessonContext | undefined): string {
-  const allowedMate = lesson.diagnosis?.primary === 'threat_processing.allowed_mate';
-  if (context) {
-    return allowedMate
-      ? `Find a better move than ${context.played_san}: one that does not allow checkmate.`
-      : `Find a better move than ${context.played_san}.`;
-  }
+  if (context) return `${betterMoveTask(context.played_san, lesson.objective.instruction)}.`;
   // A replay of a game move whose game can no longer be named still gets a plain task.
   if (lesson.objective.type !== 'exact_replay') return lesson.objective.instruction;
-  return allowedMate ? 'Find a good move that does not allow checkmate.' : 'Find a good move.';
+  return lesson.diagnosis?.primary === 'threat_processing.allowed_mate'
+    ? 'Find a good move that does not allow checkmate.' : 'Find a good move.';
 }
 
 function lessons(count: number): string {

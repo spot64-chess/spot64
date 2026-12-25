@@ -43,6 +43,12 @@ export function numberedMove(fen: string, san: string, offset = 0): string {
   return `${Number(fields[5]) + Math.floor(halfMove / 2)}${halfMove % 2 ? '...' : '.'} ${san}`;
 }
 
+/** The task of a retry: the move to beat, and what the lesson asks of a better one ("one that does not allow checkmate"). */
+export function betterMoveTask(move: string, instruction: string): string {
+  const condition = / that (.+?)\.?$/.exec(instruction)?.[1].replace(/\bmate\b/, 'checkmate');
+  return `Find a better move than ${move}${condition ? `: one that ${condition}` : ''}`;
+}
+
 export const FOUNDATIONS_TITLE = 'Foundations';
 export const FOUNDATIONS_DESCRIPTION = 'Learn basic chess ideas and test what you know';
 export const BUILTIN_PATH_LABEL = 'Spot64 foundations path';
