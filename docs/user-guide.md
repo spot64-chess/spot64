@@ -197,7 +197,7 @@ If older unsent moves can’t be played, select **Discard older moves…**. Conf
 
 Select **Hint** beside the board to see a square and a question. Select it again for an idea and a piece to consider. The third hint shows up to three moves, with arrows and any reasons.
 
-Choose **Preview candidate 1**, for example, to see a line without playing it. Use **Play example**, **Pause**, **Continue**, **Previous move**, **Next move** or **Replay** ([Watch an example](#watch-an-example)). Choose **Return to game position** to keep playing, or **Close hints** to clear the arrows. Hints need a connection and apply only to the current position.
+Choose **Show line** under a move to see the line without playing it. Use **Play example**, **Pause**, **Continue**, **Previous move**, **Next move** or **Replay** ([Watch an example](#watch-an-example)). Choose **Return to game position** to keep playing, or **Close hints** to clear the arrows. Hints need a connection and apply only to the current position.
 
 Live hints are recorded on the server before they are revealed. Any hint step excludes good-move credit for that canonical position, including after reload, takeback or revisiting it with different move counters. Closing the panel does not erase assistance. If the position changes while a hint is being prepared, request a new hint; the stale hint is not disclosed. Standalone FEN study hints remain available without claiming live-game assistance history.
 
