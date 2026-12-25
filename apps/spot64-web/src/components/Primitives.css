@@ -1,3 +1,10 @@
+.ui-menu { position: relative; flex: none; }
+.ui-menu__toggle > span { font-size: var(--type-heading); line-height: 1; }
+.ui-menu__items { position: absolute; z-index: 8; inset-block-start: calc(100% + var(--space-1)); inset-inline-end: 0; display: grid; min-width: max-content; max-height: min(70svh, 36rem); overflow-y: auto; padding: var(--space-1); color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ui-menu__items > button { min-height: var(--control); padding: var(--space-1) var(--space-3); background: transparent; color: var(--ink); border: 0; border-radius: var(--radius); box-shadow: none; text-align: start; }
+.ui-menu__items > button[aria-disabled='true'] { color: var(--muted); cursor: default; }
+.ui-menu__items > button:is(:hover, :focus-visible) { background: var(--surface-2); transform: none; outline-offset: -2px; }
+
 .ui-panel,
 .ui-empty {
   padding: var(--space-6);
