@@ -7,6 +7,7 @@ import type { CoachBoard } from './CoachBoard';
 import { LessonExplanationText } from './LessonExplanationText';
 import { LessonTrustLabel } from './LessonTrustLabel';
 import { resolveMove } from './moveEntry';
+import { revealedHintMarks } from './playbackFrames';
 import { Button, Dialog } from './Primitives';
 import { useLessonEvidence } from './useLessonEvidence';
 import { useLessonRetry, type LessonRetry } from './useLessonRetry';
@@ -45,7 +46,7 @@ export function useReviewRetry(moment: Moment | undefined, sessionId: string | n
     fen: preview?.fen ?? lesson.source.fen, frameRef: playback.board,
     pgn: undefined, selectedPly: undefined, positionLabel: undefined, preview: preview !== null,
     lastMove: preview?.lastMove, resetAfterAttempt: true,
-    visualizations: preview ? preview.marks : retry.finished ? answerMarks : retry.hints[retry.hintIndex]?.visualizations,
+    visualizations: preview ? preview.marks : retry.finished ? answerMarks : revealedHintMarks(lesson.source.fen, retry.hints.slice(0, retry.hintIndex + 1)),
     disabled: retry.submitting || retry.finished, onMove: retry.record,
   };
   return { ...retry, board, playback, moment };

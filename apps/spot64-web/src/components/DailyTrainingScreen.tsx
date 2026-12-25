@@ -1,3 +1,4 @@
+import { revealedHintMarks } from './playbackFrames';
 import React, { useEffect, useRef, useState } from 'react';
 import { errorNotice } from './ErrorNotice';
 import { Chess } from 'chess.js';
@@ -293,7 +294,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
         : ending.correct ? `You played ${ending.san}.${ending.replySan ? ` The best reply is ${ending.replySan}.` : ''}`
         : `Your move ${ending.san} is shown.`}
       resetAfterAttempt showMoves={false} testId="lesson-board" disabled={submitting || finished || drill || held !== null}
-      visualizations={example ? example.marks : heldMarks ?? (ideaShown ? ideaMarks : finished ? undefined : hint?.visualizations)}
+      visualizations={example ? example.marks : heldMarks ?? (ideaShown ? ideaMarks : finished ? undefined : revealedHintMarks(lesson.source.fen, hints.slice(0, hintIndex + 1)))}
       onMove={submitMove} />
   }>
     <h2 className="lesson-instruction study-task" data-testid="lesson-instruction">

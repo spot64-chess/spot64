@@ -112,6 +112,37 @@ test('Analysis and Review drawing and flip preserve the readable selected positi
   await expect(page.getByRole('list', { name: 'Pieces by square' })).toContainText('e2: White pawn');
 });
 
+test('Review steps with keys and wheel without stealing a focused field', async ({ page }) => {
+  await prepareToday(page);
+  const gameId = '00000000-0000-0000-0000-000000000001';
+  await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: makeGameReview({ game_id: gameId }) }));
+  await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
+  await page.goto(`/games/${gameId}/analysis`);
+  const board = page.getByTestId('review-board').locator('cg-board');
+  const selected = reviewBoardStatus(page);
+  await expect(board).toBeVisible();
+
+  await page.keyboard.press('Home');
+  await expect(selected).toContainText('Start of the game.');
+  const wheel = (deltaY: number, deltaMode = 0) => board.evaluate((el, options) =>
+    el.dispatchEvent(new WheelEvent('wheel', { ...options, bubbles: true, cancelable: true })), { deltaY, deltaMode });
+  expect(await wheel(-1, 1)).toBe(true);
+  expect(await wheel(10)).toBe(false);
+  await expect(selected).toContainText('Start of the game.');
+  expect(await wheel(1, 1)).toBe(false);
+  await expect(page.getByTestId('review-move-1')).toHaveAttribute('aria-current', 'step');
+  expect(await wheel(1, 1)).toBe(false);
+  await expect(page.getByTestId('review-move-2')).toHaveAttribute('aria-current', 'step');
+
+  const slider = page.getByRole('slider', { name: 'Move on the board' });
+  await slider.focus();
+  expect(await wheel(-1, 1)).toBe(true);
+  await expect(page.getByTestId('review-move-2')).toHaveAttribute('aria-current', 'step');
+  await slider.blur();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+});
+
 test('Review uses the move list layout and size saved in Settings', async ({ page }) => {
   await prepareToday(page);
   await page.setViewportSize({ width: 320, height: 640 });
@@ -159,13 +190,13 @@ test('Puzzle drawings and flip do not submit attempts or enable premoves', async
   await expect(page.getByRole('button', { name: 'Cancel premove' })).toHaveCount(0);
 });
 
-test('Move sounds default off and an enabled preference survives a page restart', async ({ page }) => {
+test('Move sounds default on and a mute survives a page restart', async ({ page }) => {
   await prepareToday(page);
   await page.goto('/settings');
   const sounds = page.getByRole('checkbox', { name: 'Move sounds' });
-  await expect(sounds).not.toBeChecked();
-  await sounds.check();
-  await page.reload();
   await expect(sounds).toBeChecked();
-  expect(await page.evaluate(() => localStorage.getItem('spot64-board-sounds'))).toBe('true');
+  await sounds.uncheck();
+  await page.reload();
+  await expect(sounds).not.toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem('spot64-board-sounds'))).toBe('false');
 });

@@ -3,12 +3,12 @@ import type { ReactNode, RefObject } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LinePlayback } from './LinePlayback';
-import type { PlaybackFrame } from './playbackFrames';
+import { hintMarks, type PlaybackFrame } from './playbackFrames';
 import { ApiClient } from '../api/client';
 import type { InsightStep, PositionInsight, Visualization } from '../api/types';
 import { Button, Panel } from './Primitives';
 
-export interface HintPreview { sourceFen: string; fen: string; visualizations: Visualization[] }
+export interface HintPreview { sourceFen: string; fen: string; visualizations: Visualization[]; example?: boolean }
 
 export function HintPanel({ playerId, sessionId, fen, disabled = false, onPreview, onRecorded, board, buttonContainer }: {
   playerId: string; sessionId?: string; fen: string; disabled?: boolean;
@@ -25,6 +25,8 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
   const [error, setError] = useState<ReactNode>(null);
   const [selection, setSelection] = useState<{ candidate: number; step: number } | null>(null);
   const generation = useRef(0);
+  /** The marks of the last hint that has any: a later hint in words alone leaves the board as it was. */
+  const marks = useRef<Visualization[]>([]);
   const hintButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const requestFocus = useRef(false);
@@ -42,6 +44,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
   }, [busy, result]);
   const close = () => {
     restoreFocus.current = true;
+    marks.current = [];
     setResult(null); setSelection(null); onPreview(null);
   };
   useLayoutEffect(() => {
@@ -53,6 +56,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
   useEffect(() => {
     generation.current += 1;
     requestFocus.current = false;
+    marks.current = [];
     setResult(null); setSelection(null); setError(null); setBusy(false); onPreview(null);
     return () => { generation.current += 1; };
   }, [fen, sessionId, playerId, disabled, onPreview]);
@@ -76,7 +80,9 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
       if (requestGeneration !== generation.current) return;
       if (insight.step === 3 && insight.fen !== fen) { setError('The game position changed. Request a new hint.'); return; }
       setResult(insight); setSelection(null);
-      onPreview({ sourceFen: fen, fen, visualizations: insight.step === 3 ? arrows(insight) : insight.visualizations });
+      const own = insight.step === 3 ? arrows(insight) : insight.visualizations.length ? insight.visualizations : hintMarks(fen, insight.text);
+      if (own.length) marks.current = own;
+      onPreview({ sourceFen: fen, fen, visualizations: marks.current });
     } catch (failure) {
       if (requestGeneration === generation.current) setError(errorNotice(failure, 'get a hint'));
     } finally { if (requestGeneration === generation.current) setBusy(false); }
@@ -86,7 +92,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
     if (!result || result.step !== 3) return;
     const item = result.candidates[candidate];
     setSelection({ candidate, step: frame.step });
-    onPreview({ sourceFen: fen, fen: frame.fen, visualizations: frame.step
+    onPreview({ sourceFen: fen, fen: frame.fen, example: true, visualizations: frame.step
       ? [...item.visualizations.filter(v => v.command !== 'draw_arrow'), ...frame.marks] : arrows(result) });
   };
   const button = <Button variant={disabled ? 'secondary' : 'primary'} ref={hintButton} type="button" disabled={disabled || busy || result?.step === 3} onClick={() => void request()}>{busy ? 'Finding hints…' : 'Hint'}</Button>;

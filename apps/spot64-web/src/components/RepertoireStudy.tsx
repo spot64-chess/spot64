@@ -1,3 +1,4 @@
+import { useLineKeys } from './useLineKeys';
 import type { ReactNode } from 'react';
 import { errorNotice } from './ErrorNotice';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -8,6 +9,7 @@ import { analysisEntries, analysisMoveLabel } from './analysisTree';
 import { CoachBoard } from './CoachBoard';
 import { BoardWithPanel, Column } from './Layout';
 import { Button, LoadingLine } from './Primitives';
+import { ReplayRail } from './ReplayRail';
 import { RepertoireDeviations } from './RepertoireDeviations';
 
 const MAX_PGN_BYTES = 256 * 1024;
@@ -164,6 +166,9 @@ export function RepertoireStudy() {
     }
   };
 
+  const boardFrame = useRef<HTMLDivElement>(null);
+  useLineKeys(selected?.tree ?? null, nodeId, id => { if (selected) select(selected.id, id); }, !drilling && !blocked, boardFrame);
+
   const importForm = <details className="study-rules" open={!repertoires.length || undefined}>
     <summary>Add a repertoire</summary>
     <div className="repertoire-import">
@@ -198,12 +203,13 @@ export function RepertoireStudy() {
         <p>{practised(item)}</p>
       </li>)}
     </ul> : null}
-    {selected && node ? <div className="repertoire-study">
+    {selected && node ? <div className="repertoire-study" ref={boardFrame}>
       <BoardWithPanel panelLabel="Repertoire practice" board={
-        <CoachBoard key={`${selected.id}:${nodeId}:${drilling}`} fen={node.fen}
-        orientation={node.fen.split(' ')[1] === 'w' ? 'white' : 'black'} flippable
+        <CoachBoard key={`${selected.id}:${drilling ? nodeId : 'lines'}`} fen={node.fen}
+        orientation={drilling && node.fen.split(' ')[1] === 'b' ? 'black' : 'white'} flippable
         disabled={!drilling || blocked} deferMoveToParent resetAfterAttempt
-        testId="repertoire-board"
+        controls={<ReplayRail aria-label="Replay controls" tree={selected.tree} selected={nodeId} onSelect={id => select(selected.id, id)} paused={drilling || blocked} />}
+        testId="repertoire-board" lastMove={node.uci ?? undefined}
           onMove={uci => submit({ attempt_id: crypto.randomUUID(), node_id: nodeId, submitted_move: uci })} />
       }>
       <p>{decision ? `${node.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move.` : 'End of the line.'}</p>
@@ -214,11 +220,6 @@ export function RepertoireStudy() {
         const due = selected.decisions.find(item => item.due);
         if (due) select(selected.id, due.node_id, true);
       }}>Practise next due</Button>
-      <div className="working-actions" role="group" aria-label="Move through your lines">
-        <Button disabled={blocked || node.parent === null} onClick={() => select(selected.id, 0)}>First position</Button>
-        <Button disabled={blocked || node.parent === null} onClick={() => select(selected.id, node.parent!)}>Previous position</Button>
-        <Button disabled={blocked || !node.children.length} onClick={() => select(selected.id, node.children[0])}>Next position</Button>
-      </div>
       {!drilling && <ol className="repertoire-moves" aria-label="Your lines">
         {analysisEntries(selected.tree).map(({ id, depth }) => <li key={id} data-depth={Math.min(depth, 4)}>
           <Button disabled={blocked} aria-current={nodeId === id ? 'step' : undefined} onClick={() => select(selected.id, id)}>

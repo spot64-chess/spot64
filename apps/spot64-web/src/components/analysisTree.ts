@@ -94,15 +94,17 @@ export function analysisEntries(tree: AnalysisTree): { id: number; depth: number
   return entries;
 }
 
+export type NavigableLine = { nodes: readonly Pick<AnalysisNode, 'parent' | 'children'>[] };
+
 /** The last move of the line that starts here: first continuations to the end. */
-export function analysisLineEnd(tree: AnalysisTree, id: number): number {
+export function analysisLineEnd(tree: NavigableLine, id: number): number {
   let end = id;
   while (tree.nodes[end].children.length) end = tree.nodes[end].children[0];
   return end;
 }
 
 /** The first move of the innermost variation that holds this move, or null on the main line. */
-function variationStart(tree: AnalysisTree, id: number): number | null {
+function variationStart(tree: NavigableLine, id: number): number | null {
   for (let at = id; tree.nodes[at].parent !== null; at = tree.nodes[at].parent!) {
     if (tree.nodes[tree.nodes[at].parent!].children[0] !== at) return at;
   }
@@ -110,7 +112,7 @@ function variationStart(tree: AnalysisTree, id: number): number | null {
 }
 
 /** The move after `id` (or that replaces it): the next alternative, then the first variation that follows. */
-export function enterVariation(tree: AnalysisTree, id: number): number | null {
+export function enterVariation(tree: NavigableLine, id: number): number | null {
   const node = tree.nodes[id];
   if (node.parent !== null) {
     const alternatives = tree.nodes[node.parent].children;
@@ -121,7 +123,7 @@ export function enterVariation(tree: AnalysisTree, id: number): number | null {
 }
 
 /** Back out: the alternative before this one, or the move that this variation replaces. */
-export function leaveVariation(tree: AnalysisTree, id: number): number | null {
+export function leaveVariation(tree: NavigableLine, id: number): number | null {
   const start = variationStart(tree, id);
   if (start === null) return null;
   const alternatives = tree.nodes[tree.nodes[start].parent!].children;

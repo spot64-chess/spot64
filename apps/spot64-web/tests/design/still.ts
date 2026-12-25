@@ -302,3 +302,36 @@ for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['pho
     }
   });
 }
+
+for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
+  test(`boards keep their place and whole pixels when their panel changes on a ${size}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport, reducedMotion: 'reduce' });
+    try {
+      const page = await context.newPage();
+      await signIn(page, data.player);
+      for (const [path, open] of [
+        ['/training', page.locator('main summary', { hasText: 'From your game' })],
+        ['/puzzles', page.locator('main summary', { hasText: 'How this works' })],
+        [`/games/${data.games[0]}/analysis`, page.getByRole('button', { name: 'Retry', exact: true })],
+        [`/games/${data.games[0]}/analysis`, page.locator('main summary', { hasText: 'How this works' })],
+      ] as const) {
+        await page.goto(path);
+        const squares = page.locator('main cg-container').first();
+        await expect(squares).toBeVisible();
+        await expect(open).toBeVisible();
+        await page.waitForLoadState('networkidle');
+        // On a phone the board sticks to the top while its panel scrolls under it.
+        const place = () => squares.evaluate((element, sticky) => {
+          const box = element.getBoundingClientRect();
+          return [box.width, box.height, box.x, ...sticky ? [] : [box.y + scrollY]].map(value => Math.round(value * 100) / 100);
+        }, size === 'phone');
+        const before = await place();
+        expect(before[0] % 8, `${path}: whole pixels in every square`).toBe(0);
+        await open.click();
+        await page.waitForTimeout(400); // Longer than any panel's motion.
+        expect(await place(), path).toEqual(before);
+        await expect(squares).toBeInViewport({ ratio: 0.95 });
+      }
+    } finally { await context.close(); }
+  });
+}

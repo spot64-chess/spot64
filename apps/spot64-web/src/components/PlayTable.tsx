@@ -179,6 +179,7 @@ export function KeyboardHelp({ letters, onLettersChange, moveEntry }: {
     </div>)}</dl>
     <label><input type="checkbox" checked={letters} onChange={event => onLettersChange(event.target.checked)} />
       Single-key shortcuts</label>
+    <p>Scroll over the board to step through the moves.</p>
   </section>;
 }
 

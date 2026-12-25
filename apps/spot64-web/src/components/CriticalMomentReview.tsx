@@ -1,3 +1,4 @@
+import { lessonMarks, revealedHintMarks } from './playbackFrames';
 import { betterMoveTask, numberedMove } from '../labels';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { CoachBoard } from './CoachBoard';
@@ -56,7 +57,8 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
     showMoves={!inGame}
     statusLabel={inGame?.promptUnderBoard && !finished ? prompt : undefined}
     testId="lesson-board"
-    visualizations={example ? example.marks : finished ? lesson.explanation?.visualizations : currentHint?.visualizations}
+    visualizations={example ? example.marks : finished ? lessonMarks(lesson) : !currentHint ? undefined
+      : revealedHintMarks(lesson.source.fen, hints.slice(0, hintIndex + 1))}
     disabled={submitting || finished}
     onMove={retry.record}
   />;

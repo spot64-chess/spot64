@@ -6,10 +6,10 @@ import { DRAWN_COMMANDS } from './boardCommands';
 type Arrow = Extract<Visualization, { command: 'draw_arrow' }>;
 type SquareMark = Extract<Visualization, { command: 'highlight_square' | 'highlight_region' | 'highlight_piece' }>;
 
-function annotationKind(visualization: Arrow, game: Chess, arrow: number) {
+function annotationKind(visualization: Arrow, game: Chess | null, arrow: number) {
   const origin = visualization.origin;
-  const piece = /^[a-h][1-8]$/.test(origin) ? game.get(origin as Square) : undefined;
-  if (piece && piece.color !== game.turn()) return 'threat';
+  const piece = /^[a-h][1-8]$/.test(origin) ? game?.get(origin as Square) : undefined;
+  if (piece && piece.color !== game?.turn()) return 'threat';
   return arrow > 1 ? 'alternative' : 'best';
 }
 
@@ -41,7 +41,8 @@ function defenders(fen: string, target: string): string[] {
 }
 
 export function VisualizationDescriptions({ visualizations, fen }: { visualizations: Visualization[]; fen: string }) {
-  const game = useMemo(() => new Chess(fen), [fen]);
+  const hasArrow = visualizations.some(v => v.command === 'draw_arrow');
+  const game = useMemo(() => hasArrow ? new Chess(fen, { skipValidation: true }) : null, [fen, hasArrow]);
   const graphical = visualizations.filter(v => DRAWN_COMMANDS.includes(v.command))
     // Square marks that say the same thing read as one line naming every square.
     .reduce<Visualization[]>((merged, v) => {
@@ -75,13 +76,15 @@ export function VisualizationDescriptions({ visualizations, fen }: { visualizati
 
 export function BoardVisualizations({ visualizations, orientation, fen }: { visualizations: Visualization[]; orientation: 'white' | 'black'; fen: string }) {
   const id = useId().replace(/:/g, '');
-  const game = useMemo(() => new Chess(fen), [fen]);
+  const hasArrow = visualizations.some(v => v.command === 'draw_arrow');
+  const game = useMemo(() => hasArrow ? new Chess(fen, { skipValidation: true }) : null, [fen, hasArrow]);
   const point = (square?: string) => {
     if (!square || !/^[a-h][1-8]$/.test(square)) return null;
     const file = square.charCodeAt(0) - 97;
     const rank = Number(square[1]) - 1;
     return orientation === 'white' ? [file * 12.5 + 6.25, (7 - rank) * 12.5 + 6.25] : [(7 - file) * 12.5 + 6.25, rank * 12.5 + 6.25];
   };
+  if (!visualizations.length) return null;
   let arrow = 0;
   return <svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" className="board-visualizations">
     <defs>{(['best', 'threat', 'alternative'] as const).map(kind =>

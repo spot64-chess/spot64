@@ -53,8 +53,8 @@ export async function attemptMovePiece(
 export async function checkUserDrawing(page: Page, board: Locator): Promise<void> {
   await expect(board.locator('cg-board')).toBeVisible();
   await board.scrollIntoViewIfNeeded();
-  const overlay = board.locator('..').locator('.board-visualizations');
-  const serverAnnotations = await overlay.innerHTML();
+  const overlay = () => board.evaluate(el => el.parentElement?.querySelector('.board-visualizations')?.innerHTML ?? null);
+  const serverAnnotations = await overlay();
   const bounds = (await board.boundingBox())!;
   const x = bounds.x + bounds.width * 0.4375;
   const y = bounds.y + bounds.height * 0.4375;
@@ -68,5 +68,5 @@ export async function checkUserDrawing(page: Page, board: Locator): Promise<void
   await expect(board.locator('svg.cg-shapes circle')).toHaveCount(1);
   await page.mouse.click(x, y);
   await expect(board.locator('svg.cg-shapes line, svg.cg-shapes circle')).toHaveCount(0);
-  expect(await overlay.innerHTML()).toBe(serverAnnotations);
+  expect(await overlay()).toBe(serverAnnotations);
 }

@@ -5,7 +5,7 @@ test('Settings fits in two desktop screens with four groups and preserved contro
   await prepareToday(page);
   await page.route('**/v1/puzzles/library', route => route.fulfill({ json: { puzzles: 19 } }));
   await page.addInitScript(() => {
-    localStorage.setItem('spot64-board-glide', 'slow');
+    localStorage.setItem('spot64-board-sounds', 'false');
     localStorage.setItem('spot64-health-panel', 'false');
     localStorage.setItem('spot64-notation', JSON.stringify({ pieces: 'letters', layout: 'sheet', size: 23 }));
   });
@@ -15,7 +15,7 @@ test('Settings fits in two desktop screens with four groups and preserved contro
   await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Board', 'Downloads', 'You', 'About']);
   await expect(main.getByRole('region')).toHaveCount(4);
   await expect(main.getByRole('navigation')).toHaveCount(0);
-  await expect(main.getByRole('radio', { name: 'Slow' })).toBeChecked();
+  await expect(main.getByRole('checkbox', { name: 'Move sounds' })).not.toBeChecked();
   await expect(main.getByRole('checkbox', { name: 'Position health panel' })).not.toBeChecked();
   await expect(main.getByRole('radio', { name: 'Letters' })).toBeChecked();
   await expect(main.getByRole('radio', { name: 'Score sheet' })).toBeChecked();

@@ -1,5 +1,5 @@
 import { Chess, type Square } from 'chess.js';
-import type { Visualization } from '../api/types';
+import type { LessonSpec, Visualization } from '../api/types';
 
 const UCI_MOVE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 const SQUARE = /(?<![a-h0-9])[a-h][1-8](?![0-9])/g;
@@ -25,6 +25,29 @@ export interface PlaybackFrame {
 /** Squares a text names, such as "e5" in "Qd4 defends the knight on e5". */
 export function namedSquares(text: string): string[] {
   return [...new Set(text.match(SQUARE) ?? [])];
+}
+
+/** Point only at squares or a legal move explicitly named by a hint. */
+export function hintMarks(fen: string, text: string): Visualization[] {
+  const squares = namedSquares(text);
+  if (!squares.length) return [];
+  const instruction = /^(?:(?:Play|Try) )?(\S+?)[.!]?$/.exec(text.trim())?.[1];
+  const exact = instruction && new Chess(fen).moves({ verbose: true }).find(move => move.san === instruction);
+  return exact ? [{ command: 'draw_arrow', origin: exact.from, target: exact.to, description: text }]
+    : [{ command: 'highlight_square', squares, description: text }];
+}
+
+/** The marks of the last hint shown that has any: a later hint in words alone leaves the board as it was. */
+export function revealedHintMarks(fen: string, hints: readonly { text: string; visualizations?: Visualization[] | null }[]): Visualization[] | undefined {
+  return hints.map(hint => hint.visualizations?.length ? hint.visualizations : hintMarks(fen, hint.text)).findLast(marks => marks.length > 0);
+}
+
+/** Draw the first solution move when the explanation does not supply its own marks. */
+export function lessonMarks(lesson: LessonSpec): Visualization[] | undefined {
+  const marks = lesson.explanation?.visualizations;
+  if (marks?.length) return marks;
+  const move = lesson.interaction.solution?.[0];
+  return move ? [{ command: 'draw_arrow', origin: move.slice(0, 2), target: move.slice(2, 4), description: 'Start of the solution.' }] : undefined;
 }
 
 /** True when the piece on `origin` can legally take on `target`: a pinned piece cannot. */
@@ -82,6 +105,10 @@ export function playbackFrames(fen: string, moves: string[], explanation = '', m
     for (const item of focus) {
       marks.push({ command: 'highlight_piece', squares: [item.from, item.square], description: item.sentence, pulse: true });
     }
+    if (frames.length === 1) {
+      frames[0].marks.push({ command: 'draw_arrow', origin: move.from, target: move.to, description: `Example starts with ${move.san}.` });
+    }
+    if (!marks.length) marks.push({ command: 'highlight_square', squares: [move.from, move.to], description: `Example move ${move.san}.` });
     frames.push({ step: frames.length, fen: game.fen(), moves: [...frames.at(-1)!.moves, uci], san: move.san, uci, focus, marks });
   }
   return frames;

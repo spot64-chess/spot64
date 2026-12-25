@@ -7,6 +7,7 @@ import { DEFAULT_BOT_LEVEL } from '../api/opponent';
 import type { AttemptRead, FamousGameRead, PlaySessionRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { BoardWithPanel } from './Layout';
+import { revealedHintMarks } from './playbackFrames';
 import { Button, LoadingLine, Panel } from './Primitives';
 import './WorkingScreens.css';
 import './FamousGames.css';
@@ -154,9 +155,10 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
         <p>{sideToMove(selectedGame.payload.title, currentDecision.fen)}: {currentDecision.prompt}</p>
       </header>
       <BoardWithPanel panelLabel="Famous game controls" board={
-        <CoachBoard key={currentDecision.id} fen={boardPosition.fen} pgn={boardPosition.pgn}
+        <CoachBoard browseLine key={currentDecision.id} fen={boardPosition.fen} pgn={boardPosition.pgn}
           disabled={!!answer || submitting || !playerId}
           deferMoveToParent
+          visualizations={answer ? undefined : revealedHintMarks(currentDecision.fen, currentDecision.hints.slice(0, hintsUsed).map(text => ({ text })))}
           onMove={answer ? undefined : (uci) => submitAnswer({ move: new Chess(currentDecision.fen).move(uci).san })}
           statusLabel={answer ? 'Game move shown.' : undefined}
           testId="famous-game-board" />

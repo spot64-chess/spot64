@@ -176,6 +176,11 @@ describe('Foundations screens', () => {
     expect(await screen.findByText('Your opponent gets the centre.')).toBeVisible();
     expect(answer).toHaveBeenCalledExactlyOnceWith('attempt', { position: 0, move: 'd2d4' });
     expect(screen.getByText('Accepted answer: e4.')).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Board annotations' })).toHaveTextContent('Better move: e4.');
+    expect(screen.getByText('White to move.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Show your move' }));
+    expect(screen.queryByRole('list', { name: 'Board annotations' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show your move' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Your move: d4. Reply: d5.')).toBeVisible();
     expect(screen.queryByText('Find the capture.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next position' }));

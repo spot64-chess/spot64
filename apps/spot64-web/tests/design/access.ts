@@ -227,6 +227,10 @@ test('play-game', async ({ page, data }) => {
   await page.getByTestId('start-btn').click();
   await movePiece(page, page.getByTestId('chessground-board'), 'e2', 'e4');
   await expect(page.getByText(/Black played .* White to move/).first()).toBeAttached({ timeout: 30_000 });
+  await page.keyboard.press('Home');
+  await expect(page.getByText('Earlier position, the start.', { exact: false })).toBeAttached();
+  await page.keyboard.press('End');
+  await expect(page.getByTestId('chessground-board').locator('square.last-move')).toHaveCount(2);
   await settle(page);
   expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
 });

@@ -29,6 +29,8 @@ describe('CoachBoard controlled review selection', () => {
     expect(loadPgn).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Initial position' }));
     expect(onSelection).toHaveBeenLastCalledWith(0);
+    fireEvent.change(screen.getByRole('slider', { name: 'Move on the board' }), { target: { value: '2' } });
+    expect(onSelection).toHaveBeenLastCalledWith(2);
   });
 
   it('replays custom-FEN Black starts and exact promotion plies', () => {

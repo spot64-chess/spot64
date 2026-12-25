@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsScreen } from './SettingsScreen';
 import { initializeAppearance } from '../appearance';
 import { Button, Dialog, EmptyState, Field, ListRow, Panel, ProgressBar, SegmentedControl, StatusLine } from './Primitives';
-import { BOARD_THEME_OPTIONS, initializeBoardAppearance, PIECE_SET_OPTIONS } from '../boardAppearance';
+import { boardAnimation, BOARD_THEME_OPTIONS, initializeBoardAppearance, PIECE_SET_OPTIONS } from '../boardAppearance';
 import { saveBoardSounds } from '../boardSounds';
 import { ApiClient } from '../api/client';
 
@@ -46,23 +46,23 @@ describe('Settings', () => {
     expect(screen.getByRole('checkbox', { name: 'Move sounds' })).not.toBeChecked();
   });
 
+  it('turns sliding off and on again, also for a player who turned it off in an earlier version', () => {
+    localStorage.setItem('spot64-board-glide', 'off');
+    render(<SettingsScreen />);
+    const slide = screen.getByRole('checkbox', { name: 'Slide pieces' });
+    expect(slide).not.toBeChecked();
+    fireEvent.click(slide);
+    expect(boardAnimation().enabled).toBe(true);
+    fireEvent.click(slide);
+    expect(boardAnimation().enabled).toBe(false);
+  });
+
   it('keeps a session mute and explains when storage cannot save it', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage blocked'); });
     render(<SettingsScreen />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Move sounds' }));
     expect(screen.getByRole('checkbox', { name: 'Move sounds' })).not.toBeChecked();
     expect(screen.getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
-  });
-
-  it('defaults the promotion picker to Vertical and keeps Horizontal when reopened', () => {
-    const view = render(<SettingsScreen />);
-    expect(screen.getByRole('radio', { name: 'Vertical' })).toBeChecked();
-    fireEvent.click(screen.getByRole('radio', { name: 'Horizontal' }));
-    expect(localStorage.getItem('spot64-promotion-picker')).toBe('horizontal');
-    view.unmount();
-    render(<SettingsScreen />);
-    expect(screen.getByRole('radio', { name: 'Horizontal' })).toBeChecked();
-    fireEvent.click(screen.getByRole('radio', { name: 'Vertical' }));
   });
 
   it('shows four groups and one licence link without a player identity', () => {

@@ -19,6 +19,7 @@ export function AnalysisKeyboard({ onClose, enabled, onChange }: { onClose: () =
     <dl>
       <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous and next move</dd></div>
       <div><dt><kbd>Home</kbd> <kbd>End</kbd></dt><dd>Start and end of the line</dd></div>
+      <div><dt>Scroll over the board</dt><dd>Previous and next move</dd></div>
       <div><dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd>Into and out of a variation</dd></div>
       {enabled && <>
         <div><dt><kbd>F</kbd></dt><dd>Flip the board</dd></div>

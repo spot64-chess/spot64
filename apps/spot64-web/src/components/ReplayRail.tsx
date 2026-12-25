@@ -10,8 +10,9 @@ interface Props extends Omit<ComponentPropsWithoutRef<'div'>, 'onSelect'> {
   tree: AnalysisTree;
   selected: number;
   onSelect: (id: number) => void;
-  flipped: boolean;
-  onFlip: () => void;
+  /** Without `onFlip` the bar only steps: a board whose line is part of a lesson. */
+  flipped?: boolean;
+  onFlip?: () => void;
   paused?: boolean;
   /** A review's turning points, as node ids on the game's line. Without them there is no Auto speed. */
   turns?: readonly number[];
@@ -54,7 +55,7 @@ export function ReplayRail({ tree, selected, onSelect, flipped, onFlip, paused =
       <Icon name={name} /><span className="visually-hidden">{name}</span>
     </Button>;
   const last = Math.max(1, path.length - 1);
-  return <div role="group" {...group} className="replay-rail">
+  return <div role="group" {...group} className={onFlip ? 'replay-rail' : 'replay-rail replay-rail--steps'}>
     {key('First', 'Home', parent === null ? null : 0)}
     {key('Previous', '←', parent)}
     {key('Next', '→', next)}
@@ -62,11 +63,13 @@ export function ReplayRail({ tree, selected, onSelect, flipped, onFlip, paused =
     <input type="range" className="replay-rail__slider" aria-label="Move on the board" min={0} max={last} value={selectedPly}
       disabled={paused || path.length < 2} aria-valuetext={analysisMoveLabel(tree, selected)}
       onChange={event => go(path[Number(event.target.value)])} />
+    {onFlip && <>
     <Button iconOnly data-tool="flip" className="replay-rail__tool" aria-pressed={flipped} aria-label="Flip board" title="Flip board" onClick={onFlip}><Icon name="flip" /></Button>
     <Button iconOnly data-tool="play" className="replay-rail__tool" aria-pressed={playing} aria-label="Autoplay" title="Autoplay" disabled={paused || (!playing && next === undefined)}
       onClick={() => setPlaying(on => !on)}><Icon name={playing ? 'pause' : 'play'} /></Button>
     <Button iconOnly data-tool="speed" className="replay-rail__tool" aria-label={`Replay speed ${speedOf(pace).label}`} title="Replay speed" onClick={changeSpeed}>
       {speedOf(pace).label}
     </Button>
+    </>}
   </div>;
 }

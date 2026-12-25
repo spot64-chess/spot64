@@ -1,3 +1,4 @@
+import { revealedHintMarks } from './playbackFrames';
 import { errorNotice } from './ErrorNotice';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -209,11 +210,14 @@ export function PuzzleRound({ position, run, baseline, pending, needsRefresh, ne
     }
   };
 
+  const shownHint = run?.hints.at(-1);
   const showingAttempt = !!attempt && (!replay || replay.ply === 1);
   const annotations: Visualization[] | undefined = showingAttempt ? [
     { command: 'highlight_square', squares: [attempt.move.slice(0, 2), attempt.move.slice(2, 4)], description: `Your move: ${attempt.san}` },
     ...(replay?.explanation?.visualizations.filter(item => item.command !== 'animate_line') ?? []),
-  ] : replay || practice ? undefined : run?.hints.at(-1)?.visualizations;
+  ] : replay || practice || !shownHint ? undefined : shownHint.visualizations.length ? shownHint.visualizations
+    : shownHint.step === 3 ? shownHint.candidates.map(candidate => ({ command: 'draw_arrow', origin: candidate.move.slice(0, 2), target: candidate.move.slice(2, 4), description: candidate.san }))
+      : revealedHintMarks(position.fen, run!.hints.filter(hint => hint.step !== 3));
   const solutionOpen = !!replay && !replay.explanation;
 
   const result = run && terminal ? outcome(run, baseline) : null;
@@ -249,11 +253,7 @@ export function PuzzleRound({ position, run, baseline, pending, needsRefresh, ne
     {replay ? <section className="puzzle-feedback" aria-label={replay.explanation ? 'Move explanation' : 'Solution'}>
       <h3>{replay.explanation ? ({ mistake: 'This move loses ground', alternative: 'This move also works', uncertain: 'No clear verdict' }[replay.explanation.verdict]) : 'Solution'}</h3>
       {replay.explanation ? <p>{replay.explanation.summary}</p> : null}
-      <div className="puzzles-actions">
-        <Button disabled={replay.ply === 0} onClick={() => setReplay({ ...replay, ply: replay.ply - 1 })}>Previous move</Button>
-        <Button disabled={replay.ply === replay.labels.length - 1} onClick={() => setReplay({ ...replay, ply: replay.ply + 1 })}>Next move</Button>
-        {!attempt ? <Button onClick={() => setReplay(null)}>Close solution</Button> : null}
-      </div>
+      {!attempt ? <div className="puzzles-actions"><Button onClick={() => setReplay(null)}>Close solution</Button></div> : null}
     </section> : null}
     {terminal || next ? <div className="puzzles-actions">{next}{terminal ? <>
       {run?.state !== 'solved' ? <Button disabled={blocked} onClick={() => void openReview(true)}>Practise again</Button> : null}

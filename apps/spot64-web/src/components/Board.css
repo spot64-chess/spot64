@@ -45,8 +45,11 @@
 /* Chessground rounds the squares to whole pixels. The inlay follows them, and the rest goes to the frame evenly. */
 .coach-board cg-container { inset: 0; margin: auto; box-shadow: 0 0 0 1px var(--walnut-3), 0 0 0 3px var(--brass), 0 0 0 4px var(--walnut-3), 0 0 10px 4px var(--wood-edge); }
 /* A mark is not colour alone: a light ring at the square's edge and a dark ring inside it, so one of them stands out on either square. */
-.coach-board cg-board square.last-move { background: var(--board-mark); box-shadow: inset 0 0 0 2px var(--board-mark-halo), inset 0 0 0 4px var(--board-mark-ring); }
-.coach-board cg-board square.selected { background: var(--board-select); box-shadow: inset 0 0 0 3px var(--board-mark-edge); }
+.coach-board cg-board square.last-move,
+.coach-board cg-board square.selected,
+.coach-board cg-board square.check { box-shadow: inset 0 0 0 2px var(--board-mark-halo), inset 0 0 0 4px var(--board-mark-ring); }
+.coach-board cg-board square.last-move { background: var(--board-mark); }
+.coach-board cg-board square.selected { background: var(--board-select); }
 .coach-board cg-board square.move-dest { background: radial-gradient(circle, var(--board-dest) 17%, var(--board-dest-halo) 18% 22%, var(--transparent) 24%); }
 .coach-board cg-board square.oc.move-dest { background: radial-gradient(circle, var(--transparent) 56%, var(--board-dest) 58% 66%, var(--board-dest-halo) 67% 69%, var(--transparent) 71%); }
 .coach-board cg-board square.last-move.move-dest { background-color: var(--board-mark); }

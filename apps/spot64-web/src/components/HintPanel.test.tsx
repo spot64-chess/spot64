@@ -55,6 +55,22 @@ describe('HintPanel', () => {
     expect(request).toHaveBeenCalledWith({ player_id: 'p', fen, step: 1 });
   });
 
+  it('keeps the marks on the board when the next hint is words alone', async () => {
+    const marks = [squareHighlight('highlight_square', 'Inspect', 'e2')];
+    vi.spyOn(ApiClient, 'getPositionInsight')
+      .mockResolvedValueOnce({ step: 1, text: 'What do you notice?', visualizations: marks })
+      .mockResolvedValueOnce({ step: 2, text: 'Look for a stronger move.', motif: 'engine preference', piece: 'pawn', square: 'e2', targets: [], visualizations: [] });
+    const onPreview = vi.fn();
+    render(<HintPanel playerId="p" fen={fen} onPreview={onPreview} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
+    await screen.findByText('What do you notice?');
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
+    await screen.findByText('Look for a stronger move.');
+    expect(onPreview).toHaveBeenLastCalledWith({ sourceFen: fen, fen, visualizations: marks });
+    fireEvent.click(screen.getByRole('button', { name: 'Close hints' }));
+    expect(onPreview).toHaveBeenLastCalledWith(null);
+  });
+
   it('discards a delayed response when the session changes at the same FEN', async () => {
     const { promise, resolve } = Promise.withResolvers<InsightStep>();
     vi.spyOn(ApiClient, 'getPositionInsight').mockReturnValue(promise);

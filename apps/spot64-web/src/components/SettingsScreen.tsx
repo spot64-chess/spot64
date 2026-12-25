@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { APPEARANCE_STORAGE_KEY, applyAppearance, readAppearance, type Appearance } from '../appearance';
-import { applyBoardAppearance, BOARD_THEME_OPTIONS, GLIDE_OPTIONS, PIECE_SET_OPTIONS, PROMOTION_PICKER_OPTIONS, pieceImage, readBoardAppearance, readGlide, readPromotionPicker, saveBoardChoice, saveGlide, savePromotionPicker } from '../boardAppearance';
+import { applyBoardAppearance, BOARD_THEME_OPTIONS, PIECE_SET_OPTIONS, pieceImage, readBoardAppearance, readPieceSlide, saveBoardChoice, savePieceSlide } from '../boardAppearance';
 import { readBoardSounds, saveBoardSounds } from '../boardSounds';
 import { readHealthPanel, saveHealthPanel } from '../healthPanel';
 import { NOTATION_SIZES, readNotationStyle, saveNotationStyle, type NotationStyle } from '../notationStyle';
@@ -62,10 +62,9 @@ function SettingsBoard() {
   const [appearance, setAppearance] = useState<Appearance>(readAppearance);
   const [board, setBoard] = useState(readBoardAppearance);
   const [sounds, setSounds] = useState(readBoardSounds);
-  const [glide, setGlide] = useState(readGlide);
+  const [slide, setSlide] = useState(readPieceSlide);
   const [notation, setNotation] = useState(readNotationStyle);
   const [healthPanel, setHealthPanel] = useState(readHealthPanel);
-  const [promotion, setPromotion] = useState(readPromotionPicker);
   const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(() => new Set());
 
   useEffect(() => { applyBoardAppearance(board); }, [board]);
@@ -131,17 +130,17 @@ function SettingsBoard() {
         saved('sounds', saveBoardSounds(event.target.checked));
       }} />
     } />
+    <SettingRow title="Slide pieces" note={note('slide', 'Reduced motion on your device also turns this off.')} control={
+      <input type="checkbox" aria-label="Slide pieces" checked={slide} onChange={event => {
+        setSlide(event.target.checked);
+        saved('slide', savePieceSlide(event.target.checked));
+      }} />
+    } />
     <SettingRow title="Position health panel" note={note('health', 'See position meters beside the board.')} control={
       <input type="checkbox" aria-label="Position health panel" checked={healthPanel} onChange={event => {
         setHealthPanel(event.target.checked);
         saved('health', saveHealthPanel(event.target.checked));
       }} data-testid="health-panel-setting" />
-    } />
-    <SettingRow title="Glide speed" note={note('glide', 'Reduced motion on your device turns off the glide.')} control={
-      <SegmentedControl className="settings-segmented" label="Glide speed" value={glide} options={GLIDE_OPTIONS} onChange={next => { setGlide(next); saved('glide', saveGlide(next)); }} />
-    } />
-    <SettingRow title="Promotion picker" note={note('promotion', 'Choose from a row or column when your pawn promotes.')} control={
-      <SegmentedControl className="settings-segmented" label="Promotion picker" value={promotion} options={PROMOTION_PICKER_OPTIONS} onChange={next => { setPromotion(next); saved('promotion', savePromotionPicker(next)); }} />
     } />
   </Group>;
 }

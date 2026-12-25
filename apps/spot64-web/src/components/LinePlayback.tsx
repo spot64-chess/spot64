@@ -1,3 +1,4 @@
+import { useLineKeys } from './useLineKeys';
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { activeLinePlayback, claimLinePlayback, releaseLinePlayback, subscribeLinePlayback } from './activeLinePlayback';
 import { playbackFrames, type PlaybackFrame } from './playbackFrames';
@@ -129,6 +130,7 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
   }, [playing, step, frames, last, active, mine, reducedMotion]);
 
   const shown = active && mine && step !== null ? frames[step] : null;
+  useLineKeys(last, shown?.step ?? 0, next => { setPlaying(false); go(next); }, shown !== null && !!board, board);
   const fixed = shown !== null;
   // On a phone the active bar is fixed at the foot of the window: the page gets the same room at its end,
   // so the bar never covers the page's last controls.

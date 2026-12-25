@@ -55,6 +55,13 @@ describe('owned repertoire study', () => {
     expect(screen.getByText('d4: White pawn')).toBeInTheDocument();
     expect(screen.getByText('f6: Black knight')).toBeInTheDocument();
     expect(screen.queryByText('e5: Black pawn')).not.toBeInTheDocument();
+    const bar = within(screen.getByRole('group', { name: 'Replay controls' }));
+    fireEvent.click(bar.getByRole('button', { name: 'First' }));
+    const next = bar.getByRole('button', { name: 'Next' });
+    next.focus();
+    fireEvent.click(next);
+    expect(screen.getByText('e4: White pawn')).toBeInTheDocument();
+    expect(next).toHaveFocus();
     expect(JSON.stringify(saved.tree)).toBe(before);
     expect(RepertoireApi.review).not.toHaveBeenCalled();
   });
