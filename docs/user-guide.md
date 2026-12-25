@@ -42,13 +42,13 @@ The desktop app opens on the **Play** board the first time, without asking for a
 
 `logs/server.log`, the database backups and the temporary puzzle downloads live under the same directory. Keep the app's local storage to retain your player token; on Linux it is in the same directory, in `localstorage/`, and on Windows it is in `%LOCALAPPDATA%\org.spot64.desktop\EBWebView`. The shell uses a fixed origin, so a different server port does not sign you out. Data from the older desktop app is not migrated.
 
-Puzzles and **Settings → Puzzle library** offer **Download puzzles** and **Choose a file…**. Progress and Cancel stay available while navigating. Puzzle downloads always require a click.
+Puzzles and **Settings → Puzzle library** offer **Download puzzles** and **Choose a file…**. Return there to check or cancel an import. Puzzle downloads always require a click.
 
 **Settings → Endgame tables** offers an optional [five-piece download](#endgame-tables). Positions with up to four pieces are already included.
 
 The desktop window cannot shrink below 960 logical pixels wide. Navigation stays on the left, including when zooming; bottom navigation is reserved for narrow browser windows. The chevron button under the Spot64 logo toggles the sidebar: **Expand sidebar** reveals button labels and **Collapse sidebar** returns to icons; hovering shows which one it does. In compact windows, labels open over the content without shrinking the board; Escape, the backdrop, or a navigation selection closes the drawer. Wide windows remember your expanded/collapsed preference.
 
-An empty puzzle library shows setup across the main content area instead of reserving space for a board. During practice, the board and current-puzzle controls share a bounded workspace; results and hints stay beside the board. **Daily puzzle practice** shows daily progress with the solve streak as one line in it; selection, streak and rating explanations are in expandable sections. Import and update activity icons in the compact sidebar open the corresponding Settings panel.
+An empty puzzle library shows setup across the main content area. During practice, the board and current-puzzle controls share a workspace.
 
 ### Board appearance
 
@@ -89,7 +89,7 @@ In the desktop app, open **Settings → Updates** to **Check for updates** or re
 
 **Get Preview builds** is off by default. Stable builds are tested on every platform before release, usually every few weeks. Preview brings the newest features, usually every day or two. Your data is backed up before every update. Changing this choice checks the selected channel immediately. When you switch back to Stable, Spot64 stays on your installed Preview version until a newer Stable release is available. Both checkboxes are saved across launches.
 
-Update progress is pushed directly from the native updater to the panel and sidebar; changing screens does not stop an update or create another progress poll.
+You can leave **Settings → Updates** while an update downloads. Return there to check its progress.
 
 If checking, downloading or installation fails, the Updates panel explains the failure and offers **Retry**. Linux `.deb` installs cannot self-update; choose **Download Spot64** in the panel to open the release page, then install the newer package. A read-only installation or macOS App Translocation also shows an explanation and a download link. On macOS, move the app to a writable Applications folder and launch it there.
 
@@ -107,13 +107,26 @@ Spot64 opens on **Play** the first time. Select **Start game** to play the level
 
 If Spot64 says it can’t find your saved player here, choose **Try again** to check again or **Start as a new player** to open Play with a new player.
 
-Returning visits open **Today**, unless you open a link to another screen. **Your next step** links to useful play or practice, followed by your latest game and progress. Puzzle practice, skills, recurring patterns and daily goals appear only when there is something to show. **Skills to practise** names your three most frequent mistakes and in how many of your last analysed games each was found. The navigation groups game history and **Import games** under **Review**, daily lessons under **Train**, and Opening Explorer and Famous Games under **Library**, which also links to Import games. **Profile** counts the mistakes found in your last games and links to the moves; **Coach** opens the existing linked-student dashboard. The shell follows your system's light or dark colour scheme.
+Returning visits open **Today**, unless you open a link to another screen. **Your next step** links to useful play or practice, followed by your latest game and progress. Puzzle practice, skills, recurring patterns and daily goals appear only when there is something to show. **Skills to practise** names your three most frequent mistakes and in how many of your last analysed games each was found. The shell follows your system's light or dark colour scheme.
+
+### Where things are
+
+The desktop sidebar and phone bar offer the same six places.
+
+| Place | What opens there |
+| --- | --- |
+| **Today** | Your next step, recent games and **Your progress** |
+| **Play** | Play a game against the bot |
+| **Review** | Open a saved game, **Analyse a position** or **Import games** |
+| **Train** | Practise lessons or open **Library** for openings, repertoires, famous games, lesson packs and Foundations |
+| **Puzzles** | Solve puzzles or download the puzzle library on desktop |
+| **Settings** | Change the app, check downloads and updates, manage your record or open **Coach** |
 
 Screen code loads when you first visit that screen. A loading status keeps navigation available, and a failed screen download offers **Reload screen**. Browser installs cache visited screen code for offline reuse rather than downloading every screen at startup; an uncached screen needs a connection. Cached code does not make live server operations available offline.
 
 ## Read your strength record
 
-Profile's **Your ratings** shows your puzzle rating and your results against the bot.
+Under **Today → Your progress**, **Your ratings** shows your puzzle rating and results against the bot.
 **Each rated puzzle** shows what changed in your rating.
 Bot results count finished games from the normal starting position, without coach mode or hints.
 Coach shows ratings for students who share their progress.
@@ -127,7 +140,7 @@ Coach shows ratings for students who share their progress.
 - Submit a legal move with Enter or the submit button. Illegal/ambiguous input announces an error without spending a server attempt. Promotion without a UCI piece suffix opens the promotion picker on the board with focus on the queen; the arrow keys move between the pieces, and Escape takes the move back without playing, so you can correct the entry. Input stays unavailable during opponent turns, pending requests, promotion and read-only replay/line previews. Pointer drag and source/destination taps remain available.
 - Hints announce their revealed step. Candidate previews are study-only: return to the game position before moving. **Close hints** or Escape inside the hint panel clears the preview and restores the Hint control. Lesson hints and server feedback are announced separately from graphical annotations; arrows/highlights have coordinate-based text equivalents.
 - In Review, use the move list, replay buttons or graph. Press Enter or Space to select a graph point. **Retry** opens the position before the move. Close it with **Close retry**, **Finish retry** or Escape. Focus returns to **Retry**, or to the review heading if no tries remain. In Import, closing a retry returns focus to its **Review** button. In Famous Games, use the separate prediction field to enter a move.
-- These controls cover Play, Review/owned analysis, free Analysis, Daily Training, Puzzles, Opening Explorer, Your repertoires and Famous games. Today, Library, Import, Profile and Coach use the same navigation, labels, focus and responsive shell. At narrow widths/zoom controls and text reflow rather than requiring horizontal scrolling in the document or main area; the two-dimensional board fits its container. Reduced-motion preference disables decorative animation/transitions.
+- These controls cover Play, Review/owned analysis, free Analysis, Daily Training, Puzzles, Opening Explorer, Your repertoires and Famous games. Today, Library, Import, Your progress and Coach use the same navigation, labels, focus and responsive shell. At narrow widths/zoom controls and text reflow rather than requiring horizontal scrolling in the document or main area; the two-dimensional board fits its container. Reduced-motion preference disables decorative animation/transitions.
 
 **Acceptance limits:** WCAG 2.2 AA is the target across shipped routes, not a certification. The human macOS Safari/VoiceOver position, move, promotion, hint, review and puzzle pass is **pending owner observation**. Keyboard/role-name and emulated touch/reflow checks do not substitute for that pass or establish support for every screen reader, real iPhone or browser. Record actual OS/Safari/VoiceOver versions and results before treating assistive-technology acceptance as complete; no unavailable AT results are claimed.
 
@@ -203,7 +216,7 @@ Run `uv run python -m spot64.learning.evaluation.hint_coverage` to report tactic
 
 ## Import and analyse a PGN
 
-1. Open **Review → Import games** (or **Library → Import games**).
+1. Open **Review → Import games**.
 2. Paste a game or choose a PGN file. Choose **Your side** and select **Import PGN**. If the game is already saved, choose **Open the saved game**.
 3. Open **Review** and select the game. Choose **Analyse game** if the button appears.
 4. Import shows how many games you added and lists **Your mistakes** when they are ready. In Review, you can replay the game while the move list and graph fill in.
@@ -270,11 +283,11 @@ When a saved lesson's explanation is visible, choose **Show on the board** next 
 
 Select **Safe or blunder** to choose between the move you actually played and a good move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. The three-try limit is shared with other training modes. Spot64 offers the drill only when the endgame tables or saved engine analysis can show that your game move was worse. It does not start a new engine search to find a drill. Already-exhausted, retired, unsupported or ambiguous positions are not offered.
 
-Open **Profile** after completing an attempt. **Your skills** shows how often each mistake happens in **100 of your own moves**, with a likely range and the number of moves and games counted. **Where … showed up** links to the newest moves behind each figure and opens the game at that move. Skills you've practised or seen in older games appear below the counts without a number.
+Open **Today → Your progress** after completing an attempt. **Your skills** shows how often each mistake happens in **100 of your own moves**, with a likely range and the number of moves and games counted. **Where … showed up** links to the newest moves behind each figure and opens the game at that move. Skills you've practised or seen in older games appear below the counts without a number.
 
 ### What you know
 
-On **Profile**, open an idea under **What you know** to see its results separately: mistakes per 100 moves in your games, first tries at lessons from your games, and first tries at new puzzles. Part of an idea has its own line. Evidence shared by several ideas is named without a figure.
+Under **Today → Your progress**, open an idea in **What you know** to see its results separately: mistakes per 100 moves in your games, first tries at lessons from your games, and first tries at new puzzles. Part of an idea has its own line. Evidence shared by several ideas is named without a figure.
 
 **Good moves** shows checked moves from your games and opens them in Review. **Ideas to practise** lists ideas with no results yet.
 
@@ -296,7 +309,7 @@ Pattern practice tries available same-code **Your mistakes** retries, then a map
 
 ### Before and after practice
 
-On **Profile**, the **Before and after practice** section compares saved online
+Under **Today → Your progress**, the **Before and after practice** section compares saved online
 games around your first completed, server-verified lesson or mapped puzzle attempt
 for each currently trusted pattern. Incorrect completed attempts count as training;
 starts, abandoned puzzles and client-reported success do not. Resetting learning
@@ -353,7 +366,7 @@ you intend to share it. A failed download can be retried without leaving Setting
 
 ## Study the foundations
 
-Open **Foundations** from **Train** or **Library**. Each unit shows the ideas it teaches and which earlier units build toward it. Start anywhere: earlier units are advice, not requirements. The first time you open the path, and again when an update brings a new version of it, Spot64 checks its positions with the engine on your computer. That can take a few minutes; the screen shows how many are done, and pages and checkpoints open when all are. If a mistake keeps appearing in your games, the path may suggest a related unit. **Profile** links to that same unit beside your recurring pattern.
+Open **Train → Library → Foundations**. Each unit shows the ideas it teaches and which earlier units build toward it. Start anywhere: earlier units are advice, not requirements. The first time you open the path, and again when an update brings a new version of it, Spot64 checks its positions with the engine on your computer. That can take a few minutes; the screen shows how many are done, and pages and checkpoints open when all are. If a mistake keeps appearing in your games, the path may suggest a related unit. **Today → Your progress** links to that unit beside your recurring pattern.
 
 Read the introduction and play the guided example. Choose **Start checkpoint** when the positions are ready. There are no hints, and your first move in each position counts. After you move, you can see the accepted answers and a reply when there is one. If you leave, **Resume checkpoint** takes you to the next unanswered position.
 
@@ -508,9 +521,9 @@ docker exec <container> spot64-cli puzzles import --download --json
 
 In the desktop app, choose **Download puzzles** in **Puzzles** or **Settings → Puzzle library**. It downloads the Lichess CC0 database, about 310 MB. You can see how much has downloaded and how many puzzles have been added.
 
-Select **Choose a file…** to import a local `.csv.zst` file. Keep the file compressed. The sidebar shows progress when you leave the page. Choose **Cancel download** or **Cancel import** to stop before the puzzles are saved. When you see **Puzzles ready.**, choose **Start puzzles**. The app never deletes a file you choose.
+Select **Choose a file…** to import a local `.csv.zst` file. Keep the file compressed. Return to **Settings → Puzzle library** to check progress. Choose **Cancel download** or **Cancel import** to stop before the puzzles are saved. When you see **Puzzles ready.**, choose **Start puzzles**. The app never deletes a file you choose.
 
-Import progress is pushed from the server and remains visible in the sidebar across navigation. A disconnected stream or too many concurrent listeners does not stop the import. While an import is running or cancelling, select **Reconnect to import progress** after a stream error to see the latest state without starting another import or sending another cancellation. Reloading also reads the current job state.
+An import carries on if you leave. Check its progress or result in **Settings → Puzzle library**. If progress stops updating, select **Reconnect to import progress**. Reconnecting does not start or cancel the import.
 
 `--download` saves the **entire** compressed Lichess CC0 database before importing any rows. Its size changes over time; this is not a small filtered download. Allow space for
 the complete file and a temporary replacement when downloading again. Interrupted downloads
@@ -636,12 +649,10 @@ historical awards under new policy or refreshed catalog ratings.
 
 In **Your mistakes**, **Show on the board** previews the line. **Return to game** restores the selected position.
 
-- **Review → Your games** lists player-owned played and imported games. Every game has an analysis deep link.
-- **Review → Analysis board** distinguishes a game that has not been analysed, an analysis in progress or failed, and an analysed game with per-move review. A move can have a review score without a trusted lesson.
-- **Library → Opening Explorer** teaches the curated opening families with board-checked missions (see [Explore an opening](#explore-an-opening)). **Library → Your repertoires** holds your [saved repertoires](#practise-a-repertoire).
-- **Library → Famous games** lets you guess the moves of historical games (see [Study a famous game](#study-a-famous-game)). Recording a guess requires the studying player's bearer token; another player cannot submit attempts or change that player's skills.
-- In **Library → Community lesson packs**, choose **Add a lesson pack file**. Choose **Read** followed by a page title, or **Open** followed by a lesson title. Choose **Back to lesson packs** to return to the list. Open **Pack details** and choose **Save pack file** to keep a copy. Player archives do not include these packs. See the [lesson pack guide](lesson-packs.md).
-- **Coach** lists the students who share their progress with you, one row each with their most frequent mistake in their last 20 analysed games, recurring pattern and puzzle rating. Open a student to see their skills, recurring pattern, ratings and **Before and after practice**. Open **Read the notes** for game and practice notes. **Back to all students** (or the browser's Back) returns to the list. **Your coach code** is what a student enters to share with you.
+- **Review** lists your played and imported games. Open a game to review its moves or choose **Analyse a position** to study without selecting a game.
+- In **Train → Library**, use **Opening Explorer** to study openings, **Your repertoires** to practise your lines, or **Famous games** to guess the moves of historical games.
+- In **Train → Library → Community lesson packs**, choose **Add a lesson pack file**. Choose **Read** followed by a page title, or **Open** followed by a lesson title. Choose **Back to lesson packs** to return to the list. Open **Pack details** and choose **Save pack file** to keep a copy. Player archives do not include these packs. See the [lesson pack guide](lesson-packs.md).
+- **Settings → Coach** lists the students who share their progress with you, with their most frequent mistake, recurring pattern and puzzle rating. Open a student to read their progress or choose **Read the notes**. **Back to all students** returns to the list. **Your coach code** is what a student enters to share with you.
 
 ### Share with a coach
 
@@ -653,21 +664,21 @@ Deleting your data ends sharing both ways: your coaches lose access to you, and 
 
 ### Practise a repertoire
 
-Open **Library → Your repertoires**. Under **Add a repertoire**, paste the lines you play as PGN or choose a PGN file, then select **Add repertoire**; side lines (variations) are kept. Each saved repertoire says how many of its positions you have practised and how many are due ("3 of 6 positions practised, 2 due now"); a position at the end of a line has nothing to practise and is not counted. Select a repertoire to browse its lines, then choose **Practise this position** or **Practise next due** and play the move for the side to move. One of your saved moves advances that position's review schedule; a different legal move counts as a miss, and the position comes back sooner.
+Open **Train → Library → Your repertoires**. Under **Add a repertoire**, paste the lines you play as PGN or choose a PGN file, then select **Add repertoire**; side lines (variations) are kept. Each saved repertoire says how many of its positions you have practised and how many are due ("3 of 6 positions practised, 2 due now"); a position at the end of a line has nothing to practise and is not counted. Select a repertoire to browse its lines, then choose **Practise this position** or **Practise next due** and play the move for the side to move. One of your saved moves advances that position's review schedule; a different legal move counts as a miss, and the position comes back sooner.
 
 With a repertoire selected, choose **Compare with your games** to see where your imported games left your lines. Choose **Practise before Nf3**, for example, to open the position before that move.
 
 ### Explore an opening
 
-Open **Library → Opening Explorer** and choose an opening. Continue with your own moves for both sides and try its missions. The panel shows **Mission met.** or **Not yet:** followed by the task. **Back to the start of the line** plays the opening line again. If you see **Connect to check your moves.**, reconnect and choose **Try again**.
+Open **Train → Library → Opening Explorer** and choose an opening. Continue with your own moves for both sides and try its missions. The panel shows **Mission met.** or **Not yet:** followed by the task. **Back to the start of the line** plays the opening line again. If you see **Connect to check your moves.**, reconnect and choose **Try again**.
 
 ### Study a famous game
 
-Open **Library → Famous games** and choose a game. Play the move you think the player made. Choose **Show hint** or **Next hint** for help, or **Show the move** to see the answer. If your move differs, you can compare it with the game move. Choose **Next question** to move on or **Play on from here** to play the bot from the board.
+Open **Train → Library → Famous games** and choose a game. Play the move you think the player made. Choose **Show hint** or **Next hint** for help, or **Show the move** to see the answer. If your move differs, you can compare it with the game move. Choose **Next question** to move on or **Play on from here** to play the bot from the board.
 
 ### Free analysis and variations
 
-Open **Review → Analysis board** without selecting an owned game to study a position freely. Enter moves on the board or with **Move (UCI or SAN)**. The board takes the height of the window, with the engine lines and the moves beside it. The engine evaluates the current selected position and shows up to three legal continuations. Scores are always from White's perspective: positive favours White, negative favours Black, and **M** indicates mate. Select any move in an engine line to play the entire prefix through that move, not just its final move. With the keyboard, each engine line is one Tab stop; the left and right arrow keys, **Home** and **End** move along its moves.
+Open **Review → Analyse a position** to study a position freely. Enter moves on the board or with **Move (UCI or SAN)**. The board takes the height of the window, with the engine lines and the moves beside it. The engine evaluates the current selected position and shows up to three legal continuations. Scores are always from White's perspective: positive favours White, negative favours Black, and **M** indicates mate. Select any move in an engine line to play the entire prefix through that move, not just its final move. With the keyboard, each engine line is one Tab stop; the left and right arrow keys, **Home** and **End** move along its moves.
 
 The line under the board says where you are and what the engine thinks, in plain words: for example "After 3. Bb5. Black to move. White is slightly better (+0.35)." Under 0.5 pawns either way the position is about equal; up to 1.5 one side is slightly better, up to 3 better, and beyond that winning. A forced mate reads "White can force mate in 2", and an ended game reads, for example, "Checkmate. White wins."
 
@@ -776,7 +787,7 @@ Hints, **Explain my move**, **Explain lines** and lessons with a line show the l
 
 ### Delete games
 
-To remove a saved game, open it in **Review** and choose **Delete game…**. To remove several, select them in Your Games, then choose **Delete selected games**. Choose **Permanently delete** to confirm or **Cancel** to keep them.
+To remove a saved game, open it in **Review** and choose **Delete game…**. To remove several, select them in **Review**, then choose **Delete selected games**. Choose **Permanently delete** to confirm or **Cancel** to keep them.
 
 Deletion is permanent and all selected games are removed together or none are. Spot64 removes their analyses and analysis jobs, diagnoses, lesson opportunities, game-specific attempts and review schedules, profile observations and pattern evidence. Content also used by remaining games or puzzles is kept. Profile, pattern and strength figures are recalculated without the removed games; deleted games and their lessons no longer appear in Review, Today, Train, Profile or new coach packets.
 
@@ -824,7 +835,7 @@ No result in Spot64 proves that it improves over-the-board chess performance; th
 
 Puzzle downloads contact Lichess only after **Download puzzles** is selected. The host receives normal connection information such as your IP address; Spot64 does not send games, player tokens or progress. A desktop app that can update itself checks GitHub Releases ten seconds after launch and every 24 hours when **Automatically check for updates** is on. With it off, it contacts GitHub for updates only when you manually check for updates, download an available update or change channels. **Get Preview builds** selects the Preview feed instead of the Stable feed. These requests carry only normal connection information. Linux `.deb`, read-only or macOS App Translocation installations, and browser and container installs never check for updates.
 
-In **Review → Import games** (also **Library → Import games**, or the button on an empty Review screen), choose **Lichess** or **Chess.com**, enter the public username and a whole-number count from 1 to 50, then select **Import online games**. The result shows how many games were added, how many you already had and how many were skipped because they are not standard chess. **Review** opens a new game. You can also paste a PGN and pick your side.
+In **Review → Import games**, choose **Lichess** or **Chess.com**, enter the public username and a whole-number count from 1 to 50, then select **Import online games**. The result shows how many games were added, how many you already had and how many were skipped because they are not standard chess. **Review** opens a new game. You can also paste a PGN and pick your side.
 
 Online game import contacts only `https://lichess.org/api/games/user/{username}` or `https://api.chess.com/pub/player/{username}/games/…`, server-side and **only on explicit online form submission**. Opening Import, typing, changing the source or fetching the local player profile does not contact these hosts. The local API receives your selected source, public username and requested count; the selected host receives that username and public-game requests (with the count used to bound retrieval), plus normal connection information such as your IP address. Your Spot64 player token, progress and local games are not sent upstream. Only standard public games are imported: no OAuth, private games or background sync.
 
@@ -849,7 +860,7 @@ All player-reachable game, play-session, position, analysis-job, and lesson-atte
 
 Only the app or browser that saved a player archive can restore it, because it keeps the access key that proves the archive is yours. Clearing the browser's stored data removes that key. If the archive is of another player whose key this app has, Spot64 asks before it switches to that player; save an archive of the current player first, because restoring it is the way back.
 
-Restoring accepts a player archive of up to 256 MiB and a training record of up to 64 MiB. A larger player archive is still saved in full, with a notice that it cannot be restored as it is. When a file is refused, Spot64 says why and changes nothing. Player archives do not include lesson pack files; save those from **Library → Community lesson packs**. Keep the files private, like your games.
+Restoring accepts a player archive of up to 256 MiB and a training record of up to 64 MiB. A larger player archive is still saved in full, with a notice that it cannot be restored as it is. When a file is refused, Spot64 says why and changes nothing. Player archives do not include lesson pack files; save those from **Train → Library → Community lesson packs**. Keep the files private, like your games.
 
 ### File formats and the API
 
@@ -868,7 +879,7 @@ The generated API reference at `http://127.0.0.1:8001/docs` documents browser/so
 3. Navigate to **Review** and back; confirm the active session resumes.
 4. Resign; confirm the game becomes visible in history and completes analysis.
 5. Import the hanging-queen PGN above, analyse it, and check that **Your mistakes** lists the queen move.
-6. Complete its Daily Training lesson with an accepted move; confirm **Correct** and recorded success, and that **Profile** names the skill.
+6. Complete its Daily Training lesson with an accepted move; confirm **Correct** and recorded success, and that **Today → Your progress** names the skill.
 7. Start a coach-mode game, make a diagnosed tactical error, complete the interruption, and confirm the profile updates.
 8. Run the full local gate:
 

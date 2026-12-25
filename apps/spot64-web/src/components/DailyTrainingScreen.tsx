@@ -13,8 +13,7 @@ import { hintsByLevel } from '../utils/lessonHints';
 import { endgameAttemptFeedback } from '../utils/endgameAttemptFeedback';
 import { BoardWithPanel } from './Layout';
 import { Button, EmptyState, LoadingLine, Panel } from './Primitives';
-import { FOUNDATIONS_ROUTE } from '../foundationsRoute';
-import { betterMoveTask, FOUNDATIONS_DESCRIPTION, FOUNDATIONS_TITLE, lessonCondition } from '../labels';
+import { betterMoveTask, lessonCondition } from '../labels';
 import './Study.css';
 import './WorkingScreens.css';
 
@@ -152,7 +151,10 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     resetLesson();
   };
   const renderScreen = (content: React.ReactNode) => <div className="daily-training-screen working-screen">
-    <h1 ref={heading} tabIndex={-1}>Train</h1>
+    <header className="place-heading">
+      <h1 ref={heading} tabIndex={-1}>Train</h1>
+      <AppLink path="/library" onNavigate={onNavigate}>Library</AppLink>
+    </header>
     <div role="group" aria-label="Training mode" className="mode-rail">
       <Button aria-pressed={mode === 'review'} disabled={submitting || mode === 'review'}
         onClick={() => loadSession('review')}>Find a move</Button>
@@ -160,11 +162,6 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
         onClick={() => loadSession('safe_or_blunder')}>Safe or blunder</Button>
     </div>
     {content}
-    {loading ? null : <div className="study-cards">
-      <AppLink className="study-card" path={FOUNDATIONS_ROUTE} onNavigate={onNavigate} aria-label={FOUNDATIONS_TITLE} aria-describedby="train-foundations">
-        <strong>{FOUNDATIONS_TITLE}</strong><span id="train-foundations">{FOUNDATIONS_DESCRIPTION}</span>
-      </AppLink>
-    </div>}
   </div>;
 
   if (loading) return renderScreen(<LoadingLine data-testid="loading-indicator">Loading your training…</LoadingLine>);

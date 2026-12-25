@@ -88,27 +88,14 @@ for (const width of [1280, 390]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await testInfo.attach(`today-${width}-${colorScheme}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
       const nav = page.getByRole('navigation', { name: 'Main navigation' });
-      // A phone keeps four places in view; the others are behind More.
-      const phonePlaces = ['Today', 'Play', 'Review', 'Puzzles'];
-      const openPlace = async (label: string) => {
-        if (width < 768 && !phonePlaces.includes(label)) await nav.getByRole('button', { name: 'More', exact: true }).click();
-        await nav.getByRole('button', { name: label, exact: true }).click();
-      };
-      // On a phone, the visible sign of a place in the closed sheet is the More control.
-      const expectActive = async (label: string) => {
-        await expect(nav.getByRole('button', { name: label, exact: true, includeHidden: true })).toHaveAttribute('aria-current', 'page');
-        if (width >= 768) return;
-        const more = nav.getByRole('button', { name: 'More', exact: true });
-        await expect(more).toBeVisible();
-        await expect(more).toHaveAttribute('aria-expanded', 'false');
-        if (phonePlaces.includes(label)) await expect(more).not.toHaveAttribute('aria-current');
-        else await expect(more).toHaveAttribute('aria-current', 'true');
-      };
+      const openPlace = (label: string) => nav.getByRole('button', { name: label, exact: true }).click();
+      const expectActive = (label: string) => expect(nav.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-current', 'page');
       for (const [label, route, heading] of [
         ['Play', '/play', 'Play a bot'],
         ['Review', '/games', 'Your games'],
         ['Train', '/training', 'Train'],
-        ['Coach', '/coach', 'Coach'],
+        ['Puzzles', '/puzzles', 'Puzzles'],
+        ['Settings', '/settings', 'Settings'],
         ['Today', '/', 'Today'],
       ]) {
         await openPlace(label);
@@ -116,28 +103,32 @@ for (const width of [1280, 390]) {
         await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
         await expectActive(label);
       }
-      await openPlace('Profile');
+      await page.getByRole('link', { name: 'Your progress' }).click();
       await expect(page).toHaveURL('/profile');
       await expect(page.getByTestId('profile-screen')).toBeVisible();
-      await expectActive('Profile');
+      await expectActive('Today');
+      await openPlace('Settings');
+      await page.getByRole('link', { name: 'Coach', exact: true }).click();
+      await expect(page).toHaveURL('/coach');
+      await expectActive('Settings');
       for (const [label, route, heading] of [
         ['Opening Explorer', '/explorer', 'Opening Explorer'],
         ['Famous games', '/famous', 'Famous games'],
       ]) {
-        await openPlace('Library');
+        await openPlace('Train');
+        await page.getByRole('link', { name: 'Library', exact: true }).click();
         await page.getByRole('button', { name: label, exact: true }).click();
         await expect(page).toHaveURL(route);
         await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
-        await expectActive('Library');
+        await expectActive('Train');
       }
-      await openPlace('Library');
-      await page.getByRole('button', { name: 'Import games', exact: true }).click();
+      await openPlace('Review');
+      await page.getByRole('link', { name: 'Import games', exact: true }).click();
       await expect(page).toHaveURL('/import');
       await expect(page.getByTestId('pgn-import')).toBeVisible();
       await expectActive('Review');
-      await expect(page.getByRole('navigation', { name: 'Review navigation' }).getByRole('button', { name: 'Import games', exact: true })).toBeVisible();
-      await openPlace('Review');
-      await page.getByRole('button', { name: 'Analysis board', exact: true }).click();
+      await page.getByRole('main').getByRole('link', { name: 'Review', exact: true }).click();
+      await page.getByRole('link', { name: 'Analyse a position', exact: true }).click();
       await expect(page).toHaveURL('/analysis');
       await expect(page.getByRole('heading', { name: 'Analysis board' })).toBeVisible();
       await page.goto('/not-built');

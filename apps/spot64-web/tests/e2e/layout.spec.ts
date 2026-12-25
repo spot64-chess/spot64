@@ -172,7 +172,8 @@ for (const viewport of [{ width: 740, height: 360 }, { width: 900, height: 600 }
     const board = page.locator('.puzzles-screen .coach-board__frame');
     await expect(board).toBeVisible();
     const bounds = (await board.boundingBox())!;
-    const clearance = viewport.width < 768 ? 72 : 0;
+    const navigation = await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox();
+    const clearance = viewport.width < 768 ? navigation!.height : 0;
     expect(bounds.height).toBeLessThanOrEqual(viewport.height - clearance - 32);
     expect(Math.abs(bounds.width - bounds.height)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

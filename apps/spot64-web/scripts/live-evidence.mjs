@@ -97,7 +97,8 @@ try {
       }
       await expect(page.getByRole('status', { name: 'Puzzle progress', exact: true })).toContainText('Puzzle solved');
       state.puzzleSolved = true;
-      await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Profile', exact: true }).click();
+      await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Today', exact: true }).click();
+      await page.getByRole('link', { name: 'Your progress', exact: true }).click();
       await expect(page.getByTestId('profile-screen')).toBeVisible();
       await capture('profile');
       state.foreignHosts = [...foreignHosts];

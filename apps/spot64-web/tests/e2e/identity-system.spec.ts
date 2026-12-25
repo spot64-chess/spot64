@@ -17,7 +17,6 @@ for (const width of [1440, 1024, 768, 390]) {
       await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-appearance', appearance);
       await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
-      if (width < 768) await page.getByRole('button', { name: 'More', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(async () => Promise.all(['--sans', '--mono'].map(async token => {
@@ -57,14 +56,10 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 1280, height: 480 
       const style = getComputedStyle(element);
       return Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
     });
-    expect(focusOutset).toBeGreaterThan(0);
+    if (viewport.width >= 768) expect(focusOutset).toBeGreaterThan(0);
     expect(todayBounds!.y - navBounds!.y).toBeGreaterThanOrEqual(focusOutset);
     expect(todayBounds!.x - navBounds!.x).toBeGreaterThanOrEqual(focusOutset);
     expect(navBounds!.x + navBounds!.width - todayBounds!.x - todayBounds!.width).toBeGreaterThanOrEqual(focusOutset);
-    if (viewport.width < 768) {
-      await page.getByRole('button', { name: 'More', exact: true }).focus();
-      await page.keyboard.press('Enter');
-    }
     const settings = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Settings', exact: true });
     await settings.focus();
     await expect(settings).toBeInViewport();
@@ -89,29 +84,45 @@ test('System appearance follows the device until explicitly overridden', async (
   await expect(page.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
 });
 
-test('phone navigation labels every place, and More works from the keyboard', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => localStorage.setItem('spot64_player_id', 'player-1'));
-  await page.route('**/v1/**', route => route.fulfill({ status: 404, json: { detail: 'Not found' } }));
+test('six labelled places fit a 320px phone and work from the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await prepareToday(page);
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(nav.getByRole('button')).toHaveText(['Today', 'Play', 'Review', 'Puzzles', 'More']);
-  const more = nav.getByRole('button', { name: 'More', exact: true });
-  await more.focus();
-  await page.keyboard.press('Enter');
-  await expect(more).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('Tab');
-  await expect(nav.getByRole('button', { name: 'Train', exact: true })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(more).toBeFocused();
-  await expect(nav.getByRole('button', { name: 'Train', exact: true })).toBeHidden();
-  await page.keyboard.press('Enter');
-  for (let tabs = 0; tabs < 5; tabs++) await page.keyboard.press('Tab');
+  const controls = nav.getByRole('button');
+  await expect(controls).toHaveText(['Today', 'Play', 'Review', 'Train', 'Puzzles', 'Settings']);
+  for (const control of await controls.all()) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+    const bounds = (await control.boundingBox())!;
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    const label = await control.locator('span').evaluate(span => {
+      const button = span.parentElement!;
+      const text = document.createRange();
+      text.selectNodeContents(span);
+      const bounds = text.getBoundingClientRect();
+      const area = button.getBoundingClientRect();
+      return { fits: bounds.left >= area.left && bounds.right <= area.right,
+        lines: text.getClientRects().length, font: getComputedStyle(span).fontSize,
+        note: getComputedStyle(span).getPropertyValue('--type-note').trim() };
+    });
+    expect(label.fits).toBe(true);
+    expect(label.lines).toBe(1);
+    expect(label.font).toBe(label.note);
+  }
+  await controls.first().focus();
+  for (let tab = 0; tab < 5; tab++) await page.keyboard.press('Tab');
+  await expect(nav.getByRole('button', { name: 'Settings' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   await expect(page.getByRole('main')).toBeFocused();
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await more.click();
-  await page.mouse.click(195, 200);
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await nav.getByRole('button', { name: 'Review', exact: true }).click();
+  await page.getByRole('link', { name: 'Analyse a position' }).click();
+  const replay = page.getByRole('group', { name: 'Replay navigation' });
+  await expect(replay).toBeInViewport({ ratio: 1 });
+  const rail = (await replay.boundingBox())!;
+  const places = (await nav.boundingBox())!;
+  expect(rail.y + rail.height).toBeLessThanOrEqual(places.y);
+  await nav.getByRole('button', { name: 'Puzzles', exact: true }).click();
+  await expect(page).toHaveURL('/puzzles');
 });

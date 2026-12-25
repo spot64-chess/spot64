@@ -16,24 +16,18 @@
 .app-nav { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: var(--space-2) var(--space-3) var(--space-3) var(--space-2); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); }
 .app-nav button { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-3); width: 100%; text-align: left; background: var(--transparent); border-color: var(--transparent); box-shadow: none; }
 .app-nav > button { justify-content: center; padding-inline: var(--space-2); }
+.app-nav [data-update-available]::after { content: ''; position: absolute; inset-block-start: var(--space-2); inset-inline-end: var(--space-2); width: var(--space-2); height: var(--space-2); border-radius: 50%; background: var(--accent); }
 .app-nav button svg { flex: 0 0 20px; width: 20px; height: 20px; }
 .app-nav button:not([aria-current='page']) > svg { color: var(--muted); }
-.app-nav > button[data-starts-group] { margin-block-start: var(--space-4); }
-.app-nav > button[data-starts-group]::before { content: ''; position: absolute; inset: -10px 0 auto; height: 1px; background: var(--line); pointer-events: none; }
 .app-nav button[aria-current='page'] { color: var(--ink); background: var(--accent-soft); border-color: transparent; font-weight: 600; }
 .app-nav button[aria-current='page'] > :is(span, svg) { color: var(--ink); }
-.app-nav > .settings-link[data-starts-group] { margin-block-start: auto; }
-.app-nav > button:has(+ .settings-link) { margin-block-end: var(--space-4); }
 .app-nav :focus-visible { outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) {
   .app-nav button:hover:not(:disabled) { transform: none; }
   :is(.app-nav button:not([aria-current='page']), .sidebar-toggle):hover:not(:disabled) { background: var(--line); }
 }
-.app-shell[data-sidebar-expanded='false'] :where(.app-brand-name, .app-nav > button span, .puzzle-import-text) { display: none; }
+.app-shell[data-sidebar-expanded='false'] :where(.app-brand-name, .app-nav > button span) { display: none; }
 .app-shell[data-sidebar-expanded='true'] .app-nav > button { justify-content: flex-start; padding-inline: var(--space-3); }
-.puzzle-import-foot { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control); padding: var(--space-2); font-size: var(--type-note); color: var(--muted); text-decoration: none; border-radius: var(--radius); overflow-wrap: anywhere; }
-.puzzle-import-foot svg { flex: 0 0 20px; width: 20px; height: 20px; }
-.app-shell[data-sidebar-expanded='true'] .puzzle-import-foot { justify-content: flex-start; }
 .sidebar-backdrop { position: fixed; inset: 0; background: var(--scrim); z-index: 6; }
 .app-shell[data-drawer-open='true'] .app-sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar-expanded); box-shadow: var(--shadow); z-index: 7; }
 /* Page: one centred canvas. A screen narrower than the canvas stands in its middle. */
@@ -59,15 +53,16 @@
 @media (min-width: 960px) {
   :is([data-board-anchor], [aria-controls]:has(+ [data-board-anchor])) { scroll-margin-block-start: var(--space-4); }
 }
-/* Review page selector. */
-.section-nav { display: flex; width: fit-content; max-width: 100%; margin: 0 auto var(--space-4); padding: var(--space-1); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.section-nav button { flex: 0 1 auto; padding: var(--space-1) var(--space-4); background: var(--transparent); border: 0; border-radius: var(--radius); box-shadow: none; text-align: center; line-height: 1.25; }
-.section-nav button[aria-current] { color: var(--ink); background: var(--accent-soft); font-weight: 600; }
-.section-nav :focus-visible { outline-offset: -3px; }
-@media (hover: hover) and (pointer: fine) {
-  .section-nav button:hover { transform: none; }
-  .section-nav button:hover:not([aria-current]) { background: var(--line); }
+.page-parent { display: inline-flex; align-items: center; min-height: var(--control); }
+@media (min-width: 960px) {
+  /* Put the return link beside the existing page heading, not above the board. */
+  .app-canvas:has(> .page-parent) { position: relative; }
+  .app-canvas > .page-parent { position: absolute; inset-block-start: 0; inset-inline-end: 0; z-index: 2; }
+  .app-canvas:has(> .page-parent) > * > :is(header, h1) { padding-inline-end: calc(var(--space-8) * 2); }
 }
+.place-heading, .working-screen > .place-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.place-heading > a { display: inline-flex; align-items: center; min-height: var(--space-6); }
+.app-shell[data-viewport='phone'] .place-heading > a { min-height: var(--control); }
 .today-panels[data-paired-progress='false'] > .stats-strip { grid-column: 1 / -1; }
 .today-panels[data-paired-progress='true'] > .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .today-panels[data-paired-progress='true'] > .stats-strip > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -79,8 +74,14 @@
    The phone frame follows data-viewport for the same reason. */
 .app-shell[data-viewport='wide'][data-sidebar-expanded='true'] { --sidebar-width: var(--sidebar-expanded); }
 
-/* Phone: a slim brand strip above and five labelled places at the foot. */
-:root:has(.app-shell[data-viewport='phone']) { --page-padding: var(--space-3); --shell-clearance: calc(72px + env(safe-area-inset-bottom)); }
+/* Phone: the same places at the foot, clear of the home indicator. */
+:root:has(.app-shell[data-viewport='phone']) {
+  --page-padding: var(--space-3);
+  --phone-navigation: calc(56px + env(safe-area-inset-bottom));
+  --phone-board-controls: 56px;
+  --shell-clearance: var(--phone-navigation);
+}
+:root:has(.app-shell[data-viewport='phone'] :is(.play-dock, .replay-rail):not([hidden], [hidden] *)) { --shell-clearance: calc(var(--phone-navigation) + var(--phone-board-controls)); }
 .app-shell[data-viewport='phone'] { display: block; }
 .app-shell[data-viewport='phone'] :is(.app-sidebar-slot, .app-sidebar) { display: contents; }
 .app-shell[data-viewport='phone'] .app-header { display: block; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); background: var(--surface); }
@@ -88,33 +89,17 @@
 .app-shell[data-viewport='phone'] .app-brand { gap: var(--space-2); font-size: var(--type-body); }
 .app-shell[data-viewport='phone'] .app-brand-name { display: inline; }
 .app-shell[data-viewport='phone'] .brand-mark { width: 24px; height: 24px; }
-.app-shell[data-viewport='phone'] .app-nav { position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-1); padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom)); overflow: visible; background: var(--surface-2); border-top: 1px solid var(--line); }
-.app-shell[data-viewport='phone'] :is(.app-nav > button, .nav-more > button) { flex-direction: column; justify-content: center; gap: 0; min-width: 0; height: 55px; padding: 0; font-size: var(--type-note); line-height: 1.2; text-align: center; }
-.app-shell[data-viewport='phone'] .app-nav > button span { display: inline; }
-.nav-more { min-width: 0; }
-.nav-more > button[aria-expanded='true'] { background: var(--line); }
-/* More marks the current page when it is inside the menu. */
-.nav-more > button[aria-current]::after { content: ''; position: absolute; inset: auto 25% 1px; height: 2px; background: var(--accent-soft); }
-.nav-more > button[aria-current] > svg { color: var(--accent); }
-.nav-more-sheet { position: fixed; inset: auto var(--space-2) calc(var(--shell-clearance) + var(--space-2)); max-height: calc(100svh - var(--shell-clearance) - var(--space-4)); overflow-y: auto; padding: var(--space-2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
-@media (min-width: 480px) { .nav-more-sheet { inset-inline-start: auto; width: 300px; } }
+.app-shell[data-viewport='phone'] .app-nav { position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(6, minmax(var(--control), 1fr)); gap: 0; padding-block: var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom)); overflow: visible; background: var(--surface-2); border-top: 1px solid var(--line); }
+.app-shell[data-viewport='phone'] .app-nav > button { flex-direction: column; justify-content: center; gap: 0; min-width: var(--control); height: 47px; padding: 0; font-size: var(--type-note); line-height: 1.2; text-align: center; }
+.app-shell[data-viewport='phone'] .app-nav > button span { display: inline; white-space: nowrap; letter-spacing: -.015em; }
+.app-shell[data-viewport='phone'] .app-nav > button:focus-visible { outline-offset: -2px; }
 .app-shell[data-viewport='phone'] main { padding: var(--space-4) var(--page-padding) calc(var(--shell-clearance) + var(--space-4)); }
-.app-shell[data-viewport='phone'] .section-nav { width: 100%; margin-bottom: var(--space-3); }
-.app-shell[data-viewport='phone'] .section-nav button { flex: 1 1 0; min-width: 0; padding-inline: var(--space-1); font-size: var(--type-note); }
 
-/* A board at phone width: a slim header with the name of the game, and the board's own toolbar at the foot. */
-:root:has(.app-shell[data-board]) { --shell-clearance: calc(56px + env(safe-area-inset-bottom)); }
-.app-shell[data-viewport='phone'][data-board] .app-header { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; height: 48px; padding: 0 var(--space-8) 0 0; }
+/* A board at phone width keeps its game title above both toolbars. */
+.app-shell[data-viewport='phone'][data-board] .app-header { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; height: 48px; padding-inline: var(--page-padding); }
 .app-shell[data-board] .app-brand { display: none; }
 .app-shell[data-board] .board-workspace .coach-board { position: static; }
-.board-back { display: grid; place-items: center; flex: none; width: var(--control); height: var(--control); padding: 0; color: var(--ink); background: var(--transparent); border: 0; box-shadow: none; }
 .app-shell[data-viewport='phone'][data-board] .app-header > .board-title { display: block; min-width: 0; overflow: hidden; color: var(--ink); font: 700 var(--type-body)/1.2 var(--sans); font-variant-numeric: lining-nums; text-overflow: ellipsis; white-space: nowrap; }
-.app-shell[data-viewport='phone'][data-board] .app-nav { inset: 0 0 auto auto; z-index: 5; display: block; width: 52px; height: 47px; padding: 0; background: none; border: 0; box-shadow: none; }
-.app-shell[data-board] .nav-more > button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.app-shell[data-viewport='phone'][data-board] .nav-more > button { height: 47px; min-height: 0; }
-.app-shell[data-board] .nav-more > button[aria-current]::after { content: none; }
-.app-shell[data-board] .nav-more-sheet { inset: 52px var(--space-2) auto; max-height: calc(100svh - 60px); }
-.app-shell[data-viewport='phone'][data-board] .section-nav { display: none; }
 .app-shell[data-viewport='phone'][data-board] main { padding-top: 0; }
 
 @media (max-width: 767px) {

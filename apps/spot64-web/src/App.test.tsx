@@ -55,6 +55,7 @@ vi.mock('./api/client', async (importOriginal) => {
       createPlaySession: vi.fn(),
       resignPlaySession: vi.fn(),
       getPuzzleModes: vi.fn().mockResolvedValue({ themes: [], streak: { current: 0, best: 0, reset_reason: null } }),
+      getPuzzleLibrary: vi.fn().mockResolvedValue({ puzzles: 0 }),
       getActivePuzzleRun: vi.fn().mockResolvedValue({
         status: 'empty', run: null, message: 'Import puzzles to begin.',
         daily: {
@@ -319,7 +320,7 @@ describe('App', () => {
 
   it.each([
     ['Review', '/games'],
-    ['Library', '/library'],
+    ['Train', '/training'],
     ['browser Back', '/games/00000000-0000-4000-8000-000000000052/analysis'],
   ])('drops a completed play-from-here cache when leaving through %s', async (destination, path) => {
     const gameId = '00000000-0000-4000-8000-000000000052';
@@ -347,7 +348,7 @@ describe('App', () => {
       expect(window.location.pathname).toBe(path);
     }
     if (destination === 'browser Back') await screen.findByRole('heading', { name: 'Game review' });
-    else await screen.findByRole('heading', { name: destination === 'Review' ? 'Your games' : 'Library' });
+    else await screen.findByRole('heading', { name: destination === 'Review' ? 'Your games' : 'Train' });
     expect(screen.queryByTestId('play-screen')).not.toBeInTheDocument();
     if (destination === 'browser Back') window.history.forward();
     else window.history.back();
@@ -387,7 +388,7 @@ describe('App', () => {
     expect(pushState).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves an open Coach student through Coach in the navigation, and Back reopens them', async () => {
+  it('leaves an open Coach student through the student list, and Back reopens them', async () => {
     vi.mocked(ApiClient.getCoachDashboard).mockResolvedValue({ coach_id: 'player-1', students: [{
       student_id: 'student-1', profile: { player_id: 'student-1', rating: 1500, display_name: 'Ana' }, linked_at: '2026-11-20T09:00:00Z',
       skills: [], strength: strengthFixture,
@@ -397,7 +398,7 @@ describe('App', () => {
     window.history.replaceState(null, '', '/coach?student=student-1');
     render(<App />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Ana' })).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Coach' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to all students' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Coach' })).toBeInTheDocument();
     expect(window.location.search).toBe('');
     window.history.back();
@@ -443,8 +444,8 @@ describe('App', () => {
 
   it('navigates to import screen', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Library' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Import games' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Import games' }));
     expect(await screen.findByTestId('pgn-import')).toBeInTheDocument();
   });
 
@@ -512,7 +513,7 @@ it('navigates to profile screen', async () => {
   });
 
   render(<App />);
-  fireEvent.click(screen.getByText('Profile'));
+  fireEvent.click(await screen.findByRole('link', { name: 'Your progress' }));
 
   await waitFor(() => {
     expect(screen.getByTestId('profile-screen')).toBeInTheDocument();
@@ -558,41 +559,29 @@ it('links the latest analysed game and names the most frequent mistakes, not a s
   await waitFor(() => expect(ApiClient.getGameReview).toHaveBeenCalledWith(gameId, expect.any(AbortSignal)));
 });
 
-it('reaches every existing screen through the grouped navigation', async () => {
+it.each([
+  ['/profile', 'Today', '/', 'Profile'],
+  ['/coach', 'Settings', '/settings', 'Coach'],
+  ['/analysis', 'Review', '/games', 'Analysis board'],
+  ['/games/00000000-0000-4000-8000-000000000052/analysis', 'Review', '/games', 'Game review'],
+  ['/import', 'Review', '/games', 'Import games'],
+  ['/library', 'Train', '/training', 'Library'],
+  ['/explorer', 'Train', '/training', 'Opening Explorer'],
+  ['/famous', 'Train', '/training', 'Famous games'],
+  ['/repertoires', 'Train', '/training', 'Your repertoires'],
+  ['/foundations', 'Train', '/training', 'Foundations'],
+])('opens %s under %s and links back to it', async (path, place, parent, heading) => {
+  window.history.replaceState(null, '', path);
   render(<App />);
-  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-  for (const [label, path, marker] of [
-    ['Play', '/play', 'play-screen'], ['Review', '/games', 'games-list-screen'],
-    ['Train', '/training', 'no-eligible-lessons'], ['Profile', '/profile', 'profile-screen'],
-    ['Coach', '/coach', 'coach-dashboard'],
-  ]) {
-    fireEvent.click(within(nav).getByRole('button', { name: label }));
-    expect(window.location.pathname).toBe(path);
-    expect(await screen.findByTestId(marker)).toBeInTheDocument();
-  }
-  fireEvent.click(within(nav).getByRole('button', { name: 'Today' }));
-  expect(window.location.pathname).toBe('/');
-  expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
-  for (const [label, path, marker] of [
-    ['Opening Explorer', '/explorer', 'opening-explorer'],
-    ['Your repertoires', '/repertoires', 'repertoires'],
-    ['Famous games', '/famous', 'famous-games-catalogue'],
-    ['Import games', '/import', 'pgn-import'],
-  ]) {
-    fireEvent.click(within(nav).getByRole('button', { name: 'Library' }));
-    fireEvent.click(screen.getByRole('button', { name: label }));
-    expect(window.location.pathname).toBe(path);
-    expect(await screen.findByTestId(marker)).toBeInTheDocument();
-  }
-  fireEvent.click(within(nav).getByRole('button', { name: 'Review' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis board' }));
-  expect(window.location.pathname).toBe('/analysis');
-  expect(await screen.findByRole('heading', { name: 'Analysis board' })).toBeInTheDocument();
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Review navigation' })).getByRole('button', { name: 'Import games' }));
-  expect(window.location.pathname).toBe('/import');
-  expect(await screen.findByRole('heading', { name: 'Import public online games' })).toBeInTheDocument();
-  expect(within(nav).getByRole('button', { name: 'Review' })).toHaveAttribute('aria-current', 'page');
-  await waitFor(() => expect(ApiClient.getFamousGames).toHaveBeenCalled());
+  const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }));
+  expect(nav.getAllByRole('button').map(control => control.getAttribute('aria-label')))
+    .toEqual(['Today', 'Play', 'Review', 'Train', 'Puzzles', 'Settings']);
+  expect(nav.getByRole('button', { name: place })).toHaveAttribute('aria-current', 'page');
+  await screen.findByRole('heading', { name: heading });
+  const link = screen.getByRole('link', { name: place });
+  expect(link).toHaveAttribute('href', parent);
+  fireEvent.click(link);
+  expect(window.location.pathname).toBe(parent);
 });
 
 it('keeps navigation available on an unknown first-visit path', () => {

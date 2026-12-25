@@ -95,6 +95,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - If you haven't chosen your pieces or board, you see classic black and white pieces on walnut and maple; **Settings → Chessboard** lets you choose from pictures.
 - Play, Train, Puzzles, an opened game and the opening explorer stay still while they load: the board and the panels open where they stay.
 - Spot64 opens on the Play board the first time, with no name or level to enter. Add or clear your name in Settings.
+- Desktop and phone have the same six places. In Review, analyse a position or import games; open Library in Train, Your progress in Today, or Coach in Settings.
 - The desktop app opens to a Spot64 screen instead of a blank window with a start-up message.
 - **Game review** marks moves and fills in the graph as it checks them. The finished review opens by itself.
 - Text comes in four sizes that say what it is for: title, heading, body and note. Explanations of your mistakes and engine lines are larger, help and caveats are smaller, and the small capitals above page titles are gone ([UI standard](docs/ui-standard.md#text-sizes)).

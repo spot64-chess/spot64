@@ -47,14 +47,16 @@ describe('GamesListScreen', () => {
     expect(screen.getByRole('button', { name: /Carol vs Dan/ }).closest('tr')).toHaveTextContent('Bughouse, not analysed');
   });
 
-  it('offers username import when there are no games yet', async () => {
+  it('offers a game, and an import, when there are no games yet', async () => {
     vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [], next_cursor: null });
     const onImportGames = vi.fn();
 
-    render(<GamesListScreen onOpenGame={vi.fn()} onImportGames={onImportGames} />);
+    const onPlay = vi.fn();
+    render(<GamesListScreen onOpenGame={vi.fn()} onImportGames={onImportGames} onPlay={onPlay} />);
 
-    expect(await screen.findByText(/Import a game or play one to review your moves/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Import games by username' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Play a game' }));
+    expect(onPlay).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('link', { name: 'Import games' }));
     expect(onImportGames).toHaveBeenCalledOnce();
   });
 

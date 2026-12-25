@@ -1,6 +1,4 @@
-import { Icon } from './Icon';
 import { errorNotice } from './ErrorNotice';
-import { errorWords } from '../errorWords';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { browserUpdateStatus, checkUpdates, downloadUpdate, isDesktop, openReleaseUrl, restartToUpdate, setCheckAutomatically, setPreviewUpdates, subscribeUpdateStatus, type UpdateStatus } from '../platform';
 import { Button, LoadingLine, Panel, StatusLine } from './Primitives';
@@ -59,6 +57,12 @@ const UpdatesContext = createContext<Updater | null>(null);
 export function UpdatesProvider({ children }: { children: ReactNode }) {
   const updater = useUpdater();
   return <UpdatesContext.Provider value={updater}>{children}</UpdatesContext.Provider>;
+}
+
+/** An update is on its way or waits for a restart: Settings carries a dot until it is dealt with. */
+export function useUpdateAvailable() {
+  const state = useContext(UpdatesContext)?.status?.state;
+  return state === 'available' || state === 'downloading' || state === 'ready';
 }
 
 function statusText(status: UpdateStatus): string {
@@ -122,21 +126,4 @@ function StandaloneUpdatesPanel() {
 export function UpdatesPanel() {
   const updater = useContext(UpdatesContext);
   return updater ? <UpdatesPanelContent updater={updater} /> : <StandaloneUpdatesPanel />;
-}
-export function UpdatesFoot({ onOpenSettings }: { onOpenSettings: () => void }) {
-  const updater = useContext(UpdatesContext);
-  if (!updater?.status || !['downloading', 'ready', 'available'].includes(updater.status.state)) return null;
-  const { status } = updater;
-  const message = updater.error ? `${statusText(status)} ${errorWords(updater.error.failure, updater.error.action)}` : statusText(status);
-  return <div className="updates-foot" aria-label="App update">
-    <p className="visually-hidden" role="status">{message}</p>
-    <Button iconOnly className="updates-indicator" aria-label={`Updates: ${message} Open Settings`} title={message} onClick={onOpenSettings}>
-      <Icon name="download" />
-    </Button>
-    <div className="updates-foot-details">
-      <p>{status.state === 'ready' ? `Version ${status.availableVersion} is ready` : statusText(status)}</p>
-      <UpdateActions updater={updater} />
-      {updater.error ? <p role="alert">{errorNotice(updater.error.failure, updater.error.action)}</p> : null}
-    </div>
-  </div>;
 }
