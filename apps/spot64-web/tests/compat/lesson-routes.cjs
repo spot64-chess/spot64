@@ -36,7 +36,7 @@ test('routes sharing lesson explanations load in WebKit without lookbehind', asy
       ['/games/' + game.id + '/analysis', 'Game review'],
       ['/training', 'Find a move'],
       ['/import', 'Import public online games'],
-      ['/play', 'Your opponent'],
+      ['/play', 'Your bot'],
       ['/analysis', 'Load FEN'],
       ['/puzzles', 'Practice mode'],
     ]) {

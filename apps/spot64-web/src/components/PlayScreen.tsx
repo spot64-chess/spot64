@@ -388,7 +388,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     } catch (caught) {
       if (sessionRef.current?.id !== sessionId) return;
       setConversionRefreshFailed(true);
-      setError(errorNotice(caught, 'load the conversion practice result'));
+      setError(errorNotice(caught, 'show your result'));
     } finally {
       if (sessionRef.current?.id === sessionId) setConversionRefreshing(false);
     }
@@ -431,7 +431,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       setCriticalInterruption(null);
       updateBoard();
     } catch (caught) {
-      setError(errorNotice(caught, 'retry conversion practice'));
+      setError(errorNotice(caught, 'retry this position'));
     } finally {
       conversionRetryPending.current = false;
       setConversionRetrying(false);
@@ -505,7 +505,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           setRefreshSessionId(currentSession.id);
         }
         setError(
-          errorNotice(error, 'play the opponent move'),
+          errorNotice(error, 'let the bot move'),
         );
         return false;
       }
@@ -525,7 +525,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             setSession(terminalSession);
           } catch (caught) {
             if (sessionRef.current?.id !== updatedSession.id) return;
-            setError(errorNotice(caught, 'load the completed game review'));
+            setError(errorNotice(caught, 'open your review'));
           }
         })();
       }
@@ -544,7 +544,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     if (refreshGenerationRef.current !== generation || sessionRef.current?.id !== sessionId) return false;
     if (getStoredPlayerId() !== ownerId || sessionRef.current.player_id !== ownerId) {
       setRefreshSessionId(sessionId);
-      setError('Return to the game owner to refresh this game.');
+      setError('Switch back to your profile to open your saved position.');
       return false;
     }
     return true;
@@ -655,7 +655,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       await ApiClient.resumePlaySessionOpponentMove(current.id, current.clock.version);
     } catch (cause) {
       conflict = cause instanceof ApiRequestError && cause.status === 409;
-      failure = errorNotice(cause, 'resume the opponent move');
+      failure = errorNotice(cause, 'let the bot move');
       failedOpponentVersions.current.add(versionKey);
     }
     let refreshed = await refreshQueuedSession(current.id);
@@ -669,7 +669,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (refreshed && sameOpponentTurn()) {
         setOpponentRetry(true);
         setRefreshSessionId(current.id);
-        setError('The opponent move is still pending. Retry game refresh to check the saved position.');
+        setError('Open your saved position to see if the bot has moved.');
       }
     } else if (failure && !conflict && sessionRef.current?.id === current.id &&
       sessionRef.current.player_id === current.player_id && getStoredPlayerId() === current.player_id) {
@@ -826,7 +826,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     if (graded.pending || assistanceRef.current !== graded || movePendingRef.current) return;
     if (!sourceIsCurrent(graded.source) || !navigator.onLine) {
       clearAssistance();
-      setAssistanceError('This checked move is no longer current. Reconnect or refresh, then check it again.');
+      setAssistanceError(navigator.onLine ? 'Check your move again.' : 'Reconnect to check your move again.');
       return;
     }
     if (!graded.result.grades.some(grade => grade.move === move)) return;
@@ -876,10 +876,10 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (caught instanceof BotPlayUnavailableError) {
         // The server saved the player's move before the bot failed; the refresh shows it.
         setAssistanceError(null);
-        setBotPlayNotice(errorNotice(caught, 'play the opponent move'));
+        setBotPlayNotice(errorNotice(caught, 'let the bot move'));
         return;
       }
-      setAssistanceError(errorNotice(caught, 'save your move', 'Reload the game to see your saved position.'));
+      setAssistanceError(errorNotice(caught, 'save your move', 'Open your saved position to see if your move is there.'));
     } finally {
       movePendingRef.current = false;
       setMovePending(false);
@@ -913,8 +913,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     } catch (caught) {
       requireProtectedRefresh(source);
       if (getStoredPlayerId() === source.playerId) {
-        if (caught instanceof BotPlayUnavailableError) setBotPlayNotice(errorNotice(caught, 'play the opponent move'));
-        else setError(errorNotice(caught, 'play the bot’s move', 'Reload the game to see your saved position.'));
+        if (caught instanceof BotPlayUnavailableError) setBotPlayNotice(errorNotice(caught, 'let the bot move'));
+        else setError(errorNotice(caught, 'let the bot move', 'Open your saved position to see if your move is there.'));
       }
     } finally {
       movePendingRef.current = false;
@@ -973,7 +973,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       }
       setAssistanceError(caught instanceof ApiRequestError && caught.status === 503
         ? 'Your move could not be checked. Try again.'
-        : errorNotice(caught, 'check your move', 'No move was played.'));
+        : errorNotice(caught, 'check your move', 'Your move stays unplayed.'));
     }
   }, [clearAssistance, commitProtectedMove, resigning, sourceIsCurrent]);
 
@@ -1079,7 +1079,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         queuedMoveNeedsRefreshRef.current.add(activeSession.id);
         setRefreshSessionId(activeSession.id);
       }
-      setError(errorNotice(caught, 'take back the move'));
+      setError(errorNotice(caught, 'take back your move'));
     } finally {
       takebackPendingRef.current = false;
       setTakingBack(false);
@@ -1131,7 +1131,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (!activeSession.clock) setError(null);
     } catch (caught) {
       if (activeSession.clock) await refreshQueuedSession(activeSession.id);
-      setError(errorNotice(caught, 'resign from the game'));
+      setError(errorNotice(caught, 'resign'));
     } finally {
       setResigning(false);
     }
@@ -1231,7 +1231,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           }
           setRestoreRetry(null);
           if (requestedSessionId) consumeRequestedSession();
-          setError('Previous game is no longer available.');
+          setError('You can’t open your last game. Start a new game.');
           return;
         }
         setRefreshSessionId(activeSessionId);
@@ -1280,7 +1280,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (currentSession.clock) return;
       queuedMoveNeedsRefreshRef.current.add(queuedMove.sessionId);
       if (response !== null) applyMoveResponse(response);
-      if (botPlayUnavailable !== undefined) setBotPlayNotice(errorNotice(botPlayUnavailable, 'play the opponent move'));
+      if (botPlayUnavailable !== undefined) setBotPlayNotice(errorNotice(botPlayUnavailable, 'let the bot move'));
     };
     const handleSyncFailure = (event: Event) => {
       const { queuedMove, error } =
@@ -1319,11 +1319,14 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const sessionId = session?.id;
   useEffect(() => {
     if (!sessionId) { setSessionAnnouncement(''); return; }
-    const lastMove = chessRef.current.history().at(-1);
-    const side = chessRef.current.turn() === 'w' ? 'White' : 'Black';
+    const chess = chessRef.current;
+    const lastMove = chess.history().at(-1);
+    const whiteToMove = chess.turn() === 'w';
+    const turn = `${whiteToMove ? 'White' : 'Black'} to move.`;
+    const number = chess.moveNumber();
     setSessionAnnouncement(lastMove
-      ? `Position loaded. Last move: ${lastMove}. ${side} to move.`
-      : `Game started. ${side} to move.`);
+      ? `Last move: ${whiteToMove ? `${number - 1}...` : `${number}.`} ${lastMove}. ${turn}`
+      : turn);
   }, [sessionId]);
 
 
@@ -1379,13 +1382,13 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const [setupReady, setSetupReady] = useState(false);
   if (!setupReady && botsRead && (botChoiceReady || botChoiceError !== null)) setSetupReady(true);
 
-  useBoardChrome(resuming ? { title: 'Play', desk: true } : session ? { title: session.sparring ? 'Convert the win' : `You – ${bots.find(bot => String(bot.level) === session.opponent_config.bot_level)?.name ?? 'Spot64'}`, desk: true } : null);
+  useBoardChrome(resuming ? { title: 'Play', desk: true } : session ? { title: session.sparring ? 'Convert the win' : `You – ${bots.find(bot => String(bot.level) === session.opponent_config.bot_level)?.name ?? 'Bot'}`, desk: true } : null);
 
   return (
     <div className="play-screen working-screen" data-testid="play-screen">
       <h1 ref={heading} tabIndex={-1}>{session?.sparring ? 'Convert the win' : 'Play a bot'}</h1>
       <div className="visually-hidden" role="status" aria-label="Game position">{sessionAnnouncement}</div>
-      {resuming ? <LoadingLine data-testid="resuming-game">Resuming game…</LoadingLine> : null}
+      {resuming ? <LoadingLine data-testid="resuming-game">Opening your saved game…</LoadingLine> : null}
       <div className={session ? 'board-workspace play-game' : 'play-setup'}>
       {!session && !resuming && !refreshSessionId && <SetupBoard bottom={playerColor === 'black' ? 'black' : 'white'} />}
       {session && <div className="board-workspace__board">
@@ -1414,7 +1417,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       </div>}
       <div className="board-workspace__side">
       {!session && !resuming && !refreshSessionId && (setupReady ?
-        <Panel className="player-setup" title="Your opponent">
+        <Panel className="player-setup" title="Your bot">
           {selectedBot ? <OpponentCard bot={selectedBot} total={bots.length} /> : null}
           <label>Bot level
             <select data-testid="bot-level-select" value={botLevel} disabled={!playerId || !botChoiceReady || botChoicePending}
@@ -1422,7 +1425,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
               {bots.map(bot => <option key={bot.level} value={String(bot.level)}>{bot.level}. {bot.name}</option>)}
             </select>
           </label>
-          {botChoiceError ? <div role="alert"><p>{botChoiceError}</p><button onClick={() => setBotChoiceRequest(value => value + 1)}>Retry bot choice</button></div> : null}
+          {botChoiceError ? <div role="alert"><p>{botChoiceError}</p><button onClick={() => setBotChoiceRequest(value => value + 1)}>Get your bot level</button></div> : null}
           <div className="player-setup__pair">
           <label>Play as
             <select data-testid="player-color-select" value={playerColor}
@@ -1456,8 +1459,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             Coach mode
           </label>
           <button className="btn btn--primary" onClick={startGame} disabled={!botChoiceReady || botChoicePending || startingGame} data-testid="start-btn">Start game</button>
-          {(botChoicePending || (!botChoiceReady && botChoiceError === null)) && <LoadingLine>{botChoicePending ? 'Saving your bot choice…' : 'Loading your opponent…'}</LoadingLine>}
-        </Panel> : <LoadingLine>Loading your opponent…</LoadingLine>
+          {(botChoicePending || (!botChoiceReady && botChoiceError === null)) && <LoadingLine>{botChoicePending ? 'Keeping your bot level…' : 'Getting your bot ready…'}</LoadingLine>}
+        </Panel> : <LoadingLine>Getting your bot ready…</LoadingLine>
       )}
       {botPlayNotice && <div className="error report-error" role="alert">{botPlayNotice}</div>}
       {error && <div className="error report-error" role="alert">{error}</div>}
@@ -1502,13 +1505,13 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             else setRestoreRetry({ sessionId: refreshSessionId });
           }}
         >
-          Retry game refresh
+          Open saved position
         </button>
       ) : null}
       {session?.clock && session.status === 'active' && !online ? <p role="status">Reconnect to move. Your clock keeps running.</p> : null}
       {opponentRetry && !opponentPending && session?.status === 'active' ? <button type="button"
         disabled={!online || queuedMoveNeedsRefreshRef.current.has(session.id)}
-        onClick={() => void resumeOpponent()}>Retry opponent move</button> : null}
+        onClick={() => void resumeOpponent()}>Let the bot move</button> : null}
       {session && <Panel title="Current game" className="play-table">
         <PlayerStrips bottom={bottomSide} player={playerSide} active={session.status === 'active'}
           bot={bots.find(bot => String(bot.level) === session.opponent_config.bot_level)}
@@ -1517,11 +1520,11 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           clock={session.clock} snapshotAt={clockSnapshotAt} onDeadline={onClockDeadline} />
         <div className="play-sheet">
         <p className="play-sheet__caption">
-          <span className="visually-hidden" role="status">{opponentPending || movePending ? 'Opponent thinking…' : ''}</span>
+          <span className="visually-hidden" role="status">{opponentPending || movePending ? 'The bot is thinking…' : ''}</span>
           {view ? <span>Earlier position</span>
             : session.status !== 'active' ? <span>Game over</span>
             : sessionPlayerColor(session) === undefined ? <span>Game in progress</span>
-            : <span>{chessRef.current.turn() === (playerSide === 'white' ? 'w' : 'b') ? 'Your move' : 'Opponent to move'}</span>}
+            : <span>{chessRef.current.turn() === (playerSide === 'white' ? 'w' : 'b') ? 'Your move' : 'Bot to move'}</span>}
           {session.sparring ? (session.status === 'active' ? <span>Win this position.</span> : null)
             : session.clock ? <span>{session.clock.initial_seconds / 60} min + {session.clock.increment_seconds} s</span> : <span>Untimed</span>}
           <span className="visually-hidden" aria-hidden="true" data-testid="session-info">Status: {session.status}</span></p>
@@ -1555,7 +1558,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           {serverResult === '1-0' ? 'White wins.' : serverResult === '0-1' ? 'Black wins.'
             : serverResult === '1/2-1/2' ? 'Draw.' : 'Result unavailable.'}
           {session.clock.terminal_reason === 'flag' ? ' Time expired.' : null}
-        </> : resigned ? 'You resigned. Opponent wins.' : chessRef.current.isCheckmate()
+        </> : resigned ? 'You resign. The bot wins.' : chessRef.current.isCheckmate()
           ? `Checkmate. ${chessRef.current.turn() === 'w' ? 'Black' : 'White'} wins.`
           : chessRef.current.isStalemate() ? 'Draw by stalemate.'
           : chessRef.current.isDraw() ? 'Draw.' : 'Game ended.'}

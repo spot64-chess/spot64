@@ -120,7 +120,7 @@ test.describe('play', () => {
   };
   const move = async (page: Page, from: string, to: string) => {
     await movePiece(page, page.getByTestId('chessground-board'), from, to);
-    await expect(page.getByText('Opponent thinking…')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByText('The bot is thinking…')).toHaveCount(0, { timeout: 30_000 });
   };
 
   test('play-setup', async ({ page, data }, info) => {

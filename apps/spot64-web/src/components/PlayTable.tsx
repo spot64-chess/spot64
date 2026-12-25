@@ -96,7 +96,7 @@ export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen
       data-thinking={(!mine && thinking) || undefined}>
       <PieceIcon color={side} piece="k" />
       <div className="play-strip__who">
-        <span className="play-strip__name">{mine ? 'You' : bot?.name ?? 'Spot64'}
+        <span className="play-strip__name">{mine ? 'You' : bot?.name ?? 'Bot'}
           {!mine && bot ? <span className="play-strip__level">Level {bot.level}</span> : null}</span>
         <Captured side={side} moves={moves} fen={fen} />
       </div>
