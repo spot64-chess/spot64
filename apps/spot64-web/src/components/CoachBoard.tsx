@@ -364,7 +364,8 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     return animationFen ? new Chess(animationFen) : selectedPosition;
   }, [animationFen, selectedPosition]) ?? chess.current;
   const blocked = disabled || preview || !onMove || (controlled && !editableReplay) || moving.current || pendingPromotion !== null || animationFen !== undefined;
-  const marksFen = shownVisualizations.length ? animationFen ?? selectedFen ?? displayed.fen() : '';
+  // Arrows supplied with an example refer to its source position; its own steps mark the new squares.
+  const marksFen = shownVisualizations.length ? selectedFen ?? chess.current.fen() : '';
   const earlier = browseLine && controlled;
   const side = displayed.turn() === 'w' ? 'White' : 'Black';
   const result = displayed.isCheckmate() ? `Checkmate. ${side === 'White' ? 'Black' : 'White'} wins.`

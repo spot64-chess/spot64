@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Chess } from 'chess.js';
 import { errorNotice } from './ErrorNotice';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { LessonPacksApi } from '../api/lessonPacks';
 import type { LessonRead, PackCheckCreate, PackCheckRead, Visualization } from '../api/types';
 import { BUILTIN_PATH_LABEL } from '../labels';
@@ -24,11 +24,8 @@ export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
   // The moves played so far: the server walks the lesson from its start on every check.
   const played = useRef<string[]>([]);
   const [marks, setMarks] = useState<Visualization[]>();
-  const { pgn } = useMemo(() => {
-    const game = new Chess(lesson.fen);
-    for (const move of played.current) game.move(move);
-    return { pgn: game.pgn() };
-  }, [lesson.fen, position.fen]);
+  const line = useRef<Chess | null>(null);
+  const [pgn, setPgn] = useState<string>();
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const [message, setMessage] = useState<ReactNode>('');
@@ -47,7 +44,13 @@ export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
     setMessage('');
     try {
       const result = await LessonPacksApi.check(lesson.pack_id, lesson.id, { played: played.current, ...input });
-      if (result.accepted && input.move) played.current = [...played.current, input.move, ...(result.reply ? [result.reply] : [])];
+      if (result.accepted && input.move) {
+        const game = line.current ??= new Chess(lesson.fen);
+        game.move(input.move);
+        if (result.reply) game.move(result.reply);
+        played.current = result.reply ? [...played.current, input.move, result.reply] : [...played.current, input.move];
+        setPgn(game.pgn());
+      }
       setPosition(previous => {
         const hints = result.hints.length > 0 ? result.hints : previous.hints;
         // A hint request changes only the hints: the position and the last move's comment stay.
