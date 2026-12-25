@@ -49,18 +49,16 @@ it('downloads only on demand, shows streamed progress, and can resume after canc
   render(<EndgameTablesPanel />);
   const start = await screen.findByRole('button', { name: 'Download five-piece tables' });
   expect(apiFetch).toHaveBeenCalledTimes(1);
-  expect(screen.getByText(/^Download size: 934 MiB\./)).toBeVisible();
+  expect(screen.getByRole('status')).toHaveTextContent('Download size: 934 MiB.');
   fireEvent.click(start);
   const bar = await screen.findByRole('progressbar', { name: 'Downloading tables' });
-  expect(bar).toHaveAttribute('aria-valuetext', '12 of 220 files · 23.0 MB of 979.0 MB · 2.0 MB/s');
+  expect(bar).toHaveAttribute('aria-valuetext', '23.0 MB of 979.0 MB');
   expect(apiFetch).toHaveBeenCalledWith(url, { method: 'POST' });
   fireEvent.click(screen.getByRole('button', { name: 'Cancel download' }));
   expect(apiFetch).toHaveBeenCalledWith(url, { method: 'DELETE' });
   await act(async () => send({ ...partial, revision: 5 }));
-  expect(screen.getByText('Positions with 5 pieces: incomplete (4 of 110 endings).')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Download five-piece tables' })).toBeVisible();
-  expect(screen.getByText('Download cancelled. Files that passed the check were kept.')).toBeVisible();
-  expect(screen.getByText(/^Left to download: 915 MiB\./)).toBeVisible();
+  expect(screen.getByRole('status')).toHaveTextContent('Download cancelled. Download again to get the remaining 915 MiB.');
 });
 
 it('keeps files when confirmation is dismissed and removes them only after confirmation', async () => {
@@ -74,7 +72,7 @@ it('keeps files when confirmation is dismissed and removes them only after confi
   fireEvent.click(remove);
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove tables' }));
   expect(apiFetch).toHaveBeenCalledWith(url + '/files', { method: 'DELETE' });
-  expect(await screen.findByText('Positions with 5 pieces: not installed.')).toBeVisible();
+  expect(await screen.findByText(/^Five-piece tables are not installed/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Remove five-piece tables' })).toBeNull();
 });
 

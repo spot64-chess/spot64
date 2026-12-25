@@ -54,13 +54,12 @@ describe('Local explanation settings', () => {
     render(<LocalExplanationSettings />);
     const detect = await screen.findByRole('button', { name: 'Look for a language model on this computer' });
     expect(screen.getByRole('region', { name: 'Explanations' })).toBeInTheDocument();
-    expect(screen.getByText('Spot64 words its explanations from built-in templates. You can let a language model running on this computer word them instead.')).toBeVisible();
+    expect(screen.getByText('Choose built-in wording or use a language model on this computer.')).toBeVisible();
     expect(screen.getByText('Explanations use the built-in wording.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Use built-in wording' })).not.toBeInTheDocument();
-    const details = screen.getByText('How this works').closest('details');
+    const details = screen.getByText('Set up local wording').closest('details');
     expect(details).not.toHaveAttribute('open');
-    expect(details).toHaveTextContent('This is off by default.');
-    expect(details).toHaveTextContent('Ollama on this computer without sending any chess data or downloading models.');
+    expect(details).toHaveTextContent('Looking for Ollama sends no chess data and downloads no models.');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe('/v1/players/player%2Fone/explanation-settings');
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'GET', headers: { Authorization: ['Bearer', 'test-token-player/one'].join(' ') } });
@@ -75,16 +74,13 @@ describe('Local explanation settings', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Language model' }), { target: { value: 'local:b' } });
     expect(consent).not.toBeChecked();
     expect(screen.getByRole('button', { name: 'Use this language model' })).toBeDisabled();
-    const disclosure = screen.getByText(/can store or forward these facts/);
-    expect(disclosure).toBeVisible();
-    expect(disclosure).toHaveTextContent('Existing lessons are not rewritten');
+    expect(screen.getByText(/can keep or send chess facts from new explanations/)).toBeVisible();
     fireEvent.click(consent);
     fireEvent.click(screen.getByRole('button', { name: 'Use this language model' }));
     expect(await screen.findByText('Explanations are worded by local:b on this computer, in the Coach voice.')).toBeVisible();
     // The result is confirmed beside the button, and the same choice can't be made again.
     const button = screen.getByRole('button', { name: 'Use this language model' });
     expect(button.nextElementSibling).toHaveTextContent('Saved. Explanations are worded by local:b on this computer, in the Coach voice.');
-    expect(screen.getByText('local:b is in use with the Coach voice. To switch, choose another model or voice, tick the box and choose Use this language model.')).toBeVisible();
     expect(button).toBeDisabled();
     expect(consent).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Use built-in wording' })).toBeEnabled();
@@ -343,8 +339,8 @@ describe('Local explanation settings', () => {
     render(<LocalExplanationSettings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
     expect(await screen.findByRole('combobox', { name: 'Language model' })).toHaveValue('local:a');
-    expect(screen.getByText('The recommended language model is not installed. See How this works.')).toBeVisible();
-    const details = screen.getByText('How this works').closest('details');
+    expect(screen.getByText('See Set up local wording to install the recommended model.')).toBeVisible();
+    const details = screen.getByText('Set up local wording').closest('details');
     expect(details).not.toHaveAttribute('open');
     expect(details).toHaveTextContent('spot64-cli narrator install');
     expect(details).toHaveTextContent('built-in templates');
@@ -358,7 +354,7 @@ describe('Local explanation settings', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     // The player's own options do not apply, so neither their offer nor the Ollama details show.
     expect(screen.queryByText(/You can let a language model/)).not.toBeInTheDocument();
-    expect(screen.queryByText('How this works')).not.toBeInTheDocument();
+    expect(screen.queryByText('Set up local wording')).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

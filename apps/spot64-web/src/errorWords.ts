@@ -12,10 +12,10 @@ export interface StartupFailure {
 
 export const startupWords: Record<StartupFailureKind, { sentence: string; suggestion: string }> = {
   could_not_launch: { sentence: 'Spot64 could not open a file it needs to start.', suggestion: 'Check that your security software has not blocked Spot64, or reinstall the app.' },
-  port_in_use: { sentence: 'Another program is using the port Spot64 needs.', suggestion: 'Close it or restart your computer.' },
+  port_in_use: { sentence: 'Something else is stopping Spot64 from opening.', suggestion: 'Quit other copies of Spot64 and try again, or restart your computer.' },
   timed_out: { sentence: 'Spot64 did not finish starting within 30 seconds.', suggestion: 'Close other programs and try again.' },
   stopped: { sentence: 'Part of Spot64 stopped before it was ready.', suggestion: 'Restart your computer and try again.' },
-  database: { sentence: 'Spot64 could not open or upgrade your saved games and progress.', suggestion: 'Check that you have free disk space and that Spot64 can access its data folder.' },
+  database: { sentence: 'Spot64 could not open your saved games and progress.', suggestion: 'Check that you have free space and that Spot64 can open the folder where your games are saved.' },
   unknown: { sentence: "Spot64 couldn't start.", suggestion: 'Try again; if it keeps happening, report the problem.' },
 };
 

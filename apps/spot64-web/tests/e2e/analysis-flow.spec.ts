@@ -98,8 +98,8 @@ test('the analysis stays after visiting another page and after a reload', async 
   await movePiece(page, page.locator('.cg-wrap'), 'e7', 'e5');
   const open = page.getByRole('list', { name: 'Retained variations' }).locator('[aria-current="step"]');
   await expect(open).toHaveAccessibleName('1... e5');
-  await page.getByRole('button', { name: 'Your Games' }).click();
-  await page.getByRole('button', { name: 'Analysis Board' }).click();
+  await page.getByRole('button', { name: 'Your games' }).click();
+  await page.getByRole('button', { name: 'Analysis board' }).click();
   await expect(open).toHaveAccessibleName('1... e5');
   await page.reload();
   await expect(open).toHaveAccessibleName('1... e5');
@@ -174,8 +174,8 @@ test('analysis board accepts a real pointer move before starting a player-owned 
 
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Review', exact: true }).click();
-  await page.getByRole('button', { name: 'Analysis Board' }).click();
-  await expect(page.getByRole('heading', { name: 'Analysis Board' })).toBeVisible();
+  await page.getByRole('button', { name: 'Analysis board' }).click();
+  await expect(page.getByRole('heading', { name: 'Analysis board' })).toBeVisible();
 
   const fenInput = page.getByPlaceholder('Paste FEN here');
   await fenInput.fill('rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq c6 0 2');

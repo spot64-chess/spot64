@@ -2,7 +2,6 @@
 .onboarding-card h2 { margin-bottom: var(--space-2); }
 .onboarding-card p:empty { display: none; }
 .onboarding-facts { padding: var(--space-2) var(--space-4); border-inline-start: 3px solid var(--accent); font-weight: 600; }
-.onboarding-note { color: var(--muted); }
 .onboarding-card fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(168px, 100%), 1fr)); gap: var(--space-2); min-width: 0; margin-block: var(--space-4); padding: 0; border: 0; }
 .onboarding-card legend { margin-bottom: var(--space-2); padding: 0; font-weight: 600; }
 .onboarding-choice { display: flex; align-items: center; gap: var(--space-3); min-height: 52px; padding: var(--space-2) var(--space-3); background: linear-gradient(180deg, var(--button-top), var(--button-bottom)); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-sm); cursor: pointer; }

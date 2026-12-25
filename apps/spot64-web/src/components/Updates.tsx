@@ -86,7 +86,6 @@ function UpdateActions({ updater }: { updater: Updater }) {
 function UpdatesPanelContent({ updater }: { updater: Updater }) {
   const { status, busy, error, act, openRelease } = updater;
   if (!isDesktop()) return <Panel title="Updates" id="app-updates" tabIndex={-1}>
-    <p>Spot64 in your browser is updated by your Spot64 server.</p>
     <p><a href={browserUpdateStatus.releaseNotesUrl} target="_blank" rel="noreferrer">Release notes</a> · <a href={browserUpdateStatus.downloadUrl} target="_blank" rel="noreferrer">Download Spot64</a></p>
   </Panel>;
   const unavailable = status?.state === 'unavailable';
@@ -99,10 +98,7 @@ function UpdatesPanelContent({ updater }: { updater: Updater }) {
   }
   return <Panel title="Updates" id="app-updates" tabIndex={-1}>
     {status ? <>
-      <div className="updates-facts">
-      <p>Installed version: {status.installedVersion}</p>
-      <p>Last checked: {status.lastChecked === null ? 'Never' : <time dateTime={new Date(status.lastChecked).toISOString()}>{new Date(status.lastChecked).toLocaleString()}</time>}</p>
-      </div>
+      <p>Version {status.installedVersion}</p>
       <p className="updates-state" data-state={status.state} role="status">{statusText(status)}</p>
       {status.reason && status.state !== 'upToDate' ? <p>{status.reason}</p> : null}
       {status.state === 'downloading' ? <progress aria-label="Update download" max={100} value={status.percent ?? undefined} /> : null}
@@ -112,9 +108,9 @@ function UpdatesPanelContent({ updater }: { updater: Updater }) {
       <UpdateActions updater={updater} />
     </div>
     <label className="updates-automatic"><input type="checkbox" checked={status?.checkAutomatically ?? false} disabled={!status || busy || unavailable} aria-describedby="automatic-updates-description" onChange={(event) => { const enabled = event.target.checked; void act(() => setCheckAutomatically(enabled), 'save your update setting'); }} />Automatically check for updates</label>
-    <p className="meta" id="automatic-updates-description">Checks at launch and daily, and downloads updates in the background. Spot64 only restarts when you choose Restart to update.</p>
+    <p className="meta" id="automatic-updates-description">When this is on, Spot64 downloads updates by itself. You choose when to restart.</p>
     <label className="updates-automatic"><input type="checkbox" checked={status?.preview ?? false} disabled={busy || pending || unavailable} aria-describedby="preview-updates-description" onChange={(event) => { const enabled = event.target.checked; void act(() => setPreviewUpdates(enabled), 'save your update setting'); }} />Get Preview builds</label>
-    <p className="meta" id="preview-updates-description">The newest features, usually every day or two. They may have rough edges, and your data is backed up before every update.</p>
+    <p className="meta" id="preview-updates-description">Try changes early. Spot64 backs up your data before each update.</p>
     {status ? <p><a href={status.releaseNotesUrl} target="_blank" rel="noreferrer" onClick={openLink} onAuxClick={openLink}>Release notes</a>{unavailable ? <> · <a href={status.downloadUrl} target="_blank" rel="noreferrer" onClick={openLink} onAuxClick={openLink}>Download Spot64</a></> : null}</p> : null}
     {error ? <StatusLine kind="error">{errorNotice(error.failure, error.action)}</StatusLine> : null}
   </Panel>;

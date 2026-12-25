@@ -6,7 +6,7 @@ import { foundationsUnitPath } from '../foundationsRoute';
 import type { PatternsReport, PatternsSummaryReport } from '../api/types';
 import { AppLink } from './AppLink';
 import { Panel } from './Primitives';
-import { mistakeName, ProvisionalNote } from './provisional';
+import { mistakeName } from './provisional';
 import { LongList, Rules } from './Study';
 import { lossText, moveLabel, movePath } from './moveLabel';
 
@@ -59,13 +59,11 @@ export function PatternCard({ report, owner = true, onNavigate, children, showSt
   };
   return <Panel id={owner ? 'recurring-pattern' : undefined} aria-label="Recurring pattern">
     <h2>Recurring pattern</h2>
-    <p className="meta">From {report.eligible_game_count} analysed games. A pattern is the same mistake in {report.minimum_occurrences} different games.</p>
     {report.status === 'insufficient_data' ? <p>{owner ? `Analyse at least ${report.minimum_occurrences} of your games to look for patterns.`
       : `Not enough analysed games yet: a pattern needs ${report.minimum_occurrences}.`}</p>
       : !pattern ? <p>No mistake repeats across {report.minimum_occurrences} games yet.</p>
         : <>
           <h3>{mistakeName(pattern.name, report.provisional.includes(pattern.diagnosis))}</h3>
-          {report.provisional.includes(pattern.diagnosis) ? <ProvisionalNote /> : null}
           {studyUnits?.length ? <ul>{studyUnits.map(unit => <li key={unit.id}>
             <AppLink path={foundationsUnitPath(unit.id)} onNavigate={onNavigate}>Study: {unit.title}</AppLink>
           </li>)}</ul> : null}
@@ -82,20 +80,15 @@ export function PatternCard({ report, owner = true, onNavigate, children, showSt
               })}</ul>
             }</LongList>
             <button className="btn btn--primary" disabled={pending} onClick={() => void practice()}>{pending ? 'Finding practice…' : 'Practise this pattern'}</button>
-            <p>Starts with your own positions from these games, then similar puzzles.</p>
             {message ? <p role="status">{message}</p> : null}
             {dailyFallback ? <AppLink path="/puzzles" onNavigate={onNavigate}>Daily puzzles — may be unrelated</AppLink> : null}
             {children}
           </> : null}
         </>}
-    <Rules title="What this can and cannot show">
-      {pattern ? <>
-        <p>{pattern.observed_loss === null ? 'Loss unavailable: none of these moves have a score.'
-          : `This pattern had the largest total loss of winning chances: ${(pattern.observed_loss * 100).toFixed(1)} percentage points across its scored moves.`}</p>
-        <p>{pattern.scored_occurrences} of {pattern.total_occurrences} moves have a score.</p>
-      </> : null}
-      <p>Only mistakes saved as reliable lessons count. Some moves are not scored or saved, so this is not all errors, an explanation of why they happened, a statistically significant result, or proof of a habit or cure. A missing score does not mean no loss.</p>
-      <p>Review and retries are limited to eligible key moments. Existing attempt limits apply. Similar theme puzzles are unrated and do not measure mastery of this pattern.</p>
-    </Rules>
+    {pattern ? <Rules title="See the cost of these moves">
+      <p>{pattern.observed_loss === null ? 'Not enough scored moves yet.'
+        : `These moves lost ${(pattern.observed_loss * 100).toFixed(1)} percentage points of winning chances in total.`}</p>
+      <p>Moves scored: {pattern.scored_occurrences} of {pattern.total_occurrences}.</p>
+    </Rules> : null}
   </Panel>;
 }

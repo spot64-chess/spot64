@@ -5,9 +5,9 @@ import { ApiClient } from '../api/client';
 import type { HabitSummaryRead, HabitTargetRead, PatternsReport, PuzzleStreakRead } from '../api/types';
 import { AppLink } from './AppLink';
 import { PatternCard } from './PatternCard';
-import { utcText } from './dateText';
 import { movePath } from './moveLabel';
 import { LoadingLine, Panel, ProgressBar } from './Primitives';
+import { ProvisionalRule } from './provisional';
 import { Rules } from './Study';
 import './HabitPanel.css';
 
@@ -30,28 +30,23 @@ function TargetEvidence({ target, pending, onRefresh, onNavigate }: {
 
   return <div className="habit-target">
     <h3>Practice progress</h3>
-    <p>Status: {status}.</p>
+    <p>{status}.</p>
     {target.award ? <>
       <p><strong>Practice goal reached</strong>{target.invalidity_reason ? ' (past result)' : ''}</p>
       <p>{target.invalidity_reason ? 'At the time, the mistake' : 'The mistake'} was not found in five games that counted.</p>
     </> : null}
-    {target.invalidity_reason ? <p>Progress can no longer be checked: {target.invalidity_reason}. Past goals reached still count.</p> : null}
+    {target.invalidity_reason ? <p>{target.invalidity_reason}</p> : null}
     <p>Practice: {target.practice_count} of 3 first-try solves; {target.practice_game_count} of 2 games needed.</p>
     <p>New games checked: {target.eligible_window_count} of 5.</p>
     {target.blocking_game ? <p>
       {target.blocking_game.reason === 'unfinished' ? <>Waiting for this unfinished game: <AppLink path={`/play?session=${encodeURIComponent(target.blocking_game.session_id)}`} onNavigate={onNavigate}>Resume or resign this game</AppLink>.</> :
         <>Waiting for an earlier game’s analysis: <AppLink path={`/games/${encodeURIComponent(target.blocking_game.game_id)}/analysis`} onNavigate={onNavigate}>Review the game awaiting analysis</AppLink>.</>}
     </p> : null}
-    <Rules><p>Only finished, fully analysed games played on Spot64 count, with a known side, at least 20 of your moves and every one of your moves scored. Imported games do not count. Finding this mistake again, in a saved lesson or a still-valid analysis observation, restarts the five-game check.</p>
-    <p>Three first-try solves from different positions across at least two games are needed. Not enough retries means there is not enough evidence; similar theme puzzles cannot substitute. Lesson hints are reported by the app; a first-try solve does not prove someone played without help. To detect a mistake, the first pass of analysis looks for a swing of at least 150 centipawns. Smaller or missed mistakes can remain. This is not proof that the habit is gone for good or that the pattern is mastered.</p></Rules>
     <details>
-      <summary>See the evidence behind your progress</summary>
-      <pre>{JSON.stringify({ pattern_at_start: target.pattern_snapshot, practice_count: target.practice_count,
-        practice_game_count: target.practice_game_count, eligible_window_count: target.eligible_window_count,
-        award: target.award, invalidity_reason: target.invalidity_reason }, null, 2)}</pre>
+      <summary>See the moves counted</summary>
+      <p>Moves scored: {target.pattern_snapshot.scored_occurrences} of {target.pattern_snapshot.total_occurrences}.</p>
     </details>
     <button disabled={pending} onClick={onRefresh}>Refresh progress for {target.pattern_snapshot.name}</button>
-    <p className="meta">Refresh records any new problem with the game check. Opening this page does not award or remove progress.</p>
   </div>;
 }
 
@@ -173,11 +168,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
       {summary ? <>
         {today ? <>
           <ProgressBar label="Today's solves" value={summary.qualifying_solves} max={summary.goal} valueText={`${summary.qualifying_solves} of ${summary.goal}`} />
-          <p><time dateTime={summary.utc_day}>{summary.utc_day}</time>: {summary.qualifying_solves} of {summary.goal} solved · {summary.remaining} remaining.</p>
-          <p>Today is in progress until <time dateTime={summary.reset_at}>{new Date(summary.reset_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time> local time, even when the goal is reached.</p>
-          <p><strong>Day streak:</strong> {summary.current_streak} (best {summary.best_streak}). A missed day breaks this streak.</p>
-          <p><strong>Practice available:</strong> {summary.supply.remaining_daily_slots} daily puzzles left · {summary.supply.eligible_lesson_retries} lesson retries · Extra puzzle modes {summary.supply.extra_modes_available ? 'available' : 'unavailable'}.</p>
-          <Rules title="About practice availability"><p>Not all available practice counts. Repeated positions and earlier lesson attempts can prevent retries from counting. Your goal does not drop when fewer puzzles or lessons are available.</p></Rules>
+          <p>Day streak: {summary.current_streak} (best {summary.best_streak})</p>
         </> : <>
           <p>Today: {summary.qualifying_solves} of {summary.goal} solved</p>
           <ProgressBar label="Today's solves" value={summary.qualifying_solves} max={summary.goal} valueText={`${summary.qualifying_solves} of ${summary.goal}`} />
@@ -200,7 +191,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
           <p id={helpId}>A new goal starts tomorrow.</p>
           <button type="submit" disabled={pending}>{pending ? 'Saving goal…' : 'Save goal'}</button>
         </form> : null}
-        {summary.pending_goal !== null ? <p>Next goal: {summary.pending_goal} solves, starting {summary.pending_effective_day}.</p> : null}
+        {summary.pending_goal !== null ? <p>Tomorrow: solve {summary.pending_goal} puzzles or lessons.</p> : null}
         {today ? <>
           <h3>Day history</h3>
           {summary.days.length ? <ol className="habit-calendar" aria-label="Day history">
@@ -210,19 +201,26 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
             </li>)}
           </ol> : <p>No recorded days yet.</p>}
         </> : null}
-        <Rules title="What counts"><p>{summary.evidence_limits}</p>
-        <p>Days follow UTC and today ends at {utcText(summary.reset_at)}. A missed completed day breaks the day streak.</p>
-        <p>Finished puzzles solved without hints count when the server records a matching attempt. Trusted, still-available lessons from your own games count when the server marks the first recorded attempt correct and the app reports no hints. Lesson answers and hints are available to the app, so this does not prove independent play.</p>
-        <p>Repeated positions count only once per day, even across modes. Starts, time, hints, wrong answers, exhausted or other players’ lessons, ungraded answers, transfer and opening attempts do not count. Goals and practice targets do not add mastery or rating points.</p></Rules>
         {today ? <button disabled={pending} onClick={() => setRequest(value => value + 1)}>Refresh daily goal and progress</button> : null}
       </> : null}
       {today ? <>
-        <h3>Puzzle solve streak (separate)</h3>
-        {streak ? <p>{streak.current} in a row (best {streak.best}).{streak.reset_reason ? ` Reset reason: ${streak.reset_reason}.` : ''}</p>
-          : !streakError ? <LoadingLine>Loading puzzle solve streak…</LoadingLine> : null}
-        <p>This counts consecutive puzzles solved, not days of practice.</p>
+        <h3>Puzzles solved in a row</h3>
+        {streak ? <p>{streak.current} (best {streak.best})</p>
+          : !streakError ? <LoadingLine>Loading puzzle streak…</LoadingLine> : null}
       </> : null}
     </Panel> : null;
+
+  const dailyRules = showDaily && summary;
+  const provisional = patterns.provisional.length > 0;
+  // Today's only rules: they also cover the mistakes that the screen lists above this panel.
+  const todayRules = dailyRules || provisional ? <Rules>
+    {dailyRules ? <>
+      <p>Solve each puzzle without hints or each lesson on your first try without hints to meet your goal.</p>
+      <p>A position counts once a day.</p>
+      <p>Finish a day without meeting your goal and your day streak ends.</p>
+    </> : null}
+    {provisional ? <ProvisionalRule /> : null}
+  </Rules> : null;
 
   const patternPanels = <>
     {!today || top ? <PatternCard report={patterns} onNavigate={onNavigate} showStudy={!today}>
@@ -233,20 +231,15 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
           <button disabled={pending} onClick={() => void act(
             () => ApiClient.startHabitTarget(playerId, top.diagnosis), 'Now tracking this pattern, even if another pattern becomes more common.',
           )}>Track my progress on {top.name}</button>
-          <p>Spot64 counts your first-try solves of this pattern in at least two games, then checks your next five games for it.</p>
-          <Rules><p>Three first-try solves from different positions across at least two games are needed. Not enough retries means there is not enough evidence; similar theme puzzles cannot substitute.</p>
-          <p>Lesson hints are reported by the app. The minimum swing analysis looks for is 150 centipawns. Tracking is not proof that the habit is gone or that the pattern is mastered.</p></Rules>
+          <p>Solve three lessons from at least two games on your first try, then check your next five games.</p>
         </div> : null}
     </PatternCard> : null}
     {otherTargets.map(target => <Panel aria-label={`Tracked pattern: ${target.pattern_snapshot.name}`} key={target.id}>
       <h2>Tracked pattern: {target.pattern_snapshot.name}</h2>
-      <p>You are still tracking this pattern from earlier in your games.</p>
       <p>{target.pattern_snapshot.template}</p>
-      <p>When tracking began: found in {target.pattern_snapshot.occurrence_count} games ({target.pattern_snapshot.total_occurrences} moves).</p>
       <ul className="support-list">{target.pattern_snapshot.supporting_moves?.map((move, index) => <li key={`${move.game_id}-${move.ply}`}>
         <AppLink path={movePath(move)} onNavigate={onNavigate}>Move in game {index + 1}</AppLink>
       </li>)}</ul>
-      <Rules><p>When tracking began, {target.pattern_snapshot.scored_occurrences} of {target.pattern_snapshot.total_occurrences} moves had a score.</p></Rules>
       <TargetEvidence target={target} pending={pending} onNavigate={onNavigate} onRefresh={() => void act(
         () => ApiClient.refreshHabitTarget(playerId, target.id), 'Progress refreshed. Past goals reached still count.',
       )} />
@@ -254,6 +247,6 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
   </>;
 
   return <div className={`habit-panels${today ? ' today-habits' : ' profile-habits'}`}>
-    {today ? <>{dailyPanel}{patternPanels}</> : <>{patternPanels}{dailyPanel}</>}
+    {today ? <>{dailyPanel}{patternPanels}{todayRules}</> : <>{patternPanels}{dailyPanel}</>}
   </div>;
 }

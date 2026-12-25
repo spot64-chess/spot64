@@ -2,7 +2,7 @@
 .habit-panels > section { min-width: 0; }
 .habit-daily { grid-column: 1 / -1; columns: 2 340px; column-gap: var(--space-12); }
 .habit-daily > :is(h2, [role='alert'], p[role='status']) { column-span: all; }
-.habit-daily > :is(form, .ui-progress, .study-rules, p) { break-inside: avoid; }
+.habit-daily > :is(form, .ui-progress, p) { break-inside: avoid; }
 .habit-daily > h3 { break-after: avoid; margin-block: var(--space-4) var(--space-2); }
 .habit-daily > .ui-progress { margin-bottom: var(--space-4); }
 .habit-daily form { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-block: var(--space-4); }
@@ -20,7 +20,7 @@
 }
 .habit-panels > section:last-child:nth-child(2) { grid-column: 1 / -1; }
 .today-panels > .today-habits { display: contents; }
-.today-habits > section { grid-column: 1 / -1; }
+.today-habits > :is(section, .study-rules) { grid-column: 1 / -1; }
 .today-habits .support-list { grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); }
 .profile-habits { grid-template-columns: minmax(0, 1fr); }
 .habit-daily--compact { columns: auto; }

@@ -57,8 +57,7 @@ test('Today links an analysed game and uses skill names rather than codes', asyn
   await page.route(`**/v1/games/${gameId}/positions`, route => route.fulfill({ json: [] }));
   await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
   await page.goto('/');
-  await expect(page.getByLabel('Today in figures')).toContainText(/Spot64 puzzle rating\s*1200\s*Provisional, 0 rated puzzles/);
-  await expect(page.getByText('3 of 10 completed · 7 remaining · 2 overdue reviews')).toBeVisible();
+  await expect(page.getByLabel('Today in figures')).toContainText('Not enough puzzles yet');
   await expect(page.getByRole('link', { name: 'Start puzzles' })).toHaveAttribute('href', '/puzzles');
   await expect(page.getByRole('listitem').filter({ hasText: /^(Hanging piece|Pin) in / })).toHaveText(['Pin in 6 of your last 20 games', 'Hanging piece in 2 of your last 20 games']);
   await expect(page.locator('main')).not.toContainText('board_awareness.hanging_piece');
@@ -174,9 +173,9 @@ for (const width of [1280, 390]) {
       await expectActive('Review');
       await expect(page.getByRole('navigation', { name: 'Review navigation' }).getByRole('button', { name: 'Import games', exact: true })).toBeVisible();
       await openPlace('Review');
-      await page.getByRole('button', { name: 'Analysis Board', exact: true }).click();
+      await page.getByRole('button', { name: 'Analysis board', exact: true }).click();
       await expect(page).toHaveURL('/analysis');
-      await expect(page.getByRole('heading', { name: 'Analysis Board' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Analysis board' })).toBeVisible();
       await page.goto('/not-built');
       await expect(page.getByTestId('not-found')).toHaveText('Page not found');
     });

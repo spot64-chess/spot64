@@ -53,7 +53,7 @@ export function FeedbackPanel({ initialSummary = '', initialDetails = '' }: { in
   const url = feedbackIssueUrl(title, body);
   const blocker = summary.trim() === '' ? 'Enter a summary to continue.'
     : includeEnvironment && version === null ? 'Reading the installed version…'
-      : url.length > FEEDBACK_URL_LIMIT ? 'Too long to open in a browser; shorten the details.'
+      : url.length > FEEDBACK_URL_LIMIT ? 'Shorten the details to open the form.'
         : null;
   const ready = blocker === null;
 
@@ -71,7 +71,7 @@ export function FeedbackPanel({ initialSummary = '', initialDetails = '' }: { in
 
   return (
     <Panel id="settings-feedback" tabIndex={-1} title="Send feedback" className="settings-feedback">
-      <p>Report a bug or suggest an idea as a GitHub issue. Spot64 sends nothing itself: it opens GitHub's issue form in your browser with the text below, which you can still edit there. Submitting needs a GitHub account and makes the issue public. No games, player data or tokens are added; only what you type and, if you choose, the version line.</p>
+      <p>Edit your feedback on GitHub before posting it publicly. Only your text and any device details you select go to GitHub.</p>
       <label htmlFor={ids.kind}>Type</label>
       <select id={ids.kind} value={kind} onChange={event => setKind(event.target.value as Kind)}>
         {KINDS.map(option => <option key={option} value={option}>{option}</option>)}

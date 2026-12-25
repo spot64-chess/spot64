@@ -110,6 +110,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For contributors, the online lookup limit forgets old starts in start order instead of scanning every recent player, and lesson sentences build score premises through one helper that mypy enforces.
 - For contributors, a test keeps the concept graph's puzzle theme tags equal to the web client's theme table, and CI runs it when only that table changes.
 - Rebuilding a release from its source with the same tools now gives the same app files, byte for byte, in any folder, so anyone can check that a release holds what its source builds ([Rebuild a release](docs/release-testing.md#rebuild-a-release)).
+- Today, Profile, Coach and Settings use shorter labels and keep counting rules out of the way.
 - For contributors, the lesson pack guide says a unit's checkpoint line reads "not checked yet" while its positions are still being checked ([lesson packs](docs/lesson-packs.md#format-3-units-and-checkpoints)).
 - For contributors, the lesson pack guide's checkpoint mate examples name the back-rank position as a FEN, and no longer say every move in a won rook ending keeps a forced mate ([checking checkpoint positions](docs/lesson-packs.md#format-3-units-and-checkpoints)).
 - For contributors, the lesson pack guide says why a won mating position is usually rejected as a checkpoint (a move that keeps a large advantage counts as good, as every forced mate does) and records that this rule is kept ([checking checkpoint positions](docs/lesson-packs.md#format-3-units-and-checkpoints)).

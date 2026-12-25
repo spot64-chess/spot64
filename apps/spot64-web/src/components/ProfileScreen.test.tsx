@@ -171,7 +171,15 @@ describe('ProfileScreen', () => {
     expect(screen.queryByRole('row', { name: /Middlegame/ })).not.toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Caro-Kann Defense Not enough moves 0 of 1/ })).toBeInTheDocument();
     expect(screen.getByText('Time pressure: 50.0% of your moves were played with 30 seconds or less left (2 of 4).')).toBeInTheDocument();
-    expect(screen.getByText(/4 of 7 of your moves have one/)).toBeInTheDocument();
+    expect(screen.getByText('How this works').closest('details')).not.toHaveAttribute('open');
+  });
+
+  it('explains a provisional mark once, in the page’s closed rules', async () => {
+    renderProfile({ ...recurring, provisional: ['tactics.fork.knight'] });
+    expect(await screen.findByRole('heading', { level: 3, name: 'Knight fork (provisional)' })).toBeInTheDocument();
+    const meaning = await screen.findByText(/passed Spot64’s accuracy check/);
+    expect(meaning.closest('details')).toBe(screen.getByText('How this works').closest('details'));
+    expect(meaning.closest('details')).not.toHaveAttribute('open');
   });
 
   it('says once when no moves are analysed or no clock times exist', async () => {
@@ -212,7 +220,7 @@ describe('ProfileScreen', () => {
     expect(screen.queryByRole('button', { name: 'Skip introduction' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Your starting point' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save level' }));
-    expect(await screen.findByText('Saved. Suggested bot level: 2.')).toBeInTheDocument();
+    expect(await screen.findByText('Bot level to try: 2.')).toBeInTheDocument();
     expect(ApiClient.updatePlayerOnboarding).toHaveBeenCalledWith('profile-player', { action: 'declare', declared_level: 'beginner' });
     expect(screen.queryByRole('radio', { name: 'Beginner' })).not.toBeInTheDocument();
     expect(await screen.findByText('Beginner', { selector: 'strong' })).toBeInTheDocument();
@@ -316,9 +324,9 @@ describe('ProfileScreen before and after practice', () => {
     });
     vi.mocked(ApiClient.getPatternRecurrence).mockResolvedValue(trained);
     const view = render(<ProfileScreen />);
-    expect(await screen.findByRole('region', { name: 'Knight fork' })).toHaveTextContent('Before: 3 of 3 games · After: 1 of 3 games');
+    expect(await screen.findByRole('region', { name: 'Knight fork' })).toHaveTextContent('Not enough games yet.');
     vi.mocked(ApiClient.getPatternRecurrence).mockReturnValueOnce(new Promise(resolve => { resolvePrevious = resolve; }));
-    fireEvent.click(screen.getByText('How this is counted'));
+    fireEvent.click(screen.getByText('See the games counted'));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(await screen.findByText('Loading pattern comparison…')).toBeInTheDocument();
     vi.mocked(getActivePlayerId).mockReturnValue('next-owner');

@@ -23,6 +23,8 @@ import { readHealthPanel, saveHealthPanel } from '../healthPanel';
 import { APPEARANCE_STORAGE_KEY, applyAppearance, readAppearance } from '../appearance';
 import type { Appearance } from '../appearance';
 
+const UNSAVED_CHOICE = 'This choice lasts until you close Spot64.';
+
 const APPEARANCE_OPTIONS = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
@@ -135,7 +137,6 @@ export function SettingsScreen() {
       <JumpTo />
       <div className="settings-panels">
       <Panel id="settings-appearance" tabIndex={-1} title="Appearance">
-        <p>Choose a light or dark appearance, or follow your device setting.</p>
         <SegmentedControl
           label="Colour scheme"
           value={appearance}
@@ -143,25 +144,25 @@ export function SettingsScreen() {
           onChange={changeAppearance}
         />
         {saveError ? (
-          <StatusLine kind="error">Appearance changed for this session. Your browser did not allow saving the preference.</StatusLine>
+          <StatusLine kind="error">{UNSAVED_CHOICE}</StatusLine>
         ) : null}
       </Panel>
       <Panel id="settings-chessboard" tabIndex={-1} title="Chessboard" className="settings-board-appearance">
         <BoardPicture appearance={boardAppearance} ranks="1bPPn3/2N2N2/PPQ1PPPP/R1B1KB1R" />
         <SegmentedControl className="settings-piece-sets" label="Piece set" value={boardAppearance.pieceSet} options={PIECE_SETS} onChange={changePieceSet} />
-        {pieceSaveError ? <StatusLine kind="error">Piece set changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+        {pieceSaveError ? <StatusLine kind="error">{UNSAVED_CHOICE}</StatusLine> : null}
         <SegmentedControl className="settings-board-themes" label="Board palette" value={boardAppearance.boardTheme} options={BOARD_THEMES} onChange={changeBoardTheme} />
-        {boardSaveError ? <StatusLine kind="error">Board palette changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+        {boardSaveError ? <StatusLine kind="error">{UNSAVED_CHOICE}</StatusLine> : null}
         <div className="settings-promotion-picker">
           <SegmentedControl<PromotionPickerLayout> label="Promotion picker" value={promotionPicker} options={PROMOTION_PICKER_OPTIONS}
             describedBy={`${switchId}-promotion`} onChange={next => { setPromotionPicker(next); setPromotionSaveError(!savePromotionPicker(next)); }} />
           <p className="meta" id={`${switchId}-promotion`}>Choose the piece in a row or column when your pawn promotes.</p>
-          {promotionSaveError ? <StatusLine kind="error">Promotion picker changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+          {promotionSaveError ? <StatusLine kind="error">{UNSAVED_CHOICE}</StatusLine> : null}
         </div>
       </Panel>
       <Panel id="settings-moves" tabIndex={-1} title="Moves and notation">
         <SegmentedControl<Glide> label="Glide speed" value={glide} options={GLIDE_OPTIONS} onChange={next => { setGlide(next); setMoveSaveError(!saveGlide(next)); }} />
-        <p className="meta">How fast a piece glides to its square. Your device's reduced-motion setting always turns the glide off.</p>
+        <p className="meta">Reduced motion on your device turns off the glide.</p>
         <SegmentedControl label="Pieces in the notation" value={notation.pieces} options={NOTATION_PIECES} onChange={pieces => changeNotation({ pieces })} />
         <SegmentedControl label="Move list layout" value={notation.layout} options={NOTATION_LAYOUTS} onChange={layout => changeNotation({ layout })} />
         <label>Notation size <select value={notation.size} onChange={event => changeNotation({ size: Number(event.target.value) })}>
@@ -169,7 +170,7 @@ export function SettingsScreen() {
             <option key={size} value={size}>{size} px</option>)}
         </select></label>
         <p className="settings-notation" data-testid="notation-sample">1. e4 e5 2. <San>Nf3 Nc6 3. Bb5</San> a6</p>
-        {moveSaveError ? <StatusLine kind="error">The choice applies for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+        {moveSaveError ? <StatusLine kind="error">{UNSAVED_CHOICE}</StatusLine> : null}
       </Panel>
       <Panel id="settings-play" tabIndex={-1} title="Sound and position health">
         <div className="settings-switch">
@@ -177,16 +178,16 @@ export function SettingsScreen() {
             setSounds(event.target.checked);
             setSoundSaveError(!saveBoardSounds(event.target.checked));
           }} /> Move sounds</label>
-          <p id={`${switchId}-sounds`}>Quiet, synthesised move, capture, check and game-end sounds are off by default and start after your first interaction. No audio is downloaded.</p>
-          {soundSaveError ? <StatusLine kind="error">Sounds changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+          <p id={`${switchId}-sounds`}>Hear moves, captures, checks and the end of a game.</p>
+          {soundSaveError ? <StatusLine kind="error">{UNSAVED_CHOICE}</StatusLine> : null}
         </div>
         <div className="settings-switch">
           <label><input type="checkbox" checked={healthPanel} aria-describedby={`${switchId}-health`} onChange={event => {
             setHealthPanel(event.target.checked);
             setHealthSaveError(!saveHealthPanel(event.target.checked));
           }} data-testid="health-panel-setting" /> Position health panel</label>
-          <p id={`${switchId}-health`}>Bars beside the board for king safety, material, threats, piece activity, pawn structure, passed pawns and space, worked out straight from the position without the engine.</p>
-          {healthSaveError ? <StatusLine kind="error">Position health changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+          <p id={`${switchId}-health`}>See king safety, material, threats, piece activity, pawn structure, passed pawns and space beside the board.</p>
+          {healthSaveError ? <StatusLine kind="error">{UNSAVED_CHOICE}</StatusLine> : null}
         </div>
       </Panel>
       <PuzzleLibraryPanel />
@@ -199,10 +200,8 @@ export function SettingsScreen() {
       <ProgressReset />
       <FeedbackPanel />
       <Panel id="settings-about" tabIndex={-1} title="About and licences">
-        <p>Spot64 is a local-first chess study app. Play, review your games and practise with lessons grounded in your moves.</p>
         <p>Spot64 is free software licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Stockfish, python-chess and Chessground are also licensed under GPL-3.0-or-later.</p>
         <p><DocumentLink path="/licenses.html" onOpen={setLicence}>Read software and artwork licences</DocumentLink></p>
-        <p>Inter, Playfair Display, Host Grotesk and JetBrains Mono are bundled with the app under the SIL Open Font License 1.1. No font service is contacted.</p>
         <ul className="settings-licences" aria-label="Bundled font licences">
           <ListRow label={<DocumentLink path="/fonts/inter-OFL.txt" onOpen={setLicence}>Inter licence</DocumentLink>} />
           <ListRow label={<DocumentLink path="/fonts/playfair-display-OFL.txt" onOpen={setLicence}>Playfair Display licence</DocumentLink>} />

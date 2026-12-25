@@ -89,10 +89,10 @@ test.describe('Offline and Phase 2 Exit Criterion', () => {
     await expect(errorMsg).toHaveCount(0);
 
     // Navigation to other Phase 2 views
-    const views = ['Analysis Board', 'Opening Explorer', 'Famous games', 'Train', 'Profile'];
+    const views = ['Analysis board', 'Opening Explorer', 'Famous games', 'Train', 'Profile'];
     for (const view of views) {
       const navigation = page.getByRole('navigation', { name: 'Main navigation' });
-      if (view === 'Analysis Board') await navigation.getByRole('button', { name: 'Review', exact: true }).click();
+      if (view === 'Analysis board') await navigation.getByRole('button', { name: 'Review', exact: true }).click();
       if (['Opening Explorer', 'Famous games'].includes(view)) await navigation.getByRole('button', { name: 'Library', exact: true }).click();
       await page.getByRole('button', { name: view, exact: true }).click();
       await expect(page.locator('main')).toBeVisible();

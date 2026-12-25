@@ -53,7 +53,7 @@ describe('Updates', () => {
     initialStatus = { ...base, state, percent: 42 };
     renderUpdates();
     expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
-    expect(screen.getByText('Installed version: 0.6.1')).toBeInTheDocument();
+    expect(screen.getByText(`Version ${base.installedVersion}`, { exact: true })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute('href', base.releaseNotesUrl);
     if (state === 'idle') expect(screen.queryByLabelText('App update')).not.toBeInTheDocument();
   });
@@ -61,7 +61,7 @@ describe('Updates', () => {
     initialStatus = { ...base, checkAutomatically: false };
     renderUpdates();
     const toggle = await screen.findByRole('checkbox', { name: 'Automatically check for updates' });
-    expect(toggle).toHaveAccessibleDescription('Checks at launch and daily, and downloads updates in the background. Spot64 only restarts when you choose Restart to update.');
+    expect(toggle).toHaveAccessibleDescription('When this is on, Spot64 downloads updates by itself. You choose when to restart.');
     await waitFor(() => expect(toggle).toBeEnabled());
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
@@ -72,7 +72,7 @@ describe('Updates', () => {
     initialStatus = { ...base, preview };
     renderUpdates();
     const toggle = await screen.findByRole('checkbox', { name: 'Get Preview builds' });
-    expect(toggle).toHaveAccessibleDescription('The newest features, usually every day or two. They may have rough edges, and your data is backed up before every update.');
+    expect(toggle).toHaveAccessibleDescription('Try changes early. Spot64 backs up your data before each update.');
     expect((toggle as HTMLInputElement).checked).toBe(preview);
     fireEvent.click(toggle);
     await waitFor(() => expect(platform.setPreviewUpdates).toHaveBeenCalledWith(!preview));
@@ -97,12 +97,12 @@ describe('Updates', () => {
     fireEvent.click((await screen.findAllByRole('button', { name }))[0]);
     await waitFor(() => expect(platform[command]).toHaveBeenCalledOnce());
   });
-  it('checks manually and shows the last check time', async () => {
+  it('checks manually', async () => {
     initialStatus = { ...base, lastChecked: 1800000000000, checkAutomatically: false };
     renderUpdates();
-    await screen.findByText('Installed version: 0.6.1');
-    expect(document.querySelector('time')).toHaveAttribute('dateTime', new Date(1800000000000).toISOString());
-    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    const check = screen.getByRole('button', { name: 'Check for updates' });
+    await waitFor(() => expect(check).toBeEnabled());
+    fireEvent.click(check);
     await waitFor(() => expect(platform.checkUpdates).toHaveBeenCalledOnce());
   });
   it.each(['Linux .deb installations cannot update in-app.', 'The install location is read-only.', 'Move Spot64 out of the translocated location.'])('shows unavailable reason: %s', async (reason) => {
@@ -172,10 +172,9 @@ describe('Updates', () => {
     expect(preventedByApp).toBe(false);
     expect(platform.openReleaseUrl).not.toHaveBeenCalled();
   });
-  it('shows only server-update information and release links in browsers, with no native controls', () => {
+  it('shows release links in browsers, with no native controls', () => {
     vi.mocked(platform.isDesktop).mockReturnValue(false);
     renderUpdates();
-    expect(screen.getByText('Spot64 in your browser is updated by your Spot64 server.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute('href', platform.browserUpdateStatus.releaseNotesUrl);
     expect(screen.getByRole('link', { name: 'Download Spot64' })).toHaveAttribute('href', platform.browserUpdateStatus.downloadUrl);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
@@ -188,8 +187,9 @@ describe('Updates', () => {
   it('surfaces command failures without claiming an update succeeded', async () => {
     vi.mocked(platform.checkUpdates).mockRejectedValueOnce(new Error('Network unavailable'));
     renderUpdates();
-    await screen.findByText('Installed version: 0.6.1');
-    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    const check = screen.getByRole('button', { name: 'Check for updates' });
+    await waitFor(() => expect(check).toBeEnabled());
+    fireEvent.click(check);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't check for updates.");
     expect(alert).toHaveTextContent('Network unavailable');
@@ -228,7 +228,6 @@ describe('Updates', () => {
   });
   it('subscribes once when a panel is rendered without a provider', () => {
     render(<UpdatesPanel />);
-    expect(screen.getByText('Installed version: 0.6.1')).toBeInTheDocument();
     expect(platform.subscribeUpdateStatus).toHaveBeenCalledOnce();
   });
   it('keeps newer events when a pending action returns an older snapshot', async () => {

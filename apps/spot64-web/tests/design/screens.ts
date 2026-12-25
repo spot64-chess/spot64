@@ -47,14 +47,13 @@ test.describe('without data', () => {
     ['games-empty', '/games', 'No games yet'],
     ['training-empty', '/training', 'No lessons yet'],
     ['profile-empty', '/profile', 'Your skills'],
-    ['coach-empty', '/coach', 'No students share with you yet'],
+    ['coach-empty', '/coach', 'Your coach code'],
     ['not-found', '/no-such-page', 'Page not found'],
   ] as const) {
     test(name, async ({ page, data }, info) => {
       await signIn(page, data.fresh);
       await page.goto(path);
       await shows(page, text);
-      if (name === 'profile-empty') await shows(page, 'Ideas with no evidence yet');
       await photograph(page, info, name);
     });
   }
@@ -401,7 +400,7 @@ test.describe('study, progress and settings', () => {
   });
 
   for (const [name, path, text] of [
-    ['today', '/', 'This week'],
+    ['today', '/', 'Your latest game'],
     ['profile', '/profile', 'Your skills'],
     ['explorer', '/explorer', 'Families'],
     ['famous', '/famous', 'Famous games'],
@@ -410,7 +409,7 @@ test.describe('study, progress and settings', () => {
     test(name, async ({ page }, info) => {
       await page.goto(path);
       await shows(page, text);
-      if (name === 'profile') await shows(page, 'Ideas with no evidence yet');
+      if (name === 'profile') await shows(page, 'Ideas to practise');
       await photograph(page, info, name);
     });
   }
@@ -455,7 +454,7 @@ test('coach', async ({ page, data }, info) => {
   await photograph(page, info, 'coach');
   await page.getByRole('region', { name: 'Your students' }).getByRole('button').first().click();
   await shows(page, 'Back to all students');
-  await shows(page, 'Show all');
+  await shows(page, 'Before and after practice');
   await photograph(page, info, 'coach-student');
 });
 
@@ -467,7 +466,7 @@ test.describe('desktop app', () => {
     await signIn(page, data.player);
     await asDesktopApp(page);
     await page.goto('/');
-    await shows(page, 'This week');
+    await shows(page, 'Your latest game');
     await photograph(page, info, 'desktop-today');
   });
 

@@ -29,7 +29,7 @@ export function CoachSharingSettings() {
   }, []);
 
   return <Panel id="settings-coach-sharing" tabIndex={-1} title="Share with a coach">
-    <p>Your coach sees your skills, your recurring pattern, your ratings before and after practice, and records of your progress. They cannot open or replay your games.</p>
+    <p>Your coach sees your skills, recurring mistakes, ratings and progress. They cannot open or replay your games.</p>
     {playerId ? <PlayerCoachSharing key={playerId} playerId={playerId} />
       : <StatusLine>Create your player from Today to share with a coach.</StatusLine>}
   </Panel>;
@@ -80,7 +80,7 @@ function CoachPacketDownload({ playerId }: { playerId: string }) {
   }
 
   return <>
-    <p>Download a ZIP with your patterns and positions from your games. Anyone you send it to sees those positions.</p>
+    <p>Save your recurring mistakes and game positions. Anyone you send the file to can see those positions.</p>
     <Button onClick={() => void downloadPacket()} disabled={downloading}>
       {downloading ? 'Preparing…' : 'Download for your coach'}
     </Button>

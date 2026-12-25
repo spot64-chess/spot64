@@ -24,8 +24,8 @@ function healthFor(fen: string): PositionHealthRead {
 async function openAnalysis(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Review', exact: true }).click();
-  await page.getByRole('button', { name: 'Analysis Board' }).click();
-  await expect(page.getByRole('heading', { name: 'Analysis Board' })).toBeVisible();
+  await page.getByRole('button', { name: 'Analysis board' }).click();
+  await expect(page.getByRole('heading', { name: 'Analysis board' })).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => {

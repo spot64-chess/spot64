@@ -30,15 +30,13 @@ describe('PatternCard', () => {
 
   it('shows the template and support, with the cost and scored moves behind a disclosure', () => {
     render(<PatternCard report={report} />);
-    expect(screen.getByText('From 5 analysed games. A pattern is the same mistake in 3 different games.')).toBeVisible();
     expect(screen.getByText('Found in 3 games (4 moves).')).toBeVisible();
     expect(screen.getByText('Two targets attacked.')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Move in game 1 · winning chances −25%' })).toHaveAttribute('href', '/games/one/analysis?ply=7');
     expect(screen.getByText(/75.0 percentage points/)).not.toBeVisible();
-    fireEvent.click(screen.getByText('What this can and cannot show'));
+    fireEvent.click(screen.getByText('See the cost of these moves'));
     expect(screen.getByText(/75.0 percentage points/)).toBeVisible();
-    expect(screen.getByText('3 of 4 moves have a score.')).toBeVisible();
-    expect(screen.getByText(/not all errors/)).toBeVisible();
+    expect(screen.getByText('Moves scored: 3 of 4.')).toBeVisible();
   });
   it('distinguishes supporting links at the same ply without exposing record IDs', () => {
     const pattern = report.recurring_diagnoses[0];
@@ -87,8 +85,8 @@ describe('PatternCard', () => {
   });
   it('does not call an unscored pattern costliest or substitute zero', () => {
     render(<PatternCard report={{ ...report, recurring_diagnoses: [{ ...report.recurring_diagnoses[0], observed_loss: null, scored_occurrences: 0 }] }} />);
-    expect(screen.getByText(/Loss unavailable/)).toBeInTheDocument();
-    expect(screen.queryByText(/largest total loss/)).not.toBeInTheDocument();
+    expect(screen.getByText('Not enough scored moves yet.')).toBeInTheDocument();
+    expect(screen.queryByText(/lost .* percentage points/)).not.toBeInTheDocument();
   });
   it('searches subsequent retry pages before choosing theme practice', async () => {
     const navigate = vi.fn();

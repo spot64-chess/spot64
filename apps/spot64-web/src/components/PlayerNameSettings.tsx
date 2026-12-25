@@ -80,7 +80,7 @@ function OwnerNameSettings({ playerId }: { playerId: string }) {
 
   return <form className="settings-stack" onSubmit={event => { event.preventDefault(); void save(); }}>
     <Field label="Display name" type="text" autoComplete="nickname" required value={name} disabled={saving}
-      hint="Choose a name of 1–128 characters. Your games and learning progress stay with your player."
+      hint="Changing your name keeps your games and progress."
       error={tooLong ? 'Enter at most 128 characters.' : name !== '' && trimmed === '' ? 'Enter a name.' : undefined}
       onChange={event => { setName(event.target.value); setSaveStatus(null); }} />
     <Button type="submit" variant="primary" disabled={!canSave}>{saving ? 'Saving…' : 'Save'}</Button>

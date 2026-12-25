@@ -469,7 +469,7 @@ describe('owned move-by-move review', () => {
     render(<AnalysisScreen gameId="game-1" />);
     const moment = await screen.findByTestId('review-key-moment-3');
     expect(within(moment).getByRole('heading', { level: 4 })).toHaveTextContent('Hanging piece (provisional)');
-    expect(moment).toHaveTextContent('hasn’t passed Spot64’s accuracy check on the engine that found it');
+    expect(moment).toHaveTextContent('hasn’t passed Spot64’s accuracy check');
     expect(within(moment).getByRole('button', { name: 'Retry this moment' })).toBeEnabled();
   });
 

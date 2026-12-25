@@ -43,7 +43,7 @@ describe('Settings', () => {
     render(<SettingsScreen />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Move sounds' }));
     expect(screen.getByRole('checkbox', { name: 'Move sounds' })).not.toBeChecked();
-    expect(screen.getByRole('alert')).toHaveTextContent('Sounds changed for this session');
+    expect(screen.getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
   });
 
   it('defaults the promotion picker to Vertical and keeps Horizontal when reopened', () => {
@@ -128,7 +128,7 @@ describe('Settings', () => {
     const panel = within(screen.getByRole('region', { name: 'Display name' }));
     const input = await panel.findByRole('textbox', { name: 'Display name' });
     expect(input).not.toHaveAttribute('maxlength');
-    expect(input).toHaveAccessibleDescription(/Choose a name of 1–128 characters/);
+    expect(input).toHaveAccessibleDescription('Changing your name keeps your games and progress.');
     const button = panel.getByRole('button', { name: 'Save' });
     fireEvent.change(input, { target: { value: '  ' } });
     expect(button).toBeDisabled();
@@ -187,7 +187,7 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
     expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
     expect(document.documentElement.dataset.appearance).toBe('dark');
-    expect(screen.getByRole('alert')).toHaveTextContent(/did not allow saving/i);
+    expect(screen.getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
   });
 });
 
@@ -375,7 +375,7 @@ describe('Independent board preferences', () => {
     const view = render(<SettingsScreen />);
     fireEvent.click(screen.getByRole('radio', { name: 'Firi' }));
     expect(screen.getByRole('radio', { name: 'Firi' })).toBeChecked();
-    expect(screen.getByRole('alert')).toHaveTextContent('Piece set changed for this session');
+    expect(screen.getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
     expect(localStorage.getItem('spot64-piece-set')).toBeNull();
     expect(localStorage.getItem('spot64-board-theme')).toBeNull();
     view.unmount();
@@ -402,14 +402,14 @@ describe('Independent board preferences', () => {
     ['piece set', 'Firi', 'firi', 'pieceSet', 'spot64-piece-set', null, 'Classic Staunton'],
     ['board palette', 'Classic green', 'green-classic', 'boardTheme', 'spot64-board-theme', 'walnut', 'Walnut'],
     ['board palette', 'Classic green', 'green-classic', 'boardTheme', 'spot64-board-theme', null, 'Walnut and maple'],
-  ] as const)('keeps %s %s across remounts when saving fails (case %#)', (preference, choice, value, datasetKey, storageKey, savedValue, savedChoice) => {
+  ] as const)('keeps %s %s across remounts when saving fails (case %#)', (_preference, choice, value, datasetKey, storageKey, savedValue, savedChoice) => {
     if (savedValue !== null) localStorage.setItem(storageKey, savedValue);
     initializeBoardAppearance();
     const first = render(<SettingsScreen />);
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage blocked'); });
 
     fireEvent.click(screen.getByRole('radio', { name: choice }));
-    expect(screen.getByRole('alert')).toHaveTextContent(new RegExp(`${preference} changed for this session`, 'i'));
+    expect(screen.getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
     expect(document.documentElement.dataset[datasetKey]).toBe(value);
     expect(localStorage.getItem(storageKey)).toBe(savedValue);
 
@@ -439,7 +439,7 @@ describe('Independent board preferences', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(2);
     save.mockImplementation(() => undefined);
     fireEvent.click(screen.getByRole('radio', { name: 'Spatial' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Board palette changed for this session');
+    expect(screen.getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
     fireEvent.click(screen.getByRole('radio', { name: 'Green and buff' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

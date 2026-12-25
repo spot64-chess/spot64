@@ -18,8 +18,8 @@ describe('Learning progress reset', () => {
   it('explains the boundaries and cancellation never sends a request', () => {
     const reset = vi.spyOn(ApiClient, 'resetProgress');
     render(<ProgressReset />);
-    expect(screen.getByText(/Kept:/).parentElement).toHaveTextContent(/account.*saved games and analyses.*imported libraries.*settings/);
-    expect(screen.getByText(/Cleared:/).parentElement).toHaveTextContent(/puzzle and lesson results.*ratings.*streaks.*mastery.*achievements.*review schedules/);
+    expect(screen.getByText(/You keep saved games and analyses/)).toHaveTextContent(/imports, settings and goals stay/);
+    expect(screen.getByText(/You lose puzzle and lesson results/)).toHaveTextContent(/ratings, streaks, skills, achievements, review schedules/);
     confirmReset();
     expect(screen.getByRole('checkbox', { name: 'Also delete all saved games and analyses' })).not.toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -88,7 +88,7 @@ describe('Learning progress reset', () => {
     const submit = screen.getByRole('button', { name: 'Permanently reset learning progress and delete all games' });
     expect(submit).toBeDisabled();
     expect(screen.getByRole('textbox')).toHaveValue('');
-    expect(screen.getByText(/All saved games and their analyses will also be deleted/)).toBeInTheDocument();
+    expect(screen.getByText(/You also lose saved games and analyses/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     confirmReset();
     expect(screen.getByRole('checkbox', { name: 'Also delete all saved games and analyses' })).not.toBeChecked();
@@ -107,7 +107,7 @@ describe('Learning progress reset', () => {
     confirmReset();
     fireEvent.click(screen.getByRole('button', { name: 'Permanently reset learning progress' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Not authorized for this player');
-    expect(screen.getByRole('alert')).toHaveTextContent('No automatic retry was made');
+    expect(screen.getByRole('alert')).toHaveTextContent('Reload to check whether the reset finished before trying again.');
     expect(screen.queryByText(/reset successfully/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Continue and reload' })).not.toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();

@@ -25,7 +25,7 @@ it('loads, retries a failed request and names ideas with no evidence', async () 
   fireEvent.click(panel.getByRole('button', { name: 'Try again' }));
   expect(await panel.findByText(/^No results yet/)).toBeVisible();
   expect(panel.getByText('Outpost')).not.toBeVisible();
-  fireEvent.click(panel.getByText('Ideas with no evidence yet'));
+  fireEvent.click(panel.getByText('Ideas to practise'));
   expect(panel.getByText('Outpost')).toBeVisible();
 });
 
@@ -60,7 +60,7 @@ it('shows known practice when game results are unavailable without guessing whic
   render(<WhatYouKnow playerId="profile-player" recurrence={{ report: null, error: 'Offline', refresh }} />);
   expect(await screen.findByRole('alert')).toHaveTextContent('Game results unavailable');
   expect(screen.getByText('Lessons, Puzzles, Good moves')).toBeVisible();
-  expect(screen.queryByText('Ideas with no evidence yet')).not.toBeInTheDocument();
+  expect(screen.queryByText('Ideas to practise')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(refresh).toHaveBeenCalledOnce();
 });

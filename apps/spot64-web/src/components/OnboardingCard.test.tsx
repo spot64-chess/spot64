@@ -32,8 +32,8 @@ describe('OnboardingCard', () => {
     render(<OnboardingCard onChange={onChange} />);
     expect(await screen.findByRole('group', { name: 'How would you describe your chess experience?' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: label }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save level and show suggestion' }));
-    expect(await screen.findByText(`Suggested bot level ${suggestion}. You can change it in Play.`)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(await screen.findByText(`Bot level ${suggestion}. Change it in Play.`)).toBeInTheDocument();
     expect(ApiClient.updatePlayerOnboarding).toHaveBeenCalledWith('player-1', { action: 'declare', declared_level: level });
     expect(screen.getByRole('heading', { name: 'Your starting point' })).toHaveFocus();
     expect(screen.getByRole('progressbar')).toHaveAttribute('value', '0');
@@ -62,7 +62,7 @@ describe('OnboardingCard', () => {
     view.unmount();
     vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue(saved);
     render(<OnboardingCard />);
-    await screen.findByText(/Declared level: Not declared/);
+    await screen.findByRole('link', { name: 'Play now' });
     expect(localStorage.getItem('spot64_player_id')).toBe('player-1');
     expect(localStorage.getItem('spot64_player_token:player-1')).toBe('kept-token');
   });
@@ -72,24 +72,23 @@ describe('OnboardingCard', () => {
     vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue(record);
     const onNavigate = vi.fn();
     const view = render(<OnboardingCard onNavigate={onNavigate} />);
-    expect(await screen.findByText('2 of 5 introductory puzzles closed')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: 'Start/resume daily puzzles' }));
+    expect(await screen.findByText('2 of 5 puzzles done')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Play daily puzzles' }));
     expect(onNavigate).toHaveBeenCalledWith('/puzzles');
     expect(ApiClient.updatePlayerOnboarding).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: 'Play now' })).toBeInTheDocument();
     view.unmount();
     vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue({ ...record, intro_started: 4, intro_closed: 3 });
     render(<OnboardingCard />);
-    expect(await screen.findByText('3 of 5 introductory puzzles closed')).toBeInTheDocument();
-    expect(screen.getByText(/Short or empty daily supply/)).toBeInTheDocument();
+    expect(await screen.findByText('3 of 5 puzzles done')).toBeInTheDocument();
   });
 
   it('keeps a failed declaration retryable without fabricating a suggestion', async () => {
     vi.mocked(ApiClient.updatePlayerOnboarding).mockRejectedValue(new Error('Connection lost'));
     render(<OnboardingCard />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Save level and show suggestion' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save level' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Connection lost');
-    expect(screen.getByRole('button', { name: 'Save level and show suggestion' })).toBeEnabled();
-    expect(screen.getByText(/Suggested bot level: None yet/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save level' })).toBeEnabled();
+    expect(screen.queryByText(/^Bot level:/)).not.toBeInTheDocument();
   });
 });
