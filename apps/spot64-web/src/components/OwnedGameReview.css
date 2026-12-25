@@ -44,9 +44,8 @@
 .review-key-moments > article { display: flex; flex-direction: column; align-items: start; gap: var(--space-2); padding: var(--space-4); }
 .review-key-moments > article > :is(p, h4) { margin: 0; }
 .review-key-moments > article > h4::first-letter { text-transform: uppercase; }
-.review-key-moments > article > button:not(.btn) { min-height: 28px; padding: 0; background: none; border: 0; box-shadow: none; color: var(--ink); font-size: var(--type-note); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .2em; }
-.review-key-moments > article > button:not(.btn)[aria-current] { font-weight: 600; text-decoration-color: currentColor; }
-.review-key-moments > article > .btn { margin-top: auto; }
+.review-key-moments > article > .btn[aria-current] { border-color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+.review-key-moments > article > .btn:last-of-type { margin-top: auto; }
 .review-key-moments > article:has(> [role='region']:not([hidden])) { grid-column: 1 / -1; }
 .review-key-moments > article > [role='region'] { width: 100%; }
 .review-good { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-4); }
