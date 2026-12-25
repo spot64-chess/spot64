@@ -85,14 +85,15 @@ function PlayClock({ color, clock, snapshotAt, onDeadline }: {
 }
 
 /** The two players, with their captures and clocks. PlayScreen.css sets them above and below the moves. */
-export function PlayerStrips({ bottom, player, bot, active, moves, fen, turn, clock, snapshotAt, onDeadline }: {
-  bottom: Side; player: Side; bot?: BotRead; active: boolean; moves: Move[]; fen: string; turn: Color;
+export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen, turn, clock, snapshotAt, onDeadline }: {
+  bottom: Side; player: Side; bot?: BotRead; thinking: boolean; active: boolean; moves: Move[]; fen: string; turn: Color;
   clock?: PlayClockRead | null; snapshotAt: number; onDeadline: (version: number) => void;
 }) {
   const strip = (side: Side) => {
     const mine = side === player;
     const toMove = active && turn === (side === 'white' ? 'w' : 'b');
-    return <div className="play-strip on-wood" data-place={side === bottom ? 'bottom' : 'top'} data-to-move={toMove || undefined}>
+    return <div className="play-strip on-wood" data-place={side === bottom ? 'bottom' : 'top'} data-to-move={toMove || undefined}
+      data-thinking={(!mine && thinking) || undefined}>
       <PieceIcon color={side} piece="k" />
       <div className="play-strip__who">
         <span className="play-strip__name">{mine ? 'You' : bot?.name ?? 'Spot64'}

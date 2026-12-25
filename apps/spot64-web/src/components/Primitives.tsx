@@ -191,9 +191,9 @@ export function FeltMark({ piece }: { piece: 'wN' | 'wB' | 'wK' | 'wP' | 'wR' })
   return <span className="ui-felt-mark" aria-hidden="true"><img alt="" src={`/pieces/${DEFAULT_BOARD_APPEARANCE.pieceSet}/${piece}.svg`} /></span>;
 }
 
-/** A line of squares that light up in turn, with the words that a screen reader gets. */
-export function LoadingLine({ children }: { children: ReactNode }) {
-  return <p className="ui-loading" role="status">{children}</p>;
+/** A thin bar that appears when a wait passes a second. Only a screen reader gets the words. */
+export function LoadingLine({ children, ...props }: Omit<ComponentPropsWithRef<'p'>, 'className' | 'role'>) {
+  return <p {...props} className="ui-loading" role="status"><span className="visually-hidden">{children}</span></p>;
 }
 
 export interface EmptyStateProps {
