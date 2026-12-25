@@ -6,7 +6,8 @@ import { RepertoireApi } from '../api/repertoire';
 import type { RepertoireAttemptInput, RepertoireRead } from '../api/types';
 import { analysisEntries, analysisMoveLabel } from './analysisTree';
 import { CoachBoard } from './CoachBoard';
-import { Button, LoadingLine, Panel } from './Primitives';
+import { BoardWithPanel, Column } from './Layout';
+import { Button, LoadingLine } from './Primitives';
 import { RepertoireDeviations } from './RepertoireDeviations';
 
 const MAX_PGN_BYTES = 256 * 1024;
@@ -25,6 +26,10 @@ export function RepertoireStudy() {
   const [retry, setRetry] = useState<RepertoireAttemptInput | null>(null);
   const pending = useRef(false);
   const mutationVersion = useRef(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (selectedId) heading.current?.focus();
+  }, [selectedId]);
   const [refreshRequested, setRefreshRequested] = useState(true);
   const writing = busy || retry !== null;
   const blocked = loading || writing;
@@ -159,8 +164,9 @@ export function RepertoireStudy() {
     }
   };
 
-  const importForm = <Panel className="repertoire-import" aria-labelledby="repertoire-import-title">
-    <h2 id="repertoire-import-title">Add a repertoire</h2>
+  const importForm = <details className="study-rules" open={!repertoires.length || undefined}>
+    <summary>Add a repertoire</summary>
+    <div className="repertoire-import">
     <p>Paste the lines you play as PGN, or choose a PGN file. Side lines (variations) are kept.</p>
     <label htmlFor="repertoire-pgn">Paste PGN</label>
     <textarea id="repertoire-pgn" value={pgn} onChange={event => setPgn(event.target.value)} maxLength={MAX_PGN_BYTES} disabled={blocked} />
@@ -172,31 +178,34 @@ export function RepertoireStudy() {
       void file.text().then(text => { setPgn(text); setError(''); }).catch(() => setError('Could not read the PGN file.'));
     }} />
     <Button variant={repertoires.length ? 'secondary' : 'primary'} disabled={blocked || !pgn.trim()} onClick={() => void importPgn()}>Add repertoire</Button>
-  </Panel>;
-
-  return <section className="repertoires-screen working-screen" aria-labelledby="repertoires-title" data-testid="repertoires">
-    <header>
-      <h1 id="repertoires-title">Your repertoires</h1>
+    </div>
+  </details>;
+ 
+  return <Column className="repertoires-screen" aria-labelledby="repertoires-title" data-testid="repertoires">
+    <header className="training-heading">
+      <h1 id="repertoires-title" ref={heading} tabIndex={-1}>{selected?.title ?? 'Your repertoires'}</h1>
+      {selected ? <Button disabled={blocked} onClick={() => {
+        setSelectedId(null); setStatus(''); setError(''); heading.current?.focus();
+      }}>Back to repertoires</Button> : null}
     </header>
     {loading && <LoadingLine>Loading your repertoires…</LoadingLine>}
     {error && <p role="alert">{error}</p>}
     {!selected && status && <p role="status">{status}</p>}
-    {!loading && !repertoires.length && <p>You have no repertoires yet. Add one below.</p>}
-    {!!repertoires.length && <ul className="repertoire-list" aria-label="Saved repertoires">
+    {!selected && !loading && !repertoires.length ? <p>No repertoires yet.</p> : null}
+    {!selected && !!repertoires.length ? <ul className="study-rows" aria-label="Saved repertoires">
       {repertoires.map(item => <li key={item.id}>
-        <Button disabled={blocked} aria-pressed={selectedId === item.id} onClick={() => select(item.id)}>{item.title}</Button>
-        <span> {practised(item)}</span>
+        <Button disabled={blocked} onClick={() => select(item.id)}>{item.title}</Button>
+        <p>{practised(item)}</p>
       </li>)}
-    </ul>}
-    {selected && node && <section className="repertoire-study" aria-labelledby="repertoire-title">
-      <h2 id="repertoire-title">{selected.title}</h2>
-      <div className="board-workspace">
-      <div className="board-workspace__board"><CoachBoard key={`${selected.id}:${nodeId}:${drilling}`} fen={node.fen}
+    </ul> : null}
+    {selected && node ? <div className="repertoire-study">
+      <BoardWithPanel panelLabel="Repertoire practice" board={
+        <CoachBoard key={`${selected.id}:${nodeId}:${drilling}`} fen={node.fen}
         orientation={node.fen.split(' ')[1] === 'w' ? 'white' : 'black'} flippable
         disabled={!drilling || blocked} deferMoveToParent resetAfterAttempt
         testId="repertoire-board"
-        onMove={uci => submit({ attempt_id: crypto.randomUUID(), node_id: nodeId, submitted_move: uci })} /></div>
-      <Panel className="board-workspace__side working-controls" aria-label="Repertoire practice">
+          onMove={uci => submit({ attempt_id: crypto.randomUUID(), node_id: nodeId, submitted_move: uci })} />
+      }>
       <p>{decision ? `${node.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move.` : 'End of the line.'}</p>
       {status && <p role="status">{status}</p>}
       {retry && !busy && <Button onClick={() => void submit(retry)}>Send the move again</Button>}
@@ -217,13 +226,11 @@ export function RepertoireStudy() {
           </Button>
         </li>)}
       </ol>}
-      </Panel>
-      </div>
+      </BoardWithPanel>
       <RepertoireDeviations key={selected.id} repertoireId={selected.id} blocked={blocked}
         practise={position => select(selected.id, position, true)} />
-    </section>}
-    {importForm}
-  </section>;
+    </div> : !loading ? importForm : null}
+  </Column>;
 }
 
 /** "3 of 6 positions practised, 2 due now." Positions at the end of a line are not counted: there is nothing to play there. */

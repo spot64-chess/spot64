@@ -123,10 +123,9 @@ function PathOutline({ path, onNavigate }: { path: PathRead; onNavigate: Navigat
       {checking(path.state) && <ProgressBar label="Checking positions" value={path.pages_checked} max={path.pages_total}
         valueText={`${path.pages_checked} of ${path.pages_total}`} />}
     </header>
-    <ol className="foundations-units" aria-label="Units">{path.units.map(unit => <li key={unit.id} className="foundations-unit">
-      <h2><AppLink path={foundationsUnitPath(unit.id)} onNavigate={onNavigate}>{unit.title}</AppLink></h2>
-      <p><strong>{foundationsUnitState[unit.state]}</strong></p>
-      <UnitNotes unit={unit} onNavigate={onNavigate} />
+    <ol className="study-rows" aria-label="Units">{path.units.map(unit => <li key={unit.id}>
+      <AppLink path={foundationsUnitPath(unit.id)} onNavigate={onNavigate}>{unit.title}</AppLink>
+      <p>{foundationsUnitState[unit.state]}</p>
     </li>)}</ol>
     <section aria-label="Path file">
       <p role="status">{foundationsCheckState(path.state)}</p>
