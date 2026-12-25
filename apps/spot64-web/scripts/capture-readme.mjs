@@ -84,6 +84,7 @@ async function capture() {
   await page.goto(args.base);
   await page.getByRole('button', { name: 'Start game' }).waitFor();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit name' }).click();
   await page.getByRole('textbox', { name: 'Display name' }).fill('Demo player');
   await page.getByRole('region', { name: 'Display name' }).getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByText('Display name saved.').waitFor();

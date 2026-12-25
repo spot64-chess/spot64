@@ -208,7 +208,7 @@ Live hints are recorded on the server before they are revealed. Any hint step ex
 
 ![Health meters during play show You and Opponent columns, category readings and the options to show or count them.](../assets/play-health-meters.png)
 
-The meters appear when you open **Tools**. Clear **Show health meters** to hide them; the choice persists. This switch is separate from **Settings → Sound and position health → Position health panel**, which controls the Analysis board and game review.
+The meters appear when you open **Tools**. Clear **Show health meters** to hide them; the choice persists. This switch is separate from **Settings → Board → Position health panel**, which controls the Analysis board and game review.
 
 By default, reading the meters does not count as taking a hint: hint statistics and good-move credit are unchanged. Turn on **Count the meters as a hint** to count them. Then, with you to move, the server records the position as the first hint level before the meters show, like the first **Hint** press. This excludes good-move credit for that position. A position is counted once, however long the meters stay on screen. If the meters cannot be read, the position is not counted. If the position cannot be counted, its meters stay hidden and the panel says why; you can still move. If you move while the position is being recorded, it stays counted. Counting a position does not clear an open Candidates or blunder guard result: you can still play it. The API is `POST /v1/play-sessions/{session_id}/health-hint` with `player_id` and `fen`.
 
@@ -254,7 +254,7 @@ Run `uv run python -m spot64.learning.evaluation.real_games` from the repository
 
 Game analysis and coach interruptions show exactly one measured primary cause, with no secondary codes. Only the frozen trusted codes generate these lessons, explanations and diagnosis-derived profile updates. Untrusted detections remain stored evidence; existing skill rows are not deleted. Game lessons without the required real-game fast-proof marker are hidden even when their code is trusted. Patterns, weekly summaries and opening error rates use the same visibility policy. Hidden rows remain stored but reserve neither lesson slots nor source positions. A hanging-piece lesson must replay a legal fast reply that wins its named piece in the target-local exchange, with whole-line profit only a secondary check. Calculation signals remain explicitly unvalidated hypotheses, not claims about where a human stopped thinking. Curated Opening Explorer and famous games use author-assigned teaching codes, not detector diagnoses.
 
-The committed `tests/fixtures/real_games/real_games.pgn` contains the first 40 qualifying games from the January 2013 Lichess CC0 archive: both ratings 600–1600 and at least 20 plies. `recorded.json` records the source URL, published source checksum, selection rule, engine identity and fixed node limits. Reference labels use only the first principal variation from separate **1,000,000-node, MultiPV-4** source and reply searches. The hardened detectors use **10,000-node** signals instead. The oracle module does not import evidence composition or detector predicates. For a capture, only consecutive captures on its target square establish the named piece's exchange-local gain; profit elsewhere later in the line cannot justify calling an evenly traded piece hanging. Whole-line material gain is only a secondary check. Each detector is arbitrated separately for measurement, so competitors cannot conceal false positives. This remains an engine-derived operational reference, not independent coach review or proof of rating gains. Calculation is operationalised as material lost only later in a line; development as an engine move developing a home minor while at least three remain home in the first ten moves. These labels do not reveal where a person stopped thinking or prove that an opening choice caused a loss.
+The committed `tests/fixtures/real_games/real_games.pgn` contains the first 40 qualifying games from the January 2013 Lichess CC0 archive: both ratings 600–1600 and at least 20 plies. `recorded.json` records the source URL, published source checksum, selection rule, engine identity and fixed node limits. Reference labels use only the first principal variation from separate **1,000,000-node, MultiPV-4** source and reply searches. The hardened detectors use 10,000-node signals instead. The oracle module does not import evidence composition or detector predicates. For a capture, only consecutive captures on its target square establish the named piece's exchange-local gain; profit elsewhere later in the line cannot justify calling an evenly traded piece hanging. Whole-line material gain is only a secondary check. Each detector is arbitrated separately for measurement, so competitors cannot conceal false positives. This remains an engine-derived operational reference, not independent coach review or proof of rating gains. Calculation is operationalised as material lost only later in a line; development as an engine move developing a home minor while at least three remain home in the first ten moves. These labels do not reveal where a person stopped thinking or prove that an opening choice caused a loss.
 
 To reproduce recordings, download the compressed source named in provenance and run `uv run python scripts/record_diagnosis_reference.py SOURCE.pgn.zst` with Stockfish and `zstd` on PATH. The recorder verifies the published archive SHA256 before streaming decompression. `--augment-before` preserves existing output and records only missing deep source positions.
 
@@ -283,7 +283,7 @@ Open **More about this move** after a lesson. Choose **Show on the board** besid
 
 Select **Safe or blunder** to choose between the move you actually played and a good move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. The three-try limit is shared with other training modes. Spot64 offers the drill only when the endgame tables or saved engine analysis can show that your game move was worse. It does not start a new engine search to find a drill. Already-exhausted, retired, unsupported or ambiguous positions are not offered.
 
-Open **Your progress → More progress → Your skills** to see how often each mistake happens in **100 of your own moves**, with a likely range and the number of moves and games counted. **Where … showed up** opens the game at that move. Skills you have practised or seen in older games appear below the counts without a number.
+Open **Your progress → More progress → Your skills** to see how often each mistake happens in 100 of your own moves, with a likely range and the number of moves and games counted. **Where … showed up** opens the game at that move. Skills you have practised or seen in older games appear below the counts without a number.
 
 ### What you know
 
@@ -394,7 +394,7 @@ attempts do not qualify. A puzzle reserved yesterday but finished today counts
 on the **server completion day's UTC date**, not the slot date, browser date or PGN
 date. This habit record grants **no mastery, puzzle-rating or other rating bonus**.
 
-The calendar-day streak is separate from Puzzles' consecutive **solve streak**.
+The calendar-day streak is separate from **Streak** in Puzzles.
 A missed day breaks the calendar streak only after that day ends. Stored day
 goals, qualifying source keys and point-in-time trust-at-award
 snapshots make
@@ -502,7 +502,7 @@ The voice guides which checked sentences the local model chooses for a lesson an
 
 ## Import a puzzle catalog
 
-In a browser, **Settings → Puzzle library** shows how many puzzles are installed. To add puzzles to a browser installation, run one of these commands with the application's database environment (`SPOT64_DATABASE_URL`):
+In a browser, **Settings → Downloads → Puzzle library** shows how many puzzles are installed. To add puzzles to a browser installation, run one of these commands with the application's database environment (`SPOT64_DATABASE_URL`):
 
 ```sh
 uv run spot64-cli puzzles import /path/to/lichess_db_puzzle.csv.zst --json
@@ -512,11 +512,11 @@ uv run spot64-cli puzzles import --download --json
 docker exec <container> spot64-cli puzzles import --download --json
 ```
 
-In the desktop app, choose **Download puzzles** in **Puzzles** or **Settings → Puzzle library**. It downloads the Lichess CC0 database, about 310 MB. You can see how much has downloaded and how many puzzles have been added.
+In the desktop app, choose **Get puzzles** in **Puzzles** or **Download puzzles** under **Settings → Downloads → Puzzle library**. It downloads the Lichess CC0 database, about 310 MB. You can see how much has downloaded and how many puzzles have been added.
 
-Select **Choose a file…** to import a local `.csv.zst` file. Keep the file compressed. Return to **Settings → Puzzle library** to check progress. Choose **Cancel download** or **Cancel import** to stop before the puzzles are saved. When you see **Puzzles ready.**, choose **Start puzzles**. The app never deletes a file you choose.
+Under **Settings → Downloads**, select **Choose a file…** to import a local `.csv.zst` file. Keep the file compressed. Return to **Puzzle library** to check progress or choose **Cancel** before the puzzles are saved. When the import finishes, choose **Start puzzles**. The app never deletes a file you choose.
 
-An import carries on if you leave. Check its progress or result in **Settings → Puzzle library**. If progress stops updating, select **Reconnect to import progress**. Reconnecting does not start or cancel the import.
+An import carries on if you leave. Check its progress or result in **Settings → Downloads → Puzzle library**. If progress stops updating, select **Reconnect to import progress**. Reconnecting does not start or cancel the import.
 
 `--download` saves the **entire** compressed Lichess CC0 database before importing any rows. Its size changes over time; this is not a small filtered download. Allow space for
 the complete file and a temporary replacement when downloading again. Interrupted downloads
@@ -552,7 +552,7 @@ source-verified external lesson, not an engine diagnosis or a theme-mastery upda
 
 ## Practise imported puzzles
 
-**Puzzles** opens today's board. The first move or request for help starts the attempt; looking at the board does not start the clock or count as seeing the puzzle. If you see **No puzzles yet**, choose **Get puzzles** in the desktop app. Nothing downloads until you ask, and you can cancel. To add a file, go to **Settings → Puzzle library**. In a browser, **Get the desktop app** opens the download page.
+**Puzzles** opens today's board. The first move or request for help starts the attempt; looking at the board does not start the clock or count as seeing the puzzle. If you see **No puzzles yet**, choose **Get puzzles** in the desktop app. Nothing downloads until you ask, and you can cancel. To add a file, go to **Settings → Downloads → Puzzle library**. In a browser, **Get the desktop app** opens the download page.
 
 The board starts after the opponent's setup move, with your solving side facing you. The board marks the opponent’s last move.
 Play the complete source continuation, including choosing the exact promotion piece; a legal alternative checkmate is also accepted.
@@ -578,7 +578,7 @@ mutations require a connection; they are not queued for offline submission.
 
 ### Daily selection and separate puzzle rating
 
-**Start puzzles** opens Puzzles; **Continue puzzles** appears only while a run is active. A stable set contains at most 10 puzzles per UTC day,
+**Solve** on **Today** opens Puzzles when a daily puzzle is available or a run is active. A stable set contains at most 10 puzzles per UTC day,
 targeting 4 due reviews, 5 related to weaknesses and 1 exploration. Available
 candidates can change the mix or leave a shorter set.
 New puzzles start within ±200 of your puzzle rating, explicitly widening to ±400
@@ -644,11 +644,11 @@ historical awards under new policy or refreshed catalog ratings.
 - **Review** opens your saved games. Choose **Analyse a position** or **Import games** beside the title. A game may still need analysis, be in progress, or have stopped before all moves were checked.
 - In **Train → Library**, use **Opening Explorer** to study openings, **Your repertoires** to practise your lines, or **Famous games** to guess the moves of historical games.
 - In **Train → Library → Community lesson packs**, choose **Add a lesson pack file**. Open a pack's row to see its author, source, licence and contents. Choose **Read** followed by a page title, or **Open** followed by a lesson title. Choose **Back to lesson packs** to return to the list. Use **Save pack file** to keep a copy. Player archives do not include these packs. See the [lesson pack guide](lesson-packs.md).
-- **Settings → Coach** lists the students who share their progress with you, with their most frequent mistake, recurring pattern and puzzle rating. Open a student to read their progress or choose **Read the notes**. **Back to all students** returns to the list. **Your coach code** is what a student enters to share with you.
+- In **Settings → You → Your students**, choose **Open students** to see who shares their progress with you. Open a student to read their progress or choose **Read the notes**. **Back to all students** returns to the list. **Your coach code** is what a student enters to share with you.
 
 ### Share with a coach
 
-Open **Settings → You → Share with a coach**, enter your coach's code (shown under **Your coach code** on their **Coach** page) and select **Share**. Your coach then sees your skills, recurring pattern, ratings and progress. They cannot open or replay your games, practise for you or change anything. **Coaches you share with** lists each coach; select **Stop sharing** and confirm to remove one, and they lose access at once. If you are a coach, **Settings → You → Your students** opens your student list.
+In **Settings → You → Share with a coach**, choose **Open sharing**. Enter your coach's code (shown under **Your coach code** on their **Coach** page) and select **Share**. Your coach then sees your skills, recurring pattern, ratings and progress. They cannot open or replay your games, practise for you or change anything. **Coaches you share with** lists each coach; select **Stop sharing** and confirm to remove one, and they lose access at once.
 
 Sharing works when you and your coach use the same Spot64 server. To share from your own computer instead, use **Download for your coach** in this section and send the ZIP.
 
@@ -686,7 +686,7 @@ shows both counts and asks you to choose a profile within the limit. Open
 
 #### Position health
 
-Open **Position health** from the Analysis board or Game Review tools. It compares both sides. In Game Review the columns are **You** and **Opponent** when you played one side, and **White** and **Black** otherwise. You can hide the tool under **Settings → Sound and position health → Position health panel**.
+Open **Position health** from the Analysis board or Game Review tools. It compares both sides. In Game Review the columns are **You** and **Opponent** when you played one side, and **White** and **Black** otherwise. You can hide the tool under **Settings → Board → Position health panel**.
 
 ![The Position health panel on the Analysis board compares White and Black with labelled, segmented health meters.](../assets/position-health.png)
 

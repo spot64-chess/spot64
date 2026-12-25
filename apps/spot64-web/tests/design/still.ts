@@ -87,12 +87,15 @@ test('restores another player’s archive from a fresh nameless player when its 
     localStorage.setItem(`spot64_player_token:${tokenId}`, token);
   }, { tokenId: id, token: key });
   await page.goto('/settings');
+  await page.getByRole('button', { name: 'Edit name' }).click();
   await expect(page.getByRole('textbox', { name: 'Display name' })).toHaveValue('');
+  await page.keyboard.press('Escape');
   await page.getByLabel('Restore a player archive…').setInputFiles({
     name: 'archive.json', mimeType: 'application/json', buffer: await archive.body(),
   });
   await page.getByRole('button', { name: 'Restore and switch player' }).click();
   await page.getByRole('button', { name: 'Continue and reload' }).click();
+  await page.getByRole('button', { name: 'Edit name' }).click();
   const displayName = page.getByRole('textbox', { name: 'Display name' });
   await expect(displayName).toHaveValue('Restored Ada');
   await displayName.fill('');
