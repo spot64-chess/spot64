@@ -15,15 +15,15 @@ When a move goes wrong, Spot64 tries to help you see *why*, and then gives you s
 
 Pick one of eight relative bot levels, a colour and an optional clock. Untimed games allow takebacks; hints reveal a nudge, an idea, then sound moves with arrows and reasons.
 
-![A third-step hint shows a candidate move, its reason and an arrow on the Play board.](../assets/screenshot-play.png)
+![A hint points out a piece on the Play board, with Tools, Hint, Take back and Resign beside it.](../assets/screenshot-play.png)
 
 ### Turn a reviewed mistake into practice
 
-Replay every move with your accuracy, an evaluation graph and up to three mistakes to retry. Daily Training brings your eligible lessons back on a review schedule, through hints to a server-verified answer. The Analysis Board also lets you explore up to three engine lines and save variations as PGN.
+In **Your mistakes**, compare your move with a better one. Play the line or retry the position on the same board. **Train** brings eligible lessons back when they are due. The Analysis board lets you explore up to three engine lines and save variations as PGN.
 
-![Game review shows the board, move list and evaluation for a mistake.](../assets/screenshot-game-review.png)
+![Your mistakes compares 16… Rxc6 with 16… Kf8 and offers Play the line and Retry.](../assets/screenshot-game-review.png)
 
-![The Analysis Board shows a position and its engine continuations.](../assets/screenshot-analysis-board.png)
+![The Analysis board shows three engine lines from the position after 16. Bc6+.](../assets/screenshot-analysis-board.png)
 
 ### Practise puzzles
 

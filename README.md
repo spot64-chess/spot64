@@ -14,19 +14,21 @@
 
 ## See Spot64 in action
 
-![Today shows the next recommended training step and the latest analysed game.](assets/screenshot-today.png)
+![Today shows your latest game and its board, a lesson to practise, and your accuracy.](assets/screenshot-today.png)
 
 ### Import and analyse a game
 
-![Import a PGN, choose your side and see the mistakes Spot64 found.](assets/demo-import.gif)
+Open **Review → Import games** to paste a PGN and choose your side.
 
-### Review a key moment and retry it
+![The PGN form shows Black selected, then confirms that one game was added.](assets/demo-import.gif)
 
-![Replay a turning point, inspect its key moment and retry the position.](assets/demo-turning-point.gif)
+### Review a mistake and retry it
+
+![Compare your move with a better move, play the example line, and retry on the same board.](assets/demo-turning-point.gif)
 
 ### Explore an engine line
 
-![Load the position before a mistake, explain its engine lines and highlight the moves cited by a claim.](assets/demo-analysis-board.gif)
+![The Analysis board shows three continuations, a reason, and the move it points to on the board.](assets/demo-analysis-board.gif)
 
 ## Learn more
 
