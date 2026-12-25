@@ -216,7 +216,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     if (committed.length) {
       if (submittedMove.current || committed.length === 1) committed.forEach((move, index) => playMoveSound(move, index * 0.18));
       const announced = submittedMove.current ? committed : committed.slice(-1);
-      setAnnouncement(`${!submittedMove.current && committed.length > 1 ? 'Position loaded. Last move: ' : ''}${announced.map(
+      setAnnouncement(`${!submittedMove.current && committed.length > 1 ? 'Last move: ' : ''}${announced.map(
         move => `${move.color === 'w' ? 'White' : 'Black'} played ${move.san}.`,
       ).join(' ')}`);
     } else if (previous.length && !prefixMatches) setAnnouncement('Position changed.');

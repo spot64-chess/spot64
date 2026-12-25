@@ -134,7 +134,7 @@ describe('Foundations screens', () => {
   it('shows how much of the path is checked, only while it is being checked', async () => {
     vi.mocked(FoundationsApi.open).mockResolvedValue({ ...path, state: 'verifying', pages_checked: 12, pages_total: 128 });
     const rendered = render(view(''));
-    const bar = await screen.findByRole('progressbar', { name: 'Checking positions with the engine' });
+    const bar = await screen.findByRole('progressbar', { name: 'Checking positions' });
     expect(bar).toHaveAttribute('aria-valuetext', '12 of 128');
     // The count changes all the time, so it stays out of the announced status.
     expect(screen.getByRole('status')).toHaveTextContent(/^Checking positions…$/);
@@ -143,6 +143,14 @@ describe('Foundations screens', () => {
     render(view(''));
     expect(await screen.findByText('Positions checked')).toBeVisible();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('keeps the pages open and points to practice when every checkpoint position has been seen', async () => {
+    vi.mocked(FoundationsApi.open).mockResolvedValue({ ...path, units: [{ ...unit, state: 'used_up', reason: 'Every position was shown.' }] });
+    render(view('?unit=hanging'));
+    expect(await screen.findByText('You have seen every checkpoint position. Practise with the links below.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Take the rook' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Start checkpoint' })).not.toBeInTheDocument();
   });
 
   it('shows a resume link instead of starting an attempt again', async () => {
@@ -167,7 +175,7 @@ describe('Foundations screens', () => {
     expect(await screen.findByText('Your opponent gets the centre.')).toBeVisible();
     expect(answer).toHaveBeenCalledExactlyOnceWith('attempt', { position: 0, move: 'd2d4' });
     expect(screen.getByText('Accepted answer: e4.')).toBeVisible();
-    expect(screen.getByText('Your move: d4. Engine reply: d5.')).toBeVisible();
+    expect(screen.getByText('Your move: d4. Reply: d5.')).toBeVisible();
     expect(screen.queryByText('Find the capture.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next position' }));
     expect(screen.getByRole('heading', { name: 'Position 2 of 2' })).toBeVisible();

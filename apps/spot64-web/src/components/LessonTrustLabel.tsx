@@ -3,8 +3,8 @@ import type { Verification } from '../api/types';
 // LessonSpec 1.0 section 6: the renderer shows the trust label from `verification.status`.
 const WORDS = {
   verified: 'Checked by an engine.',
-  source_verified: 'Line from the source. Only its legality is checked; no engine judged it.',
-  unverified: 'Not checked. These answers are not verified.',
+  source_verified: 'You can replay this line, but the answers are not checked.',
+  unverified: 'The answers are not checked.',
 } as const;
 
 export function LessonTrustLabel({ verification }: { verification: Verification }) {

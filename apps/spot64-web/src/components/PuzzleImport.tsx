@@ -6,7 +6,6 @@ import { ApiClient, requestFailure } from '../api/client';
 import type { PuzzleImportStart, PuzzleImportState } from '../api/types';
 import { readProgress } from '../api/progress';
 import { Button, LoadingLine, Panel, ProgressBar, StatusLine } from './Primitives';
-import { Rules } from './Study';
 
 const idle: PuzzleImportState = { revision: 0, status: 'idle', phase: null, done: 0, total: null, unit: 'puzzles', bytes_per_second: null, error: null, summary: null };
 const activeJob = (state: PuzzleImportState) => state.status === 'running' || state.status === 'cancelling';
@@ -108,15 +107,18 @@ export function PuzzleImportProvider({ children, onStartPuzzles }: { children: R
 }
 
 export function usePuzzleImport() { return useContext(ImportContext); }
-const phaseNames = { download: 'Download', read: 'Read', import: 'Import', save: 'Save' };
 export function importProgressText(state: PuzzleImportState): string {
-  if (state.phase === 'save') return state.status === 'cancelling' ? 'Cancelling puzzle import…' : 'Saving puzzle catalog…';
-  const amount = (value: number) => state.unit === 'bytes' ? `${(value / 1_000_000).toFixed(1)} MB` : `${value.toLocaleString()} puzzles`;
-  const progress = `${amount(state.done)}${state.total !== null ? ` of ${amount(state.total)}` : ''}`;
-  const speed = state.bytes_per_second;
-  const timing = state.unit === 'bytes' && speed !== null && speed > 0
-    ? ` · ${(speed / 1_000_000).toFixed(1)} MB/s${state.total !== null ? ` · ${Math.ceil(Math.max(0, state.total - state.done) / speed)} seconds left` : ''}` : '';
-  return `${state.status === 'cancelling' ? 'Cancelling' : state.phase ? phaseNames[state.phase] : 'Preparing'} · ${progress}${timing}`;
+  if (state.status === 'cancelling') return 'Cancelling…';
+  if (state.phase === 'download') {
+    const mb = (bytes: number) => (bytes / 1_000_000).toFixed(1);
+    return `${mb(state.done)}${state.total !== null ? ` of ${mb(state.total)}` : ''} MB downloaded`;
+  }
+  if (state.phase === 'import') return `${state.done.toLocaleString()}${state.total !== null ? ` of ${state.total.toLocaleString()}` : ''} puzzles added`;
+  return 'Adding puzzles…';
+}
+
+function PuzzleSource() {
+  return <p><a href="https://database.lichess.org/#puzzles">Lichess puzzles</a> · CC0</p>;
 }
 export function PuzzleImportFoot({ onOpenSettings }: { onOpenSettings?: () => void }) {
   const controller = usePuzzleImport();
@@ -147,9 +149,9 @@ function BrowserPuzzleLibrary() {
         <p role="alert">Could not check the puzzle library.</p>
         <Button onClick={() => { setCount('loading'); setAttempt(value => value + 1); }}>Try again</Button>
       </>
-      : <StatusLine>{count === 0 ? 'No puzzles installed yet. Whoever runs your Spot64 server can import them.'
+      : <StatusLine>{count === 0 ? 'No puzzles installed yet.'
         : `${count.toLocaleString()} ${count === 1 ? 'puzzle' : 'puzzles'} installed.`}</StatusLine>}
-    <Rules title="For whoever runs your Spot64 server"><code className="command-line">uv run spot64-cli puzzles import /path/to/lichess_db_puzzle.csv.zst --json</code></Rules>
+    <PuzzleSource />
   </>;
 }
 
@@ -180,21 +182,19 @@ export function PuzzleLibraryControls() {
   const active = activeJob(state);
   const ready = state.status === 'succeeded' && accepted > 0;
   return <div ref={controlsRef} className="puzzle-library-controls">
-    <p>Download the compressed puzzle database from database.lichess.org (about 310 MB; the size changes as the database grows). Keep 50,000 puzzles rated 600–1800. Nothing downloads automatically.</p>
+    <PuzzleSource />
     {active ? <>
-      <p className="puzzle-library-steps">Download → Read → Import → Save</p>
-      <ProgressBar label={state.phase ? phaseNames[state.phase] : 'Preparing puzzle import'} value={state.total !== null ? state.done : undefined} max={state.total ?? undefined} valueText={importProgressText(state)} />
-      <StatusLine>{state.status === 'cancelling' ? 'Cancelling puzzle import…' : state.phase === 'save' ? 'Saving puzzle catalog…' : `${state.phase ? phaseNames[state.phase] : 'Preparing'} in progress. You can leave this page.`}</StatusLine>
+      <ProgressBar label={state.phase === 'download' ? 'Download' : 'Import'} value={state.total !== null ? state.done : undefined} max={state.total ?? undefined} valueText={importProgressText(state)} />
       <Button ref={cancelRef} aria-disabled={pending || state.status === 'cancelling'} onClick={controller.cancel}>{state.phase === 'download' ? 'Cancel download' : 'Cancel import'}</Button>
     </> : <>
       {state.status === 'succeeded' ? <>
-        <StatusLine ref={statusRef} tabIndex={-1}>{ready ? <>Puzzle library ready. {state.summary?.inserted.toLocaleString() ?? 0} added; {state.summary?.existing.toLocaleString() ?? 0} already in your library.</> : 'No puzzles matched the filters. Choose another file or download the current database.'}</StatusLine>
+        <StatusLine ref={statusRef} tabIndex={-1}>{ready ? 'Puzzles ready.' : 'No puzzles added. Choose another file.'}</StatusLine>
         {state.error ? <StatusLine>{state.error}</StatusLine> : null}
         {ready ? <Button ref={startRef} variant="primary" onClick={controller.startPuzzles}>Start puzzles</Button> : null}
       </> : null}
-      {state.status === 'cancelled' ? <StatusLine ref={statusRef} tabIndex={-1}>Import cancelled. Your puzzle library is unchanged.</StatusLine> : null}
-      {state.status === 'failed' ? <StatusLine ref={statusRef} tabIndex={-1} kind="error">{state.error ?? 'Import failed. Your puzzle library is unchanged. Try again.'}</StatusLine> : null}
-      <Button variant={ready ? 'secondary' : 'primary'} aria-disabled={pending} onClick={controller.download}>Download puzzles</Button>
+      {state.status === 'cancelled' ? <StatusLine ref={statusRef} tabIndex={-1}>Import cancelled.</StatusLine> : null}
+      {state.status === 'failed' ? <StatusLine ref={statusRef} tabIndex={-1} kind="error">{state.error ?? 'Could not import puzzles. Try again.'}</StatusLine> : null}
+      <Button variant={ready ? 'secondary' : 'primary'} aria-disabled={pending} onClick={controller.download}>Download puzzles</Button> <span className="meta">About 310 MB</span>
       <Button aria-disabled={pending} onClick={controller.chooseFile}>Choose a file…</Button>
     </>}
     {error ? <StatusLine ref={errorRef} tabIndex={-1} kind="error">{error}</StatusLine> : null}

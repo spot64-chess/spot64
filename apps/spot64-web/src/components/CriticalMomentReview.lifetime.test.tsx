@@ -34,7 +34,7 @@ describe('critical-moment lifetime attempts', () => {
     fireEvent.click(screen.getByTestId('request-next-hint'));
     expect(screen.getByTestId('hint-1')).toHaveTextContent('Consider your knight.');
     fireEvent.click(screen.getByTestId('retry-move'));
-    await screen.findByTestId('critical-attempt-recorded');
+    await screen.findByText('Correct.');
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ session_id: 'study-1', lesson_id: 'opportunity-1', hints_used: 2 }));
     expect(screen.getByTestId('retry-move')).toBeDisabled();
   });

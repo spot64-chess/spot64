@@ -81,9 +81,7 @@ function FoundationsPath({ unitId, pageId, onNavigate, onOpenPuzzleLibrary }: {
       <h1>{FOUNDATIONS_TITLE}</h1>
       {error === undefined && <LoadingLine>Loading the foundations path…</LoadingLine>}
     </> : unitId === null ? <PathOutline path={path} onNavigate={onNavigate} /> : !unit ?
-      <EmptyState title="Unit not found" action={<AppLink className="study-link" path={FOUNDATIONS_ROUTE} onNavigate={onNavigate}>Back to Foundations</AppLink>}>
-        <p>Choose a unit from the current path.</p>
-      </EmptyState>
+      <EmptyState title="Unit not found" action={<AppLink className="study-link" path={FOUNDATIONS_ROUTE} onNavigate={onNavigate}>Back to Foundations</AppLink>} />
       : pageId === null ? <UnitOverview key={unit.id} unit={unit} packState={path.state} onNavigate={onNavigate} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />
         : <UnitPage key={`${path.sha256}:${unit.id}:${pageId}`} packId={path.pack_id} packState={path.state} unit={unit} pageId={pageId} onNavigate={onNavigate} />}
   </Column>;
@@ -122,7 +120,7 @@ function PathOutline({ path, onNavigate }: { path: PathRead; onNavigate: Navigat
   return <>
     <header><h1 tabIndex={-1} ref={heading}>{path.title}</h1>
       <p>Read a short introduction, play a guided example, then try a checkpoint without hints. Start with any unit.</p>
-      {checking(path.state) && <ProgressBar label="Checking positions with the engine" value={path.pages_checked} max={path.pages_total}
+      {checking(path.state) && <ProgressBar label="Checking positions" value={path.pages_checked} max={path.pages_total}
         valueText={`${path.pages_checked} of ${path.pages_total}`} />}
     </header>
     <ol className="foundations-units" aria-label="Units">{path.units.map(unit => <li key={unit.id} className="foundations-unit">
@@ -136,8 +134,8 @@ function PathOutline({ path, onNavigate }: { path: PathRead; onNavigate: Navigat
       <Button disabled={saving} onClick={() => void save()}>{saving ? 'Saving the path file…' : 'Save the path file'}</Button>
       {error !== undefined && <ErrorNotice error={error} action="save the path file" />}
       <Rules>
-        <p>Spot64 checks the positions before you can play them. Reading an introduction or practising an example does not count toward your checkpoint.</p>
-        <p>Path version: {path.version}. Licence: {path.licence}.{path.attribution && ` ${path.attribution}.`}</p>
+        <p>Only your checkpoint moves count towards passing.</p>
+        <p>Licence: {path.licence}.{path.attribution && ` ${path.attribution}.`}</p>
       </Rules>
     </section>
   </>;
@@ -175,8 +173,8 @@ function UnitOverview({ unit, packState, onNavigate, onOpenPuzzleLibrary }: {
     </Panel>
     <Panel title="Checkpoint">
       <p><strong>{foundationsUnitState[unit.state]}</strong></p>
-      {unit.state === 'passed' && unit.passed_version && <p>Passed on path version {unit.passed_version}.</p>}
-      {unit.state !== 'checking' && unit.reason && <p>{unit.reason}</p>}
+      {unit.state === 'used_up' ? <p>You have seen every checkpoint position. Practise with the links below.</p>
+        : unit.state === 'unavailable' ? <p>This checkpoint can’t start on this computer.</p> : null}
       <RetryDate date={unit.retry_from} />
       {unit.open_attempt ? <AppLink className="btn btn--primary" path={foundationsAttemptPath(unit.open_attempt)} onNavigate={onNavigate}>Resume checkpoint</AppLink>
         : unit.state === 'ready' ? <Button variant="primary" disabled={starting} onClick={() => void start()}>{starting ? 'Opening checkpoint…' : 'Start checkpoint'}</Button> : null}
@@ -221,12 +219,10 @@ function UnitPage({ packId, packState, unit, pageId, onNavigate }: { packId: str
   };
   return <>
     <header><h1>{unit.title}</h1></header>
-    {!page ? <EmptyState title="Page not found" action={<Button onClick={onClose}>Back to the unit</Button>}>
-      <p>Choose a page from the current unit.</p>
-    </EmptyState>
+    {!page ? <EmptyState title="Page not found" action={<Button onClick={onClose}>Back to the unit</Button>} />
       : !kind ? <>
         {checking(packState) ? <LoadingLine>Checking the path before this page can open…</LoadingLine>
-          : <p>This page cannot open because its check did not finish successfully.</p>}
+          : <p>You can’t open this page right now.</p>}
         <Button onClick={onClose}>Back to the unit</Button>
       </>
         : content?.kind === 'prose' ? <PackProsePage page={content.data} {...navigation} />

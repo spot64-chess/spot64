@@ -127,7 +127,6 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
     return (
       <section className="famous-games-list working-screen" data-testid="famous-games-catalogue">
         <h1 ref={heading} tabIndex={-1}>Famous games</h1>
-        <p>Find the moves that made these games memorable.</p>
         {loading && <LoadingLine>Loading famous games…</LoadingLine>}
         {error && <div role="alert">{error}</div>}
         {accessError}
@@ -173,7 +172,6 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
             {!correct && alternative && <p>{alternative.explanation}</p>}
             {!correct && <p>Game move: {currentDecision.played_move}</p>}
             <p data-testid="move-comparison">{currentDecision.comparison}</p>
-            {!answer.result.scored && <p>This question has already counted towards your skills.</p>}
             {!hasNextQuestion && <h2>Study finished</h2>}
             {hasNextQuestion && <Button variant="primary" disabled={submitting} onClick={() => {
               resetQuestion();

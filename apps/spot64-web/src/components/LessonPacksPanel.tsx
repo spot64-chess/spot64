@@ -29,25 +29,11 @@ function openable(pack: PackRead, page: PackPage): boolean {
   return pack.state === 'verified' && (page.kind === 'prose' || page.state === 'verified');
 }
 
-/** Why a lesson cannot be used, naming the accepted answer that failed in a course by the player's move number, as Also accepted does. */
-function pageState(page: PackPage): string {
-  if (page.kind === 'prose') return 'Text page';
-  const where = page.failing_ply === null ? ''
-    : page.failing_answer !== null ? `, problem in the answer ${page.failing_answer} at move ${Math.ceil(page.failing_ply / 2)}`
-      : `, problem at solution move ${page.failing_ply}`;
-  return `${stateLabel(page.state ?? 'pending')}${where}${page.reason ? `. ${page.reason}` : ''}`;
-}
-
-/** A unit's checkpoint positions as checked: counts and reasons only, so no position is seen before a checkpoint shows it. */
-function CheckpointCheck({ title, check }: { title: string; check: NonNullable<PackRead['chapters'][number]['checkpoint']> }) {
-  // A position is pending, confirmed or rejected: a count before every one is checked would read as failures.
-  const checking = check.confirmed + check.rejected.length < check.positions;
-  return <>
-    <p>Checkpoint positions: {checking ? 'not checked yet' : `${check.confirmed} of ${check.positions} confirmed`}. They stay hidden until a checkpoint shows them.</p>
-    {check.rejected.length > 0 && <ul aria-label={`${title}: checkpoint positions not usable`}>{check.rejected.map(item => <li key={item.id}>
-      Position {item.number}: {stateLabel('rejected')}{item.reason ? `. ${item.reason}` : ''}
-    </li>)}</ul>}
-  </>;
+/** Where and why a lesson failed its check. The pack's author needs both; a move is numbered as the player counts it. */
+function problem(page: PackPage): string {
+  const { failing_ply: ply, failing_answer: answer } = page;
+  const where = ply === null ? '' : answer !== null ? ` Problem in the answer ${answer} at move ${Math.ceil(ply / 2)}` : ` Problem at solution move ${ply}`;
+  return page.reason ? `${where && `${where}:`} ${page.reason}` : where;
 }
 
 export function LessonPacksPanel() {
@@ -128,7 +114,6 @@ export function LessonPacksPanel() {
   }
   return <Panel aria-labelledby={headingId}>
     <h2 id={headingId} ref={heading} tabIndex={-1}>Community lesson packs</h2>
-    <p>Add lesson packs that other players share as a file. Spot64 checks every lesson before you can play it. Pack lessons are practice only: they do not change your progress or skills.</p>
     <div className="pack-tools"><label>Add a lesson pack file <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
       const file = event.target.files?.[0];
       event.target.value = '';
@@ -142,28 +127,32 @@ export function LessonPacksPanel() {
     {packs?.length === 0 && <p>You have no lesson packs yet.</p>}
     {!!packs?.length && <ul className="pack-list" aria-label="Your lesson packs">{packs.map(pack => <li key={pack.id}>
       <h3>{pack.title}</h3>
-      <p className="meta">By {pack.author} · Licence: {pack.licence} · Version {pack.version}</p>
+      <p className="meta">By {pack.author} · Licence: {pack.licence}</p>
       {pack.description && <p>{pack.description}</p>}
-      <p role="status">{stateLabel(pack.state)}{pack.reason ? `: ${pack.reason}` : ''}</p>
+      {pack.state !== 'verified' && <p role="status">{stateLabel(pack.state)}{pack.reason ? `: ${pack.reason}` : ''}</p>}
       {pack.state !== 'unavailable' && pack.chapters.map(chapter => <section key={chapter.id ?? ''} className="pack-chapter" aria-label={chapter.title ?? undefined}>
         {chapter.title && <h4>{chapter.title}</h4>}
         <ul aria-label={chapter.title ? `${chapter.title}: pages` : `${pack.title} lessons`}>{chapter.pages.map(item => <li key={item.id}>
-          <span>{item.title}: {pageState(item)}</span>{' '}
-          {openable(pack, item) && <Button ref={button => { const key = `${pack.id}/${item.id}`; if (button) openButtons.current.set(key, button); else openButtons.current.delete(key); }} disabled={busy} onClick={() => openPage(pack, item.id)}>{item.kind === 'prose' ? 'Read' : 'Open'} {item.title}</Button>}
+          {openable(pack, item)
+            ? <Button ref={button => { const key = `${pack.id}/${item.id}`; if (button) openButtons.current.set(key, button); else openButtons.current.delete(key); }} disabled={busy} onClick={() => openPage(pack, item.id)}>{item.kind === 'prose' ? 'Read' : 'Open'} {item.title}</Button>
+            : <span>{item.title}: {item.kind === 'lesson' && item.state === 'rejected' ? `You can’t play this lesson.${problem(item)}` : pack.state === 'pending' || pack.state === 'verifying' ? 'Not ready yet.' : 'Could not be checked.'}</span>}
         </li>)}</ul>
-        {chapter.checkpoint && <CheckpointCheck title={chapter.title ?? ''} check={chapter.checkpoint} />}
+        {/* The number and the reason only: a player must not see a checkpoint position early. */}
+        {chapter.checkpoint?.rejected.length ? <ul aria-label={`${chapter.title ?? ''}: checkpoint positions not usable`}>{chapter.checkpoint.rejected.map(item => <li key={item.id}>
+          Checkpoint position {item.number}: not usable{item.reason ? `. ${item.reason}` : ''}
+        </li>)}</ul> : null}
       </section>)}
-      <Rules title="Source and installation">
-        <p title={pack.sha256}>SHA-256: {pack.sha256.slice(0, 12)} · Installed: {new Date(pack.installed_at).toLocaleString()}</p>
-        {pack.attribution && <p>Credit: {pack.attribution}</p>}
+      <Rules title="Pack details">
+        <p>Version {pack.version}</p>
+        {pack.attribution && <p>By {pack.attribution}</p>}
         {pack.source && <p>Source: {pack.source}</p>}
         {pack.file_kept
           ? <Button disabled={busy} aria-label={`Save pack file: ${pack.title}`} onClick={() => { void act(() => savePackFile(pack.id), false); }}>Save pack file</Button>
-          : <p>Spot64 did not keep a copy of this file when it was added. To be able to save it, uninstall the pack and add it again from your file.</p>}
+          : <p>To save this pack, uninstall it and add it again.</p>}
       </Rules>
       {(pack.state === 'failed' || pack.state === 'unavailable') && <Button disabled={busy} onClick={() => { void act(() => LessonPacksApi.retry(pack.id)); }}>Retry {pack.title}</Button>}
       {confirmId === pack.id ? <div role="group" aria-label={`Confirm uninstall ${pack.title}`}>
-        <p>Uninstall {pack.title} and all its lessons? Keep your file: you can add it again later, and Spot64 checks it again.</p>
+        <p>Uninstall {pack.title} and all its lessons?</p>
         <Button disabled={busy} onClick={() => { void act(async () => { await LessonPacksApi.uninstall(pack.id); setConfirmId(null); heading.current?.focus(); }); }}>Confirm uninstall {pack.title}</Button>
         <Button ref={cancelButton} disabled={busy} onClick={() => { cancelledUninstall.current = pack.id; setConfirmId(null); }}>Cancel uninstall</Button>
       </div> : <Button ref={button => { if (button) uninstallButtons.current.set(pack.id, button); else uninstallButtons.current.delete(pack.id); }} disabled={busy} onClick={() => setConfirmId(pack.id)}>Uninstall {pack.title}</Button>}

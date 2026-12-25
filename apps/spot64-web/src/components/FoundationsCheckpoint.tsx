@@ -88,7 +88,7 @@ export function FoundationsCheckpoint({ attemptId, onNavigate, onOpenPuzzleLibra
 /** Feedback for an answer read back from the attempt, when its own reply was lost. */
 function savedWords(saved: CheckpointPositionRead): string {
   if (saved.verdict === 'accepted') return 'Correct.';
-  if (saved.verdict === 'sound') return 'The engine rates your move as good too, so it counts as correct.';
+  if (saved.verdict === 'sound') return 'Your move is good too.';
   return 'Not this time. The answer is below.';
 }
 
@@ -126,7 +126,7 @@ function CheckpointBoard({ position, total, busy, error, feedback, onNext, finis
     {feedback && <div className="working-controls__section foundations-feedback">
       <h3 ref={feedbackHeading} tabIndex={-1}>{feedback.result.correct ? 'Correct' : 'Not correct'}</h3>
       <p role="status">{feedback.feedback}</p>
-      <p>Your move: {feedback.result.move?.san}.{feedback.reply && ` Engine reply: ${feedback.reply.san}.`}</p>
+      <p>Your move: {feedback.result.move?.san}.{feedback.reply && ` Reply: ${feedback.reply.san}.`}</p>
       <p>Accepted {position.accepted.length === 1 ? 'answer' : 'answers'}: {position.accepted.map(move => move.san).join(', ')}.</p>
       {position.explanation && <p>{position.explanation}</p>}
       {position.accepted.some(move => move.move !== played) && <div className="study-next" role="group" aria-label="Moves to show on the board">
@@ -148,7 +148,7 @@ function CheckpointResult({ attempt, onNavigate, onOpenPuzzleLibrary }: {
     <Panel aria-label="Checkpoint result">
       {attempt.state === 'interrupted' ? <>
         <h2 ref={summary} tabIndex={-1}>The path was updated</h2>
-        <p>This attempt ended without a result. Go back to the unit to see whether another attempt is available.</p>
+        <p>No checkpoint result.</p>
       </> : <>
         <h2 ref={summary} tabIndex={-1}>{attempt.state === 'passed' ? 'Passed' : 'Not passed yet'}</h2>
         <p>{attempt.correct} of {attempt.positions} correct.</p>

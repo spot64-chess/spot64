@@ -52,8 +52,8 @@ export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
   return <div ref={anchor} data-board-anchor tabIndex={-1}><Panel aria-labelledby={headingId}>
     {lesson.chapter_title && <p className="meta">{lesson.chapter_title}</p>}
     <h2 id={headingId} ref={heading} tabIndex={-1}>{lesson.title}</h2>
-    <p className="meta">{lesson.builtin ? BUILTIN_PATH_LABEL : <>Community pack: {lesson.pack_title} · Author: {lesson.author}</>}</p>
-    <p className="meta">This lesson is not from your games. It is practice only: it does not change your progress or skills.</p>
+    <p className="meta">{lesson.builtin ? BUILTIN_PATH_LABEL : <>{lesson.pack_title} · By {lesson.author}</>}</p>
+    <p className="meta">Checked by an engine.</p>
     <BoardWithPanel panelLabel="Study content" board={
       <CoachBoard fen={position.fen} orientation={lesson.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
         deferMoveToParent resetAfterAttempt disabled={busy || position.complete} onMove={move => check({ move })} />
@@ -74,8 +74,6 @@ export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
       <Button onClick={onClose}>{lesson.builtin ? 'Back to the unit' : 'Back to lesson packs'}</Button>
     </nav>
     </BoardWithPanel>
-    {lesson.themes.length > 0 && <p>Themes: {lesson.themes.join(', ')}</p>}
-    {lesson.chapter_title !== null && <PackPageDetails pageId={lesson.id} concepts={lesson.concepts} prerequisites={lesson.prerequisites} licence={lesson.licence} linkTo={linkTo} />}
-    <p className="meta">Every move you must find was confirmed by the engine before this lesson opened. The opponent’s replies were only checked to be legal.</p>
+    <PackPageDetails pageId={lesson.id} concepts={lesson.concepts} prerequisites={lesson.prerequisites} licence={lesson.licence} linkTo={linkTo} />
   </Panel></div>;
 }

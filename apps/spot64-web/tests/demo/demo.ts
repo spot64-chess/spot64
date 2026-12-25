@@ -68,7 +68,7 @@ test('offline demo', async ({ page, browser, request, baseURL }, info) => {
     await photograph(page, 'analysis');
 
     await page.goto('/training');
-    await expect(page.getByRole('main').getByText(/Lesson 1 of/).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('lesson-instruction')).toBeVisible({ timeout: 60_000 });
     await page.getByTestId('request-hint-button').click();
     await expect(page.getByTestId('lesson-hint')).toBeVisible();
     await photograph(page, 'training-hint');

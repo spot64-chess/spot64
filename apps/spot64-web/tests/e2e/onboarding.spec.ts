@@ -148,8 +148,10 @@ test('existing opt-in, keyboard skip and continue-later retain identity and mult
   await page.route('**/v1/puzzles/modes', route => route.fulfill({ json: { themes: [], streak: { current: 0, best: 0, reset_reason: null } } }));
   await page.getByRole('link', { name: 'Start/resume daily puzzles' }).click();
   await expect(page).toHaveURL('/puzzles');
-  await expect(page.getByRole('status', { name: 'Puzzle progress' })).toHaveText(/No eligible daily puzzles\. Play is still available\./);
-  await expect(page.getByRole('region', { name: 'Puzzle controls' }).getByRole('heading', { name: 'Get puzzles' })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Puzzle progress' })).toHaveText('No new puzzles here.');
+  const controls = page.getByRole('region', { name: 'Puzzle controls' });
+  await expect(controls.getByText('No new puzzles here.', { exact: true })).toBeVisible();
+  await expect(controls.getByRole('heading', { name: 'Get puzzles' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled();
   expect(await page.evaluate(() => localStorage.getItem('spot64_player_id'))).toBe('player-1');

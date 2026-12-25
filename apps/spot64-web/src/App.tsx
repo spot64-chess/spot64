@@ -410,8 +410,7 @@ function App() {
     case '/library':
       screen = (
         <section className="library-screen working-screen">
-          <header><h1>Library</h1>
-          <p>Explore an opening, practise your repertoire, study a master game, or bring your own game to review.</p></header>
+          <header><h1>Library</h1></header>
           <div className="library-links study-cards" role="group" aria-label="Choose a study path">
             <Button className="study-card" variant="primary" aria-label="Opening Explorer" aria-describedby="library-explorer" onClick={() => navigate('/explorer')}>
               <PieceMark piece="pawn" /><strong>Opening Explorer</strong><span id="library-explorer">Learn the ideas behind the first moves</span></Button>

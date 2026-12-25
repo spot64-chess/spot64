@@ -65,33 +65,38 @@ test('navigates to puzzles, rejects a wrong move, resumes hints on reload, plays
   await expect(page.getByRole('heading', { name: 'Puzzles', exact: true })).toBeVisible();
   const board = page.getByTestId('puzzle-board');
   await expect(board).toHaveClass(/orientation-black/);
-  await expect(page.getByText('3 wrong attempts remaining', { exact: true })).toBeVisible();
-  await expect(page.getByText('White moved the pawn from e2 to e4. Find the best move.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Black to move', exact: true })).toBeVisible();
+  const lastTry = page.getByText('Last try.', { exact: true });
+  await expect(lastTry).toHaveCount(0);
   await expect(board.locator('square.last-move')).toHaveCount(2);
   // The development entrypoint double-mounts effects under React StrictMode.
   await expect.poll(() => starts).toBe(2);
 
   await movePiece(page, board, 'a7', 'a6');
-  await expect(page.getByText('2 wrong attempts remaining', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Move feedback' })).toBeVisible();
+  await expect(lastTry).toHaveCount(0);
   expect(run.cursor).toBe(0);
   expect(run.fen).toBe(SETUP);
   await expect.poll(() => board.locator('piece.black.pawn').evaluateAll(pieces =>
     pieces.some(piece => (piece as HTMLElement & { cgKey?: string }).cgKey === 'a6'),
   )).toBe(true);
-  await expect(page.getByRole('region', { name: 'Move feedback' })).toBeVisible();
-  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  const tryAgain = page.getByRole('button', { name: 'Try again', exact: true });
+  await tryAgain.click();
   await expect.poll(() => board.locator('piece.black.pawn').evaluateAll(pieces =>
     pieces.some(piece => (piece as HTMLElement & { cgKey?: string }).cgKey === 'a7'),
   )).toBe(true);
+  await movePiece(page, board, 'a7', 'a6');
+  await expect(lastTry).toBeVisible();
+  await tryAgain.click();
   await page.getByRole('button', { name: 'Show hint', exact: true }).click();
   await expect(page.getByText('Inspect the central pawns.', { exact: true })).toBeVisible();
 
   await page.reload();
   await expect(page.getByText('Inspect the central pawns.', { exact: true })).toBeVisible();
-  await expect(page.getByText('2 wrong attempts remaining', { exact: true })).toBeVisible();
+  await expect(lastTry).toBeVisible();
   await expect(board).toHaveClass(/orientation-black/);
   await expect.poll(() => starts).toBe(4);
-  expect(mutations).toHaveLength(2);
+  expect(mutations).toHaveLength(3);
 
   // e7 is still occupied after the rejected move; after acceptance the board must
   // include White's automatic Nf3 reply before Black can play the next source move.
@@ -104,18 +109,19 @@ test('navigates to puzzles, rejects a wrong move, resumes hints on reload, plays
   )).toBe(true);
   await expect(board).toHaveClass(/orientation-black/);
   await page.reload();
-  await expect(page.getByText('2 wrong attempts remaining', { exact: true })).toBeVisible();
+  await expect(lastTry).toBeVisible();
   await expect.poll(() => board.locator('piece.white.knight').evaluateAll(pieces =>
     pieces.some(piece => (piece as HTMLElement & { cgKey?: string }).cgKey === 'f3'),
   )).toBe(true);
   await expect.poll(() => starts).toBe(6);
-  expect(mutations).toHaveLength(3);
+  expect(mutations).toHaveLength(4);
   await movePiece(page, board, 'b8', 'c6');
   await expect(page.getByRole('heading', { name: 'Puzzle solved', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next puzzle', exact: true })).toBeEnabled();
   expect(mutations.filter(item => item.path.endsWith('/moves')).map(item => item.body)).toEqual([
     { expected_cursor: 0, expected_revision: 0, move: 'a7a6' },
-    { expected_cursor: 0, expected_revision: 2, move: 'e7e5' },
-    { expected_cursor: 2, expected_revision: 3, move: 'b8c6' },
+    { expected_cursor: 0, expected_revision: 1, move: 'a7a6' },
+    { expected_cursor: 0, expected_revision: 3, move: 'e7e5' },
+    { expected_cursor: 2, expected_revision: 4, move: 'b8c6' },
   ]);
 });

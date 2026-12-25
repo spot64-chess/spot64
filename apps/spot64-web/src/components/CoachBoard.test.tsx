@@ -315,7 +315,7 @@ describe('accessible board announcements and focus', () => {
     const onMove = vi.fn();
     const view = render(<CoachBoard fen={new Chess().fen()} onMove={onMove} />);
     view.rerender(<CoachBoard fen={game.fen()} pgn={game.pgn()} onMove={onMove} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Position loaded. Last move: Black played Nc6.');
+    expect(screen.getByRole('status')).toHaveTextContent(/^Last move: Black played Nc6\./);
     expect(screen.getByRole('status')).not.toHaveTextContent('played e4');
     view.rerender(<CoachBoard fen={new Chess().fen()} preview onMove={onMove} />);
     expect(screen.getByRole('status')).toHaveTextContent('Line preview.');

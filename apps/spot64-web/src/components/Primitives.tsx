@@ -198,7 +198,7 @@ export function LoadingLine({ children, ...props }: Omit<ComponentPropsWithRef<'
 
 export interface EmptyStateProps {
   title: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   action?: ReactNode;
   /** The piece that stands on the felt. */
   piece?: 'wN' | 'wB' | 'wK' | 'wP' | 'wR';
@@ -211,7 +211,7 @@ export function EmptyState({ title, children, action, piece = 'wN' }: EmptyState
       <FeltMark piece={piece} />
       <div className="ui-empty__text">
         <h2 id={id}>{title}</h2>
-        <div>{children}</div>
+        {children ? <div>{children}</div> : null}
         {action ? <div className="ui-empty__action">{action}</div> : null}
       </div>
     </section>

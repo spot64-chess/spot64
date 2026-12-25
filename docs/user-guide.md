@@ -229,9 +229,9 @@ If older unsent moves can’t be played, select **Discard older moves…**. Conf
 
 ### Hints during play
 
-Select **Hint** beside the game board for a three-step ladder: first a highlighted square and a question; press again for the idea and the piece to consider; press a third time for up to three numbered sound moves and their arrows. The hints can describe how a move develops a piece, defends a square or gives you more room. The first two responses do not disclose moves or their destination squares.
+Select **Hint** beside the board to see a square and a question. Select it again for an idea and a piece to consider. The third hint shows up to three moves, with arrows and any reasons.
 
-Use **Preview candidate** to open a candidate's line as an example, then **Play example**, **Pause**, **Previous move**, **Next move** and **Replay** to watch or step through it without submitting any moves ([Watch an example](#watch-an-example)). Select **Return to game position** before continuing play, or **Close hints** to clear the arrows. The first two hint steps show no example: they reveal only the square, piece or idea they describe. New game moves invalidate old hints. Hints require a connection and are unavailable while a move is pending, offline moves await synchronization, or a coach interruption is open.
+Choose **Preview candidate 1**, for example, to see a line without playing it. Use **Play example**, **Pause**, **Continue**, **Previous move**, **Next move** or **Replay** ([Watch an example](#watch-an-example)). Choose **Return to game position** to keep playing, or **Close hints** to clear the arrows. Hints need a connection and apply only to the current position.
 
 Live hints are recorded on the server before they are revealed. Any hint step excludes good-move credit for that canonical position, including after reload, takeback or revisiting it with different move counters. Closing the panel does not erase assistance. If the position changes while a hint is being prepared, request a new hint; the stale hint is not disclosed. Standalone FEN study hints remain available without claiming live-game assistance history.
 
@@ -313,15 +313,15 @@ Open **Train** after one or more owned games have generated eligible lessons. **
 
 - A lesson is served only with durable player-owned opportunity and study-session context.
 - In a small endgame the tables can prove the best result, including when the fifty-move rule lets a player claim a draw. Any move that keeps that result is correct, even if the engine did not suggest it. A move that gives up the result is wrong, even if the engine rated it as good. The feedback says when the endgame tables checked the answer.
-- In other positions, an answer is correct if it is one of the good moves found by the engine. An **Allowed checkmate** lesson asks you to prevent mate, not just delay it.
+- In other positions, a good move found by the engine is correct. A lesson about allowing checkmate asks you to prevent mate, not just delay it.
 - A verified attempt advances only its matching review schedule and active skill state.
-- Lessons have three tries. A wrong move stays on the board with its squares marked until you choose **Try again**; each wrong try shows the next hint. **Show hint** and **Next hint** reveal the next step at any time without spending a try, so you can see the moves before your final try. Hint usage is recorded with each answer; a hinted success keeps half credit. A third wrong answer ends the lesson with its explanation and drawings, and **Show your move** puts that last move back on the board. Critical-moment review uses the same ladder, including for older lessons upgraded on read from their existing source-position analysis (at most one bounded engine fallback per read).
-- A correct move is played on the board, together with the engine's reply if the lesson has a line for it. **Show the engine's idea** switches to the explanation's drawings on the starting position, and **Show your move** switches back. On a phone, the feedback and its next step (**Try again** or **Next lesson**) come into view under the board after each move.
-- **Skip this lesson** moves on without spending a try; a skipped lesson comes back in a later session. At the end of a session Train counts the lessons you solved, missed and skipped, and offers **Start another session**, **Puzzles** and **Review a game**. A lesson whose three tries were all used outside this session (in an earlier session, or in Train open in another tab) still shows its explanation; the summary lists it separately instead of counting it as missed.
+- A wrong move stays on the board until you choose **Try again**. **Show hint** and **Next hint** reveal a hint without spending a try. When you have one try left, Train shows **Last try.**
+- Choose **Show the better move** to see the idea from the starting position. Choose **Show your move** to go back. Select **Next lesson** to move on, or **Finish** after the last lesson.
+- **Skip this lesson** moves on without spending a try. Choose **Practise again**, **Puzzles** or **Review a game** when you finish.
 - Opening Explorer missions are checked on the board and not recorded, so they do not change this profile path.
 - An empty training screen means Spot64 has no eligible owned lesson for the active player; lessons appear once a played or imported game has been reviewed.
 
-When a saved lesson's explanation is visible, choose **Show evidence** next to a sentence to open the moves that support it. The example starts paused at the checked position. Use **Previous move** and **Next move** to step through it; with reduced motion, these replace automatic play. **Return to lesson** restores your board without changing your answer or spending a try. A checked fact without a line shows its detail beside the sentence, and its **Show evidence** puts the position the fact describes on the board, with no moves to play. A sentence that rests on more than one piece of evidence lists each one under **Show evidence**, for example the mating line and the position before your move; choose one to show its moves or its position on the board. The one that matches the sentence is shown first. Advice is labelled, and **Evidence unavailable** keeps the original words without offering a replay. The source line says whether the wording was built-in or came from a model. Older lessons may say **No wording source was recorded**.
+Choose **Show evidence** beside a lesson sentence to see the position or line it describes. Use **Previous move** and **Next move** to step through a line. **Hide evidence** closes the example. Choose **Return to lesson** to restore your board without changing your answer or spending a try.
 
 Select **Safe or blunder** to choose between the move you actually played and a good move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. The three-try limit is shared with other training modes. Spot64 offers the drill only when the endgame tables or saved engine analysis can show that your game move was worse. It does not start a new engine search to find a drill. Already-exhausted, retired, unsupported or ambiguous positions are not offered.
 
@@ -416,7 +416,7 @@ you intend to share it. A failed download can be retried without leaving Setting
 
 Open **Foundations** from **Train** or **Library**. Each unit shows the ideas it teaches and which earlier units build toward it. Start anywhere: earlier units are advice, not requirements. The first time you open the path, and again when an update brings a new version of it, Spot64 checks its positions with the engine on your computer. That can take a few minutes; the screen shows how many are done, and pages and checkpoints open when all are. If a mistake keeps appearing in your games, the path may suggest a related unit. **Profile** links to that same unit beside your recurring pattern.
 
-Read the introduction, play the guided example, then start the checkpoint when its positions are ready. There are no hints in a checkpoint, and your first move in each position counts. After each move you can see the accepted answers and, when available, the engine’s reply. If you leave, **Resume checkpoint** takes you to the next unanswered position.
+Read the introduction and play the guided example. Choose **Start checkpoint** when the positions are ready. There are no hints, and your first move in each position counts. After you move, you can see the accepted answers and a reply when there is one. If you leave, **Resume checkpoint** takes you to the next unanswered position.
 
 If you don’t pass, use the practice links and try again from the date shown. A retry uses different positions. When none are left, you can still practise the unit. **Save the path file** saves a copy of the lessons and positions, not your progress. The copy includes every checkpoint position with its answers, so don't read those before you take a checkpoint. It cannot be added under **Community lesson packs**.
 
@@ -567,8 +567,7 @@ The voice guides which checked sentences the local model chooses for a lesson an
 
 ## Import a puzzle catalog
 
-Whoever runs the Spot64 server must import puzzles before players can practise them; in a browser, **Settings → Puzzle library** shows how many are installed and folds these commands under **For whoever runs your Spot64 server**. Nothing downloads at startup.
-Use the application's database environment (`SPOT64_DATABASE_URL`) for these commands:
+In a browser, **Settings → Puzzle library** shows how many puzzles are installed. To add puzzles to a browser installation, run one of these commands with the application's database environment (`SPOT64_DATABASE_URL`):
 
 ```sh
 uv run spot64-cli puzzles import /path/to/lichess_db_puzzle.csv.zst --json
@@ -578,24 +577,9 @@ uv run spot64-cli puzzles import --download --json
 docker exec <container> spot64-cli puzzles import --download --json
 ```
 
-In the desktop app, choose **Download puzzles** in Puzzles or **Settings → Puzzle library**.
-It downloads the complete Lichess CC0 database (roughly 310 MB, changing over time)
-and retains up to 50,000 puzzles with the default filters below. The four phases
-are **Download → Read → Import → Save**, with byte or puzzle counts, a progress bar
-when a total is known, and download speed and time remaining. A server without a
-length shows bytes and speed rather than a made-up total.
+In the desktop app, choose **Download puzzles** in **Puzzles** or **Settings → Puzzle library**. It downloads the Lichess CC0 database, about 310 MB. You can see how much has downloaded and how many puzzles have been added.
 
-**Choose a file…** instead opens a native picker for a local `.csv.zst` file;
-keep it compressed. One job runs at a time. The sidebar shows its status when
-you leave the screen. Cancel, quit or failure before the catalog is saved leaves
-it unchanged. Once it is saved, Cancel has no effect and a quit keeps the new
-puzzles. The temporary download is removed when the import ends, which can be a
-moment after you press **Cancel**; the next start removes one left by a quit. Success
-deletes the downloaded file and offers **Start puzzles**. If the puzzles were saved
-but cleanup failed, the app reports the import as successful and asks you to restart
-Spot64. A selected local file is never deleted. There are no app filter
-controls. Browser/container users keep using the CLI commands above; the
-desktop import endpoints are not exposed there.
+Select **Choose a file…** to import a local `.csv.zst` file. Keep the file compressed. The sidebar shows progress when you leave the page. Choose **Cancel download** or **Cancel import** to stop before the puzzles are saved. When you see **Puzzles ready.**, choose **Start puzzles**. The app never deletes a file you choose.
 
 Import progress is pushed from the server and remains visible in the sidebar across navigation. A disconnected stream or too many concurrent listeners does not stop the import. While an import is running or cancelling, select **Reconnect to import progress** after a stream error to see the latest state without starting another import or sending another cancellation. Reloading also reads the current job state.
 
@@ -633,17 +617,11 @@ source-verified external lesson, not an engine diagnosis or a theme-mastery upda
 
 ## Practise imported puzzles
 
-Open **Puzzles** after importing a catalog: in the desktop app with the buttons
-above, otherwise with the commands above. First-time players use the same display-name
-onboarding as other screens. With an empty catalog, the desktop app shows **Download puzzles** and
-**Choose a file…**; a browser says that puzzles come with the desktop app, links to its download,
-and offers **Check for puzzles** and **Practise mistakes from your games**. When a mode has no
-puzzles left, the screen says so and offers **Check for puzzles**. It never downloads a
-catalog by itself.
+Open **Puzzles**. If you see **No new puzzles here.**, choose **Check for puzzles** where available. To add puzzles in the desktop app, choose **Download puzzles** or **Choose a file…**. In a browser, choose **Get the desktop app** or **Practise mistakes from your games**.
 
-The board starts after the opponent's setup move, with your solving side facing you. The board marks the opponent's last move (the setup move, then each reply), and the panel names it, for example "White moved the knight from e4 to g5." While a puzzle is open the mode choice is hidden; the panel names the mode, such as **Theme puzzle · Fork**.
+The board starts after the opponent's setup move, with your solving side facing you. The board marks the opponent’s last move.
 Play the complete source continuation, including choosing the exact promotion piece; a legal alternative checkmate is also accepted.
-After each accepted move the server plays the next opponent move automatically. A legal move outside the source continuation stays on the board, with marked squares and **Try again** to return to the puzzle position; on a phone this feedback scrolls into view under the board. A move that is not the solution is not necessarily a bad chess move. There are **three wrong submissions total per scored run**, not three per turn; only the server changes this count.
+After each correct move, the opponent replies automatically. A wrong move stays marked on the board. Choose **Try again** to return to the puzzle position. **Last try.** appears when you have one try left.
 
 **Show hint** reveals the next of three levels without spending a wrong attempt. Asking for a hint while a wrong move is shown returns the board to the puzzle position, where the hint marks are.
 Previously requested hints remain visible for that turn, including after reload.
@@ -651,10 +629,10 @@ The third hint shows the candidate move and any reasons. Select **Show solution 
 next solving turn. These hints come from the imported puzzle, not the live game's
 engine-hint endpoint.
 
-**Explain this move** analyzes the attempted move and offers legal step-through replies with board annotations. The engine can identify a mistake, a playable alternative or an inconclusive result. During an active scored round, requesting the full explanation counts as assistance, like the final hint. Engine unavailability is reported explicitly rather than replaced with an invented explanation.
+Choose **Explain this move** to see a reply and whether your move also works. In a rated puzzle, this counts as using a hint.
 
-Reloading or returning to Puzzles resumes the active server-owned run, including across UTC midnight; no solution line or progress is saved in browser storage. Solved rounds show **Puzzle solved** beside the final board, with the rating change for a rated puzzle (for example "Puzzle rating 1200 → 1216 (+16)"). A Solve streak that ends shows **Streak over** with the length it reached and offers **Start a new streak**. After solving or using all three scored attempts, choose **Review solution**, **Practise again** for unlimited local retries, or **Next puzzle**. Review and practice retries do not change the recorded rating, streak or mastery result.
-**Abandon puzzle** ends the run without a content attempt. For Daily it closes
+Return to **Puzzles** to resume a puzzle. **Puzzle solved** appears beside the final board. After a rated puzzle, you see the rating and its change, for example “Puzzle rating: 1216, +16”. Choose **Review solution** to step through the line, **Practise again** to retry it, or **Next puzzle** to move on. If you see **Streak over**, choose **Start a new streak**.
+**Give up** ends the run without submitting another move. For Daily it closes
 the slot and loses rating when it is a rated first exposure; other modes are unrated.
 
 If another tab changes the run, the screen loads the conflict response's current
@@ -665,17 +643,16 @@ mutations require a connection; they are not queued for offline submission.
 ### Daily selection and separate puzzle rating
 
 When puzzle practice is available or there is recorded puzzle progress, Today shows your separate Spot64 puzzle rating, provisional status, daily progress
-and overdue review count without starting a run. **Start puzzles** opens Puzzles; **Continue puzzles** appears only while a run is active. Puzzles shows the server's reason
-and selection range. A stable set contains at most **10 puzzles per UTC day**,
-targeting **4 due reviews, 5 related to weaknesses and 1 exploration**. Available
-candidates can change the actual mix or leave a short set; the server reports it.
+and overdue review count without starting a run. **Start puzzles** opens Puzzles; **Continue puzzles** appears only while a run is active. A stable set contains at most 10 puzzles per UTC day,
+targeting 4 due reviews, 5 related to weaknesses and 1 exploration. Available
+candidates can change the mix or leave a shorter set.
 New puzzles start within ±200 of your puzzle rating, explicitly widening to ±400
 and then the catalog when necessary. Refresh, Start and Next cannot regenerate
 the set, skip an active run or duplicate slots. Complete days reset at UTC midnight;
 an existing active run always resumes before current-day practice.
 
-The rating starts at **1200**, with **K=32**, and remains provisional until **20
-rated puzzles**. For player rating R and the item's rating snapshotted when the
+The rating starts at 1200, with K=32, and remains provisional until 20
+rated puzzles. For player rating R and the item's rating snapshotted when the
 daily set is created: `E = 1 / (1 + 10^((item_rating - R) / 400))`, then
 `R' = R + 32 * (S - E)`. Precision is stored; only display is rounded.
 First exposure is committed when its daily-slot run starts. Completing it without
@@ -692,24 +669,21 @@ versioned heuristics (`puzzle-theme-heuristic-v1`), not diagnoses or mastery;
 the reverse hangingPiece relationship is not measured prevention of hanging pieces.
 Unknown themes can still appear in reviews or exploration.
 
-Imported Lichess CC0 puzzles are **source verified**: their continuation is legal,
-not engine recognition of move quality. The `puzzle-elo-v1` practice rating is
+Imported Lichess CC0 puzzles are checked for legal moves, not for whether each move is best.
+The `puzzle-elo-v1` practice rating is
 not chess/FIDE strength or evidence of improvement and never changes playing
 strength priors or theme mastery.
 
 ### Theme, Your mistakes and Solve streak
 
-Opening Puzzles resumes an active run, but never starts a new rated Daily puzzle
-automatically. Choose a mode beside **Daily**, then **Start**. Finish or abandon
-any active puzzle before switching; reload resumes it first. **Theme** uses the
-catalog's actual source tags.
+Opening **Puzzles** resumes a puzzle you started. Otherwise, select **Start daily**. For a themed puzzle, choose **Theme**, pick a theme and select **Start theme**. For a streak, choose **Solve streak** and then **Start solve streak**. Finish a puzzle or choose **Give up** before switching modes.
 Theme and **Solve streak** choose unseen, never-attempted puzzles nearest your current
 puzzle rating, widening from ±200 to ±400 and then the catalog, without difficulty
 escalation. The app reports when eligible supply is exhausted. Starting either mode
 first reserves today's Daily set and excludes its unclosed puzzles; it never rerolls
 Daily membership.
 
-These mode runs are **unrated** and never create, update or retire spaced reviews.
+These mode runs are unrated and never create, update or retire spaced reviews.
 Solves and failures still record ordinary content attempts. A puzzle used in a mode
 permanently stops being a rated first exposure or an unseen weakness/exploration
 candidate. This consumes future Daily supply and can cause earlier widening or a
@@ -721,13 +695,7 @@ Wrong submissions within the three-attempt run budget are allowed. Daily and The
 neither add nor reset. Current/best and the last reset reason are derived from saved
 finished runs, so reloads and repeated submissions cannot mint streak progress.
 
-**Your mistakes** lists eligible owned, trusted, non-retired game lessons in pages,
-with source game/ply and remaining lifetime attempts. Excluded lessons appear only
-as reason counts, never hidden diagnosis text. **Start mistake at ply N** rechecks eligibility
-and stored analysis and opens the existing lesson retry. It reuses the lifetime
-attempt budget, hints and assisted-credit rules; it does not copy a catalog puzzle.
-Lesson hints remain app-reported assistance, not externally verifiable proof that
-no help was used.
+In **Your mistakes**, choose **Retry move** to practise a move from your game.
 
 Operators must back up player rating, daily membership, mode/theme bindings, progress
 and the historical rating-event ledger together before migrations, restore or deletion. Use the
@@ -744,7 +712,7 @@ In **Key moments**, the same [lesson evidence controls](#train-from-diagnosed-po
 - **Review → Analysis Board** distinguishes a game that has not been analysed, an analysis in progress or failed, and an analysed game with per-move review. A move can have a review score without a trusted lesson.
 - **Library → Opening Explorer** teaches the curated opening families with board-checked missions (see [Explore an opening](#explore-an-opening)). **Library → Your repertoires** holds your [saved repertoires](#practise-a-repertoire).
 - **Library → Famous games** lets you guess the moves of historical games (see [Study a famous game](#study-a-famous-game)). Recording a guess requires the studying player's bearer token; another player cannot submit attempts or change that player's skills.
-- **Library → Community lesson packs** adds a lesson pack file that other players share and checks every lesson before you can play it (**Ready**, **Not usable** with the reason, **Checking…**). A course shows its chapters and pages in order: **Read** opens a text page, with still diagrams, previous and next page; **Open** opens a lesson. In a course lesson any of the author's accepted moves is correct, its comment appears after it, and the other accepted moves are listed when the line ends; each page shows what it teaches, what it builds on (with a button to the page of the pack that teaches it), and the licence and credit that apply. An opened page takes the place of the pack list; **Back to lesson packs** returns to it. See [the format, provenance and verification guide](lesson-packs.md). Pack play never changes progress, schedules, skills or diagnosis. **Save pack file**, under **Source and installation**, saves a pack's file exactly as it was added. Exported player archives exclude packs: save each pack file, or keep the original, to add it again after restore.
+- In **Library → Community lesson packs**, choose **Add a lesson pack file**. Choose **Read** followed by a page title, or **Open** followed by a lesson title. Choose **Back to lesson packs** to return to the list. Open **Pack details** and choose **Save pack file** to keep a copy. Player archives do not include these packs. See the [lesson pack guide](lesson-packs.md).
 - **Coach** lists the students who share their progress with you, one row each with their most frequent mistake in their last 20 analysed games, recurring pattern and puzzle rating. Open a student to see their skills, recurring pattern, ratings, before and after practice and evidence records; **Back to all students** (or the browser's Back) returns to the list. **Your coach code** is what a student enters to share with you.
 
 ### Share with a coach
@@ -759,15 +727,15 @@ Deleting your data ends sharing both ways: your coaches lose access to you, and 
 
 Open **Library → Your repertoires**. Under **Add a repertoire**, paste the lines you play as PGN or choose a PGN file, then select **Add repertoire**; side lines (variations) are kept. Each saved repertoire says how many of its positions you have practised and how many are due ("3 of 6 positions practised, 2 due now"); a position at the end of a line has nothing to practise and is not counted. Select a repertoire to browse its lines, then choose **Practise this position** or **Practise next due** and play the move for the side to move. One of your saved moves advances that position's review schedule; a different legal move counts as a miss, and the position comes back sooner.
 
-With a repertoire selected, choose **Compare with your games** to see where your imported games left its saved lines, most often first, and who played the different move. Games you played against Spot64 are not included. **Practise before …** opens the saved position just before that move.
+With a repertoire selected, choose **Compare with your games** to see where your imported games left your lines. Choose **Practise before Nf3**, for example, to open the position before that move.
 
 ### Explore an opening
 
-Open **Library → Opening Explorer** and choose a family (Italian Game, Queen's Gambit or Caro-Kann Defense). The board plays its line, turned to the side the opening is for, and the line under the board says where the line ends. The panel says what the opening teaches and lists its missions. Continue with your own moves for both sides: after each move Spot64 checks every mission on the board and says **Mission met.** or **Not yet:** with the mission. **Back to the start of the line** returns to the position where the line ends. Missions are checks only: nothing is recorded, and they do not change your skills. When Spot64 cannot be reached, the page shows the openings from your last visit so you can still play through their lines; missions are not checked until you are connected again, and **Try again** reloads the list.
+Open **Library → Opening Explorer** and choose an opening. Continue with your own moves for both sides and try its missions. The panel shows **Mission met.** or **Not yet:** followed by the task. **Back to the start of the line** plays the opening line again. If you see **Connect to check your moves.**, reconnect and choose **Try again**.
 
 ### Study a famous game
 
-Open **Library → Famous games**. Each study names the game, says what it is about and how many questions it has. A study shows the game's moves up to the question with the last move marked, and asks, for example, "Morphy, White, to move: Which queen move increases pressure on f7…?" Answer by moving on the board (or with the board's move form). You get one try: a right move is played with "Correct."; another move is answered with why it was not the game move (with the explanation when it is a good alternative), and the game move is then played on the board. **Show hint** and **Next hint** give hints first; **Show the move** reveals the answer without a try. Only your first answer to each question (or a reveal) counts towards your skills; studying it again later is practice. **Play on from here** starts a game against the level-1 bot from the position on the board, after the game move: you keep the side the question asked about, and the bot replies first.
+Open **Library → Famous games** and choose a game. Play the move you think the player made. Choose **Show hint** or **Next hint** for help, or **Show the move** to see the answer. If your move differs, you can compare it with the game move. Choose **Next question** to move on or **Play on from here** to play the bot from the board.
 
 ### Free analysis and variations
 

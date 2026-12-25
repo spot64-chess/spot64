@@ -137,7 +137,7 @@ export function OpeningExplorerScreen() {
         <section className="working-controls__section">
           <h2>Families</h2>
           {families === null && error === null && <LoadingLine>Loading openings…</LoadingLine>}
-          {offline && <p role="status">Not connected: these are the openings from your last visit. Missions are checked when you are connected again.</p>}
+          {offline && <p role="status">Connect to check your moves.</p>}
           {error && <p role="alert">{error}</p>}
           {(offline || families === null && error !== null) && <Button onClick={() => void retryLoad()}>Try again</Button>}
           <ul className="family-list">
@@ -149,7 +149,7 @@ export function OpeningExplorerScreen() {
             ))}
           </ul>
         </section>
-        {selectedFamily === null ? families && <p>Choose an opening family to study its moves and try its missions.</p> : (
+        {selectedFamily === null ? families && <p>Choose an opening.</p> : (
           <section className="working-controls__section family-details" data-testid="family-details">
             <h3>{selectedFamily.name}</h3>
             <h4>What this opening teaches</h4>

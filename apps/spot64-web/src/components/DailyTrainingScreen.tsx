@@ -176,17 +176,13 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
   if (error) return renderScreen(<div role="alert" data-testid="error-message">{error}</div>);
   if (sessionLessons.length === 0) return renderScreen(<div data-testid="no-eligible-lessons">
     <EmptyState title={mode === 'safe_or_blunder' ? 'No safe-or-blunder drills yet' : 'No lessons yet'}
-      action={<AppLink className="study-link" path="/games" onNavigate={onNavigate}>Open your games</AppLink>}>
-      <p>Spot64 makes lessons from the mistakes in your reviewed games. Play or import a game; once its review is ready, its lessons appear here.</p>
-    </EmptyState>
+      action={<AppLink className="study-link" path="/games" onNavigate={onNavigate}>Open your games</AppLink>} />
   </div>);
   if (currentIndex >= sessionLessons.length) return renderScreen(<div data-testid="session-complete"><Panel>
-    <p className="meta">Session finished</p>
     <h2>{Object.values(outcomes).includes('solved') ? 'Well done' : 'These lessons will come back'}</h2>
     <p>{summary(Object.values(outcomes))}</p>
-    {Object.values(outcomes).includes('skipped') ? <p className="meta">Skipped lessons come back in a later session.</p> : null}
     <div className="study-actions">
-      <Button variant="primary" onClick={() => loadSession(mode)}>Start another session</Button>
+      <Button variant="primary" onClick={() => loadSession(mode)}>Practise again</Button>
       <AppLink className="study-link" path="/puzzles" onNavigate={onNavigate}>Puzzles</AppLink>
       <AppLink className="study-link" path="/games" onNavigate={onNavigate}>Review a game</AppLink>
     </div>
@@ -249,7 +245,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
       if (caught instanceof LessonAttemptLimitError) {
         // The server recorded nothing: the tries were used outside this session, so this is not a miss.
         setAttemptsUsed(counts => ({ ...counts, [lesson.lesson_id]: caught.attemptsUsed }));
-        setFeedback(`All ${caught.attemptsUsed} tries are used. Read the explanation before you go on.`);
+        setFeedback('Read the explanation before you go on.');
         return;
       }
       setFeedback(errorNotice(caught, 'save this try'));
@@ -295,7 +291,6 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
       visualizations={example ? example.marks : heldMarks ?? (ideaShown ? lesson.explanation?.visualizations : finished ? undefined : hint?.visualizations)}
       onMove={submitMove} />
   }>
-    <p className="meta" role="status" aria-label="Lesson progress">Lesson {currentIndex + 1} of {sessionLessons.length}</p>
     {context ? <p data-testid="lesson-context">From your game against {context.opponent}, move {Math.ceil(context.ply / 2)}.
       {revealGameMove ? <> You played {gameMove(context)}.{' '}
         <AppLink className="study-link" path={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`} onNavigate={onNavigate}>Open the game</AppLink></> : null}</p> : null}
@@ -313,10 +308,10 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
       <div role="status" aria-atomic="true">{feedback !== null && <p data-testid="lesson-feedback">{feedback}</p>}</div>
       {held ? <Button variant="primary" onClick={tryAgain}>Try again</Button>
         : finished ? <Button variant="primary" data-testid="next-lesson-button" disabled={submitting}
-          onClick={nextLesson}>{last ? 'Finish session' : 'Next lesson'}</Button> : null}
+          onClick={nextLesson}>{last ? 'Finish' : 'Next lesson'}</Button> : null}
     </div>
-    <div role="status" aria-atomic="true">{hint !== undefined && <p className="study-hint" data-testid="lesson-hint" data-level={hint.level}>Hint {hint.level}: {hint.text}</p>}</div>
-    <p className="meta">{attemptCount} of {lesson.interaction.maximum_attempts} tries used</p>
+    <div role="status" aria-atomic="true">{hint !== undefined && <p className="study-hint" data-testid="lesson-hint" data-level={hint.level}>{hint.text}</p>}</div>
+    {!finished && lesson.interaction.maximum_attempts - attemptCount === 1 ? <p className="meta">Last try.</p> : null}
     {drill || finished ? null : <Button data-testid="request-hint-button"
       disabled={submitting || hintIndex >= hints.length - 1}
       onClick={() => setHintIndex(value => Math.min(value + 1, hints.length - 1))}>
@@ -328,11 +323,10 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
         explanation_sentences: wording.explanation_sentences[lesson.lesson_id],
       }} board={playback.board} selected={example?.sentence} onPreview={playback.onPreview} />
       {ending ? <Button onClick={() => { playback.clear(); setShowIdea(value => !value); }}>
-        {showIdea ? 'Show your move' : 'Show the engine’s idea'}</Button> : null}
+        {showIdea ? 'Show your move' : 'Show the better move'}</Button> : null}
     </section>}
     {finished ? null : <div className="study-next">
       <Button data-testid="next-lesson-button" disabled={submitting} onClick={nextLesson}>Skip this lesson</Button>
-      <p className="meta">A skipped lesson comes back in a later session.</p>
     </div>}
   </BoardWithPanel>);
 };
