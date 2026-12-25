@@ -34,7 +34,7 @@ describe('StrengthSummary', () => {
     expect(screen.getByText('Not enough games yet.')).toBeInTheDocument();
   });
 
-  it('keeps results apart by clock without exposing bot versions', () => {
+  it('names the bot version only where two results would look the same', () => {
     const cohort = strengthFixture.bot_cohorts[0];
     render(<StrengthSummary strength={{ ...strengthFixture, bot_cohorts: [
       cohort,
@@ -46,7 +46,9 @@ describe('StrengthSummary', () => {
     for (const name of ['Bot level 3 · No clock', 'Bot level 3 · 90 s + 0 s', 'Bot level 3 · 5 min + 0 s']) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     }
-    expect(screen.getAllByRole('heading', { name: 'Bot level 3 · 3 min + 2 s' })).toHaveLength(2);
+    for (const version of [cohort.bot_policy_version, 'v2']) {
+      expect(screen.getByRole('heading', { name: `Bot level 3 · 3 min + 2 s · bot version ${version}` })).toBeInTheDocument();
+    }
     expect(screen.getAllByText('10 games: 5 won, 2 drawn, 3 lost.')).toHaveLength(5);
   });
 

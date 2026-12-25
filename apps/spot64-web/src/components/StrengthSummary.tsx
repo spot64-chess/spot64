@@ -31,6 +31,7 @@ function cohortTitle(cohort: Cohort): string {
 /** A player's ratings; `forCoach` words them about the student instead of to the player. */
 export function StrengthSummary({ strength, forCoach = false }: { strength: StrengthRead; forCoach?: boolean }) {
   const botGames = strength.bot_cohorts.reduce((total, cohort) => total + cohort.sample_size, 0);
+  const titles = strength.bot_cohorts.map(cohortTitle);
   const recent = [...strength.puzzle_events].reverse().slice(0, 5);
   const recentChange = recent.length ? Math.round(recent[0].after) - Math.round(recent[recent.length - 1].before) : 0;
   return <div className="strength-summary">
@@ -52,8 +53,8 @@ export function StrengthSummary({ strength, forCoach = false }: { strength: Stre
     </section>
     <section>
       <h3>Games against the bot</h3>
-      {strength.bot_cohorts.length ? <ul className="bot-cohorts">{strength.bot_cohorts.map(cohort => <li key={`${cohort.provider}-${cohort.bot_level}-${cohort.bot_policy_version}-${cohort.time_control ? `${cohort.time_control.initial_seconds}+${cohort.time_control.increment_seconds}` : 'untimed'}`}>
-        <h4>{cohortTitle(cohort)}</h4>
+      {strength.bot_cohorts.length ? <ul className="bot-cohorts">{strength.bot_cohorts.map((cohort, index) => <li key={`${cohort.provider}-${cohort.bot_level}-${cohort.bot_policy_version}-${cohort.time_control ? `${cohort.time_control.initial_seconds}+${cohort.time_control.increment_seconds}` : 'untimed'}`}>
+        <h4>{titles[index]}{titles.indexOf(titles[index]) !== titles.lastIndexOf(titles[index]) ? ` · bot version ${cohort.bot_policy_version}` : ''}</h4>
         <p>{sampleText(cohort)}.</p>
         <p>{cohort.trend === 'insufficient_data'
           ? 'Not enough games yet.'
