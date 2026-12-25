@@ -641,7 +641,7 @@ and offers **Check for puzzles** and **Practise mistakes from your games**. When
 puzzles left, the screen says so and offers **Check for puzzles**. It never downloads a
 catalog by itself.
 
-The board starts after the opponent's setup move, with your solving side facing you. The board marks the opponent's last move (the setup move, then each reply), and the panel names it, for example "White moved the knight from e4 to g5." While a puzzle is open the mode choice is hidden; the panel names the mode, such as **Theme puzzle · Fork**.
+The board starts after the opponent's setup move, with your solving side facing you. The board marks the opponent’s last move.
 Play the complete source continuation, including choosing the exact promotion piece; a legal alternative checkmate is also accepted.
 After each accepted move the server plays the next opponent move automatically. A legal move outside the source continuation stays on the board, with marked squares and **Try again** to return to the puzzle position; on a phone this feedback scrolls into view under the board. A move that is not the solution is not necessarily a bad chess move. There are **three wrong submissions total per scored run**, not three per turn; only the server changes this count.
 
@@ -653,8 +653,8 @@ engine-hint endpoint.
 
 **Explain this move** analyzes the attempted move and offers legal step-through replies with board annotations. The engine can identify a mistake, a playable alternative or an inconclusive result. During an active scored round, requesting the full explanation counts as assistance, like the final hint. Engine unavailability is reported explicitly rather than replaced with an invented explanation.
 
-Reloading or returning to Puzzles resumes the active server-owned run, including across UTC midnight; no solution line or progress is saved in browser storage. Solved rounds show **Puzzle solved** beside the final board, with the rating change for a rated puzzle (for example "Puzzle rating 1200 → 1216 (+16)"). A Solve streak that ends shows **Streak over** with the length it reached and offers **Start a new streak**. After solving or using all three scored attempts, choose **Review solution**, **Practise again** for unlimited local retries, or **Next puzzle**. Review and practice retries do not change the recorded rating, streak or mastery result.
-**Abandon puzzle** ends the run without a content attempt. For Daily it closes
+Reloading or returning to Puzzles resumes the active server-owned run, including across UTC midnight; no solution line or progress is saved in browser storage. Solved rounds show **Puzzle solved** beside the final board, with the rating change for a rated puzzle (for example "Puzzle rating: 1216, +16"). A Solve streak that ends shows **Streak over** and offers **Start a new streak**. After solving or using all three scored attempts, choose **Review solution**, **Practise again** for unlimited local retries, or **Next puzzle**. Review and practice retries do not change the recorded rating, streak or mastery result.
+**Give up** ends the run without submitting another move. For Daily it closes
 the slot and loses rating when it is a rated first exposure; other modes are unrated.
 
 If another tab changes the run, the screen loads the conflict response's current
@@ -665,10 +665,9 @@ mutations require a connection; they are not queued for offline submission.
 ### Daily selection and separate puzzle rating
 
 When puzzle practice is available or there is recorded puzzle progress, Today shows your separate Spot64 puzzle rating, provisional status, daily progress
-and overdue review count without starting a run. **Start puzzles** opens Puzzles; **Continue puzzles** appears only while a run is active. Puzzles shows the server's reason
-and selection range. A stable set contains at most **10 puzzles per UTC day**,
+and overdue review count without starting a run. **Start puzzles** opens Puzzles; **Continue puzzles** appears only while a run is active. A stable set contains at most **10 puzzles per UTC day**,
 targeting **4 due reviews, 5 related to weaknesses and 1 exploration**. Available
-candidates can change the actual mix or leave a short set; the server reports it.
+candidates can change the mix or leave a shorter set.
 New puzzles start within ±200 of your puzzle rating, explicitly widening to ±400
 and then the catalog when necessary. Refresh, Start and Next cannot regenerate
 the set, skip an active run or duplicate slots. Complete days reset at UTC midnight;
@@ -721,13 +720,7 @@ Wrong submissions within the three-attempt run budget are allowed. Daily and The
 neither add nor reset. Current/best and the last reset reason are derived from saved
 finished runs, so reloads and repeated submissions cannot mint streak progress.
 
-**Your mistakes** lists eligible owned, trusted, non-retired game lessons in pages,
-with source game/ply and remaining lifetime attempts. Excluded lessons appear only
-as reason counts, never hidden diagnosis text. **Start mistake at ply N** rechecks eligibility
-and stored analysis and opens the existing lesson retry. It reuses the lifetime
-attempt budget, hints and assisted-credit rules; it does not copy a catalog puzzle.
-Lesson hints remain app-reported assistance, not externally verifiable proof that
-no help was used.
+In **Your mistakes**, choose **Retry move** to practise a move from your game.
 
 Operators must back up player rating, daily membership, mode/theme bindings, progress
 and the historical rating-event ledger together before migrations, restore or deletion. Use the
@@ -744,7 +737,7 @@ In **Key moments**, the same [lesson evidence controls](#train-from-diagnosed-po
 - **Review → Analysis Board** distinguishes a game that has not been analysed, an analysis in progress or failed, and an analysed game with per-move review. A move can have a review score without a trusted lesson.
 - **Library → Opening Explorer** teaches the curated opening families with board-checked missions (see [Explore an opening](#explore-an-opening)). **Library → Your repertoires** holds your [saved repertoires](#practise-a-repertoire).
 - **Library → Famous games** lets you guess the moves of historical games (see [Study a famous game](#study-a-famous-game)). Recording a guess requires the studying player's bearer token; another player cannot submit attempts or change that player's skills.
-- **Library → Community lesson packs** adds a lesson pack file that other players share and checks every lesson before you can play it (**Ready**, **Not usable** with the reason, **Checking…**). A course shows its chapters and pages in order: **Read** opens a text page, with still diagrams, previous and next page; **Open** opens a lesson. In a course lesson any of the author's accepted moves is correct, its comment appears after it, and the other accepted moves are listed when the line ends; each page shows what it teaches, what it builds on (with a button to the page of the pack that teaches it), and the licence and credit that apply. An opened page takes the place of the pack list; **Back to lesson packs** returns to it. See [the format, provenance and verification guide](lesson-packs.md). Pack play never changes progress, schedules, skills or diagnosis. **Save pack file**, under **Source and installation**, saves a pack's file exactly as it was added. Exported player archives exclude packs: save each pack file, or keep the original, to add it again after restore.
+- **Library → Community lesson packs** adds a lesson pack file that other players share and checks every lesson before you can play it. A course shows its chapters and pages in order: **Read** opens a text page, with still diagrams, previous and next page; **Open** opens a lesson. In a course lesson any of the author's accepted moves is correct, its comment appears after it, and the other accepted moves are listed when the line ends; each page shows what it teaches, what it builds on (with a button to the page of the pack that teaches it), and the licence and credit that apply. An opened page takes the place of the pack list; **Back to lesson packs** returns to it. See [the format, provenance and verification guide](lesson-packs.md). Pack play never changes progress, schedules, skills or diagnosis. **Save pack file**, under **Source and installation**, saves a pack's file exactly as it was added. Exported player archives exclude packs: save each pack file, or keep the original, to add it again after restore.
 - **Coach** lists the students who share their progress with you, one row each with their most frequent mistake in their last 20 analysed games, recurring pattern and puzzle rating. Open a student to see their skills, recurring pattern, ratings, before and after practice and evidence records; **Back to all students** (or the browser's Back) returns to the list. **Your coach code** is what a student enters to share with you.
 
 ### Share with a coach
