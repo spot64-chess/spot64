@@ -1,10 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const source = resolve(process.cwd(), 'src');
 const contents = (name: string) => readFileSync(resolve(source, name), 'utf8');
-const files = readdirSync(source, { recursive: true, encoding: 'utf8' });
+// The lint test writes its probes beside the sources for a moment.
+const files = readdirSync(source, { recursive: true, encoding: 'utf8' }).filter(name => !name.startsWith('lint-error-test-'));
 const stylesheets = files.filter(name => name.endsWith('.css'));
 const css = contents('tokens.css');
 
@@ -171,11 +173,43 @@ it.each(stylesheets)('%s keeps colour, materials, shadow and spacing in their ro
   expect(violations).toEqual([]);
 });
 
+/** What an element's inline styles set that the stylesheets may not. A computed spacing can't be checked, so it belongs in a stylesheet. */
+function inlineViolations(source: string): string[] {
+  const file = ts.createSourceFile('inline.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const violations: string[] = [];
+  const visit = (node: ts.Node, styled: boolean): void => {
+    const inside = styled || (ts.isJsxAttribute(node) && node.name.getText() === 'style');
+    if (inside && ts.isPropertyAssignment(node)) {
+      const property = node.name.getText();
+      const { initializer } = node;
+      const value = ts.isStringLiteralLike(initializer) || ts.isNumericLiteral(initializer) ? initializer.text : null;
+      const text = initializer.getText().replace(/['"`]/g, ' ');
+      if (/^(?:margin|padding|(?:row|column)?gap)/i.test(property)
+        ? value === null || !spacingParts(value).every(allowedSpacing)
+        : colourLiteral.test(text) || /gradient\(/.test(text) || (value !== null && hasNamedColour(value))
+          || (property === 'boxShadow' && !/^ (?:none|var\(--shadow\)|var\(\$\{token\}\)) $/.test(text))) violations.push(node.getText());
+    }
+    ts.forEachChild(node, child => visit(child, inside));
+  };
+  visit(file, false);
+  return violations;
+}
+
 it.each(files.filter(name => name.endsWith('.tsx') && !name.includes('.test.')))('%s keeps colour, shadow and spacing in their roles in its inline styles', name => {
-  const inline = [...contents(name).matchAll(/style=\{\{([^{}]*)\}\}/g)].map(([, style]) => style);
-  expect(inline.filter(style => colourLiteral.test(style) || /gradient\(|box-?shadow:\s*['"`](?!var\(--shadow\)|none)/i.test(style))).toEqual([]);
-  const spaced = [...contents(name).matchAll(/\b(?:margin|padding|gap)(?:[A-Z]\w*)?:\s*(['"`]?)([^'"`,}]+)\1/g)].map(([, , value]) => value.trim()).filter(Boolean);
-  expect(spaced.filter(value => !spacingParts(value).every(allowedSpacing))).toEqual([]);
+  expect(inlineViolations(contents(name))).toEqual([]);
+});
+
+it.each([
+  "paddingInlineStart: `${depth * 0.75}rem`", "marginTop: 5", "gap: '5px'", "color: '#123456'", "color: 'red'", "background: 'linear-gradient(red, blue)'",
+  "background: dark ? '#000' : 'var(--ground)'", "boxShadow: '0 1px 2px var(--line)'",
+])('an inline style with %s is rejected', property => {
+  expect(inlineViolations(`export const Probe = () => <i style={{ ${property} }} />;`)).toEqual([property]);
+});
+
+it('every icon has one size', () => {
+  const sizes = stylesheets.flatMap(name => [...contents(name).matchAll(/svg[^{},]*\{([^}]*)\}/g)]
+    .flatMap(([, rules]) => [...rules.matchAll(/(?<![-\w])(?:width|height):\s*(\d+px)/g)].map(([, size]) => size)));
+  expect(new Set(sizes)).toEqual(new Set(['20px']));
 });
 
 it('every variable a style reads is defined somewhere', () => {
