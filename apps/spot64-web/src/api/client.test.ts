@@ -1,7 +1,77 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ApiClient, ApiRequestError, BotPlayUnavailableError, BOT_PLAY_UNAVAILABLE_MESSAGE, LessonAttemptLimitError, getPlayerAuthorizationHeader, getStoredPlayerId } from './client';
+import { ApiClient, ApiRequestError, BotPlayUnavailableError, BOT_PLAY_UNAVAILABLE_MESSAGE, LessonAttemptLimitError, ensureActivePlayer, getPlayerAuthorizationHeader, getStoredPlayerId } from './client';
 import { NetworkError } from './networkError';
 import { onboardingFixture, strengthFixture } from '../components/strength.test-fixtures';
+
+describe('first player registration', () => {
+  const mockFetch = vi.fn();
+  const firstId = '00000000-0000-4000-8000-000000000001';
+  const nextId = '00000000-0000-4000-8000-000000000002';
+  const registered = (id: string) => Response.json({ id, preferences: {}, access_token: `token-${id}` });
+
+  beforeEach(() => {
+    localStorage.clear();
+    mockFetch.mockReset();
+    vi.stubGlobal('fetch', mockFetch);
+    vi.stubGlobal('navigator', { locks: undefined });
+    vi.spyOn(crypto, 'randomUUID').mockReturnValueOnce(firstId).mockReturnValue(nextId);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('registers one player for two callers in the same tab without navigator.locks', async () => {
+    mockFetch.mockResolvedValueOnce(registered(firstId));
+
+    await expect(Promise.all([ensureActivePlayer(), ensureActivePlayer()])).resolves.toEqual([firstId, firstId]);
+
+    expect(mockFetch).toHaveBeenCalledExactlyOnceWith('/v1/players', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: firstId, display_name: null }),
+    });
+    expect(getStoredPlayerId()).toBe(firstId);
+    expect(getPlayerAuthorizationHeader(firstId)).toEqual({ Authorization: `Bearer token-${firstId}` });
+  });
+
+  it('checks for a registered player after another tab releases the lock', async () => {
+    // Each tab loads its own module and has no access to the other tab’s pending promise.
+    vi.resetModules();
+    const secondTab = await import('./client');
+    let held = Promise.resolve<unknown>(undefined);
+    const request = vi.fn((_name: string, callback: () => Promise<string>) => {
+      const next = held.then(callback);
+      held = next;
+      return next;
+    });
+    vi.stubGlobal('navigator', { locks: { request } });
+    const response = Promise.withResolvers<Response>();
+    mockFetch.mockReturnValueOnce(response.promise);
+
+    const first = ensureActivePlayer();
+    const second = secondTab.ensureActivePlayer();
+    response.resolve(registered(firstId));
+
+    await expect(Promise.all([first, second])).resolves.toEqual([firstId, firstId]);
+    expect(request.mock.calls.map(([name]) => name)).toEqual(['spot64-first-player', 'spot64-first-player']);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(getStoredPlayerId()).toBe(firstId);
+  });
+
+  it('does not save an ID when the answer is lost and retries with a fresh ID', async () => {
+    mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(registered(nextId));
+
+    await expect(ensureActivePlayer()).rejects.toThrow();
+    expect(getStoredPlayerId()).toBeNull();
+    await expect(ensureActivePlayer()).resolves.toBe(nextId);
+
+    expect(mockFetch.mock.calls.map(([, options]) => JSON.parse(options.body))).toEqual([
+      { id: firstId, display_name: null }, { id: nextId, display_name: null },
+    ]);
+    expect(getStoredPlayerId()).toBe(nextId);
+  });
+});
 
 describe('ApiClient', () => {
   const mockFetch = vi.fn();

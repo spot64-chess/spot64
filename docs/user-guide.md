@@ -105,6 +105,8 @@ The one-port source command is `uv run spot64-cli serve` after building the web 
 
 Spot64 opens on **Play** the first time. Select **Start game** to play the level 1 bot, or change **Bot level**. Spot64 keeps the last level you chose. To add or clear your name, use **Settings → Display name**.
 
+If Spot64 says it can’t find your saved player here, choose **Try again** to check again or **Start as a new player** to open Play with a new player.
+
 Returning visits open **Today**, unless you open a link to another screen. **Your next step** links to useful play or practice. Recent games and progress appear when available.
 
 Screen code loads when you first visit that screen. A loading status keeps navigation available, and a failed screen download offers **Reload screen**. Browser installs cache visited screen code for offline reuse rather than downloading every screen at startup; an uncached screen needs a connection. Cached code does not make live server operations available offline.

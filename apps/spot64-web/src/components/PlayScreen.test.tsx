@@ -1940,6 +1940,29 @@ describe('PlayScreen', () => {
     expect(ApiClient.setPlayerBotChoice).not.toHaveBeenCalled();
   });
 
+  it('keeps a new player’s bot level after their first game', async () => {
+    const game = { ...assistanceSession, game_id: null, sparring: null };
+    vi.mocked(ApiClient.createPlaySession).mockResolvedValue(game);
+    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...game, status: 'completed' });
+    const view = render(<PlayScreen awaitingPlayer />);
+    localStorage.setItem('spot64_player_id', 'test-player');
+    view.rerender(<PlayScreen awaitingPlayer={false} />);
+    const level = await screen.findByTestId('bot-level-select');
+    expect(level).toHaveValue('1');
+    fireEvent.change(level, { target: { value: '8' } });
+    await waitFor(() => expect(level).toHaveValue('8'));
+    fireEvent.click(screen.getByTestId('start-btn'));
+    await screen.findByTestId('session-info');
+    expect(ApiClient.createPlaySession).toHaveBeenCalledWith(expect.objectContaining({
+      opponent_config: { provider: 'stockfish', bot_level: '8' },
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New game' }));
+    expect(await screen.findByTestId('bot-level-select')).toHaveValue('8');
+  });
+
   it('persists only explicit manual changes and retains them after a later suggestion and reload', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     const view = render(<PlayScreen />);

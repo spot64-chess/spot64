@@ -1,4 +1,3 @@
-import { update } from 'idb-keyval';
 import { apiBase, apiFetch } from '../platform';
 import { readProgress } from './progress';
 import { discardDeletedSessionState } from './playSessionStorage';
@@ -274,10 +273,10 @@ export function getOrCreatePlayerId(): string {
   return playerId;
 }
 
-async function registerPlayer(data: PlayerCreate, registrationKey?: string): Promise<PlayerRegistration> {
+async function registerPlayer(data: PlayerCreate): Promise<PlayerRegistration> {
   const response = await apiFetch(`${apiBase()}/players`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(registrationKey && { Authorization: `Bearer ${registrationKey}` }) },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
   if (response.status === 409) {
@@ -297,54 +296,43 @@ async function registerPlayer(data: PlayerCreate, registrationKey?: string): Pro
   };
 }
 
-type PendingPlayer = { id: string; key: string };
-const PENDING_PLAYER = 'pending-player-registration';
 let pendingFirstPlayer: Promise<string> | undefined;
-
-async function registerFirstPlayer(): Promise<string> {
-  let pending: PendingPlayer | undefined;
-  // A transaction chooses one identity and recovery key for all tabs of this installation.
-  await update<PendingPlayer | undefined>(PENDING_PLAYER, previous => {
-    if (getStoredPlayerId() !== null) return previous;
-    pending = previous ?? {
-      id: crypto.randomUUID(),
-      key: Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join(''),
-    };
-    return pending;
-  });
-  const stored = getStoredPlayerId();
-  if (stored !== null) return stored;
-  if (pending === undefined) throw new Error('No pending player registration');
-  const { id, key } = pending;
-  const registration = await registerPlayer({ id, display_name: null }, key);
-  if (!registration.issuedToken) throw new Error('Could not register a player');
-  const active = getStoredPlayerId();
-  if (active === null) setActivePlayerId(id);
-  await update<PendingPlayer | undefined>(PENDING_PLAYER, previous => previous?.id === id ? undefined : previous);
-  return active ?? id;
-}
 
 export function ensureActivePlayer(): Promise<string> {
   const stored = getStoredPlayerId();
   if (stored !== null) return Promise.resolve(stored);
-  pendingFirstPlayer ??= registerFirstPlayer().finally(() => { pendingFirstPlayer = undefined; });
+  async function registerIfMissing(): Promise<string> {
+    const active = getStoredPlayerId();
+    if (active !== null) return active;
+    const id = crypto.randomUUID();
+    const registration = await registerPlayer({ id, display_name: null });
+    if (!registration.issuedToken) throw new Error('Could not register a player');
+    setActivePlayerId(id);
+    return id;
+  }
+  pendingFirstPlayer ??= (navigator.locks
+    ? navigator.locks.request('spot64-first-player', registerIfMissing)
+    : registerIfMissing()).finally(() => { pendingFirstPlayer = undefined; });
   return pendingFirstPlayer;
 }
 
-export async function forgetUnavailablePlayer(playerId: string): Promise<boolean> {
+export async function isSavedPlayerUnavailable(playerId: string): Promise<boolean> {
   if (localStorage.getItem(`${PLAYER_TOKEN_STORAGE_PREFIX}${playerId}`) === null) return false;
   try {
     await ApiClient.getPlayerProfile(playerId);
     return false;
   } catch (error) {
-    if (!(error instanceof ApiRequestError)) return false;
-    const missing = error.status === 404 && error.technicalDetail === 'Profile not found';
-    const refused = error.status === 403 && error.technicalDetail === 'Player bearer token does not match';
-    if (!missing && !refused) return false;
-    if (getStoredPlayerId() !== playerId) return false;
-    localStorage.removeItem(PLAYER_ID_STORAGE_KEY);
-    return true;
+    if (error instanceof ApiRequestError) {
+      const missing = error.status === 404 && error.technicalDetail === 'Profile not found';
+      const refused = error.status === 403 && error.technicalDetail === 'Player bearer token does not match';
+      if (missing || refused) return getStoredPlayerId() === playerId;
+    }
+    throw error;
   }
+}
+
+export function clearActivePlayerId(playerId: string): void {
+  if (getStoredPlayerId() === playerId) localStorage.removeItem(PLAYER_ID_STORAGE_KEY);
 }
 
 export async function ensurePlayerAuthorization(playerId: string): Promise<string> {

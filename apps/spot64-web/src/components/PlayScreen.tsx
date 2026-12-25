@@ -131,10 +131,11 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
   const [timeControlChoice, setTimeControlChoice] = useState('0');
   const refreshGenerationRef = useRef(0);
   const [playerId, setPlayerId] = useState(() => getStoredPlayerId() ?? '');
-  const freshSetup = useRef(awaitingPlayer);
+  const freshSetup = useRef(false);
   useEffect(() => {
-    if (awaitingPlayer) freshSetup.current = true;
-    setPlayerId(awaitingPlayer ? '' : getStoredPlayerId() ?? '');
+    const stored = getStoredPlayerId();
+    if (awaitingPlayer) freshSetup.current = stored === null;
+    setPlayerId(awaitingPlayer ? '' : stored ?? '');
   }, [awaitingPlayer]);
   const [coachMode, setCoachMode] = useState(false);
   const [bots, setBots] = useState<BotRead[]>([]);
@@ -144,12 +145,15 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
   const [botChoicePending, setBotChoicePending] = useState(false);
   const [botChoiceError, setBotChoiceError] = useState<ReactNode>(null);
   const [botChoiceRequest, setBotChoiceRequest] = useState(0);
+  const botChoicePlayer = useRef<string>(undefined);
   const botChoiceBusy = useRef(false);
   const startPendingRef = useRef(false);
   const [startingGame, setStartingGame] = useState(false);
   useEffect(() => {
-    if (awaitingPlayer || !playerId || initialSession || sessionRef.current?.sparring) return;
+    if (awaitingPlayer || !playerId || initialSession || sessionRef.current?.sparring || botChoicePlayer.current === playerId) return;
     if (freshSetup.current) {
+      freshSetup.current = false;
+      botChoicePlayer.current = playerId;
       setBotLevel(DEFAULT_BOT_LEVEL);
       setBotChoiceReady(true);
       setBotChoiceError(null);
@@ -159,6 +163,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
     setBotChoiceReady(false); setBotChoiceError(null);
     void ApiClient.getPlayerOnboarding(playerId).then(result => {
       if (cancelled) return;
+      botChoicePlayer.current = playerId;
       setBotLevel(String(result.manual_bot_level ?? result.suggested_bot_level ?? DEFAULT_BOT_LEVEL));
       setBotChoiceReady(true);
     }).catch(cause => {

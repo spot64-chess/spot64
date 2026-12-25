@@ -5,7 +5,7 @@ import { UpdatesProvider, UpdatesFoot } from './components/Updates';
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import './App.css';
 import type { PlaySessionRead } from './api/types';
-import { ensureActivePlayer, forgetUnavailablePlayer, getStoredPlayerId } from './api/client';
+import { clearActivePlayerId, ensureActivePlayer, getStoredPlayerId, isSavedPlayerUnavailable } from './api/client';
 import { BrandMark } from './components/BrandMark';
 import './components/Study.css';
 import { Button, EmptyState, LoadingLine, StatusLine } from './components/Primitives';
@@ -93,39 +93,40 @@ function sidebarViewport(): SidebarViewport {
 function App() {
   useState(initializeAppearance);
   const [puzzleLibraryRevision, setPuzzleLibraryRevision] = useState(0);
-  const [startingPlayer] = useState(getStoredPlayerId);
+  const [savedPlayer, setSavedPlayer] = useState(getStoredPlayerId);
   const [pathname, setPathname] = useState(() =>
-    startingPlayer === null && window.location.pathname === '/' && window.location.search === ''
+    savedPlayer === null && window.location.pathname === '/' && window.location.search === ''
       ? '/play' : window.location.pathname);
   const [search, setSearch] = useState(() => window.location.search);
   const [activePlaySession, setActivePlaySession] = useState<{session: PlaySessionRead, fen: string} | null>(null);
   const [activeAnalysisGameId, setActiveAnalysisGameId] = useState<string | undefined>();
-  const [hasIdentity, setHasIdentity] = useState(startingPlayer !== null);
+  const [hasIdentity, setHasIdentity] = useState(savedPlayer !== null);
   const [identityRequest, setIdentityRequest] = useState(0);
   const [identityError, setIdentityError] = useState<ReactNode>(null);
   const mainRef = useRef<HTMLElement>(null);
   const previousPath = useRef(pathname);
   const savedPlayerCheck = useRef<Promise<boolean>>(undefined);
   useLayoutEffect(() => {
-    if (pathname === '/play' && startingPlayer === null && window.location.pathname === '/') {
+    if (pathname === '/play' && savedPlayer === null && window.location.pathname === '/') {
       window.history.replaceState({}, '', '/play');
     }
-  }, [pathname, startingPlayer]);
+  }, [pathname, savedPlayer]);
   useEffect(() => {
-    if (startingPlayer === null) return;
+    if (savedPlayer === null) return;
     let current = true;
-    savedPlayerCheck.current ??= forgetUnavailablePlayer(startingPlayer);
+    savedPlayerCheck.current ??= isSavedPlayerUnavailable(savedPlayer);
     void savedPlayerCheck.current.then(unavailable => {
-      if (!current || !unavailable) return;
-      window.history.replaceState({}, '', '/play');
-      setPathname('/play');
-      setSearch('');
-      setHasIdentity(false);
+      if (!current) return;
+      setHasIdentity(!unavailable);
+      if (unavailable) setIdentityError('Spot64 can’t find your saved player here.');
+    }).catch((error: unknown) => {
+      // A failed background check must not stop a returning player from opening a screen.
+      if (current && identityRequest > 0) setIdentityError(errorNotice(error, 'check your saved player'));
     });
     return () => { current = false; };
-  }, [startingPlayer]);
+  }, [savedPlayer, identityRequest]);
   useEffect(() => {
-    if (hasIdentity) return;
+    if (hasIdentity || savedPlayer !== null) return;
     let current = true;
     void ensureActivePlayer().then(() => {
       if (current) setHasIdentity(true);
@@ -133,11 +134,26 @@ function App() {
       if (current) setIdentityError(errorNotice(error, 'set up your player'));
     });
     return () => { current = false; };
-  }, [hasIdentity, identityRequest]);
+  }, [hasIdentity, savedPlayer, identityRequest]);
   function retryIdentity() {
+    savedPlayerCheck.current = undefined;
     setIdentityError(null);
     setIdentityRequest(request => request + 1);
   }
+  function startNewPlayer() {
+    if (savedPlayer === null) return;
+    clearActivePlayerId(savedPlayer);
+    setSavedPlayer(null);
+    setIdentityError(null);
+    setActivePlaySession(null);
+    window.history.replaceState({}, '', '/play');
+    setPathname('/play');
+    setSearch('');
+  }
+  const playerError = !hasIdentity && identityError ? <StatusLine kind="error">
+    {identityError} <Button onClick={retryIdentity}>Try again</Button>
+    {savedPlayer !== null && <Button onClick={startNewPlayer}>Start as a new player</Button>}
+  </StatusLine> : undefined;
   const [viewport, setViewport] = useState(sidebarViewport);
   const [wideExpanded, setWideExpanded] = useState(() => localStorage.getItem(sidebarPreferenceKey) !== 'false');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -299,14 +315,9 @@ function App() {
       setPathname(window.location.pathname);
       setSearch(window.location.search);
     };
-    const handleStorage = () => {
-      if (getStoredPlayerId() !== null) setHasIdentity(true);
-    };
     window.addEventListener('popstate', handlePopState);
-    window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener('popstate', handlePopState);
-      window.removeEventListener('storage', handleStorage);
     };
   }, [dismissDrawer]);
 
@@ -364,9 +375,7 @@ function App() {
           initialSession={activePlaySession?.session}
           initialFen={activePlaySession?.fen}
           awaitingPlayer={!hasIdentity}
-          playerError={!hasIdentity && identityError ? <StatusLine kind="error">
-            {identityError} <Button onClick={retryIdentity}>Try again</Button>
-          </StatusLine> : undefined}
+          playerError={playerError}
           onNavigate={navigate}
         />
       );
@@ -536,8 +545,7 @@ function App() {
       <main id="main-content" ref={mainRef} tabIndex={-1} aria-label="Study content" inert={drawerVisible}>
         <div className="app-canvas">
         {!hasIdentity && isKnownPath && pathname !== '/play' ? (
-          identityError ? <StatusLine kind="error">{identityError} <Button onClick={retryIdentity}>Try again</Button></StatusLine>
-            : <LoadingLine>Opening the screen…</LoadingLine>
+          playerError ?? <LoadingLine>Opening the screen…</LoadingLine>
         ) : (
           <>
             {['/games', '/analysis', '/import'].includes(pathname) || gameAnalysisId !== null ? (

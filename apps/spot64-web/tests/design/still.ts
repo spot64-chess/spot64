@@ -12,26 +12,29 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   await request.dispose();
 });
 
-test('two first-launch tabs reuse the player even when a registration answer is lost', async ({ page, context, request }) => {
+test('two first-launch tabs share the player created by the first tab', async ({ page, context, request }) => {
   const second = await context.newPage();
-  const bothSent = Promise.withResolvers<void>();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   const ids: string[] = [];
   await context.route('**/v1/players', async route => {
     ids.push(route.request().postDataJSON().id as string);
-    if (ids.length === 2) bothSent.resolve();
-    await bothSent.promise;
-    const response = await route.fetch();
-    expect(response.ok()).toBe(true);
-    await route.abort();
+    entered.resolve();
+    await release.promise;
+    await route.continue();
   });
-  await Promise.all([page.goto('/'), second.goto('/analysis')]);
-  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
-  await context.unroute('**/v1/players');
-  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.goto('/');
+  await entered.promise;
+  try {
+    await second.goto('/analysis');
+    await expect.poll(() => second.evaluate(async () => (await navigator.locks.query()).pending
+      ?.some(lock => lock.name === 'spot64-first-player'))).toBe(true);
+  } finally {
+    release.resolve();
+  }
   await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled();
   await expect(second.getByRole('heading', { name: 'Analysis board' })).toBeVisible();
-  expect(ids).toHaveLength(2);
-  expect(new Set(ids).size).toBe(1);
+  expect(ids).toHaveLength(1);
   const active = await page.evaluate(() => {
     const id = localStorage.getItem('spot64_player_id')!;
     return { id, token: localStorage.getItem(`spot64_player_token:${id}`) };
@@ -59,6 +62,9 @@ test('opens Play as a new player after the server deletes the stored player', as
   });
   expect(response.ok()).toBe(true);
   await page.goto('/');
+  await expect(page.getByText('Spot64 can’t find your saved player here.')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('spot64_player_id'))).toBe(removed.id);
+  await page.getByRole('button', { name: 'Start as a new player' }).click();
   await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled();
   const replacement = await page.evaluate(() => localStorage.getItem('spot64_player_id'));
   expect(replacement).toBeTruthy();

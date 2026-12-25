@@ -109,6 +109,57 @@ afterEach(() => {
 });
 
 describe('App', () => {
+  it('offers to retry first launch when the player registration answer is lost', async () => {
+    localStorage.removeItem('spot64_player_id');
+    const fetch = vi.fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockImplementationOnce(async (_url: string, options: RequestInit) =>
+        Response.json({ id: JSON.parse(String(options.body)).id, preferences: {}, access_token: 'new-token' }));
+    vi.stubGlobal('fetch', fetch);
+    render(<App />);
+
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(retry.closest('[role="alert"]')).toHaveTextContent('set up your player');
+    expect(localStorage.getItem('spot64_player_id')).toBeNull();
+    fireEvent.click(retry);
+    await waitFor(() => expect(localStorage.getItem('spot64_player_id')).not.toBeNull());
+    expect(window.location.pathname).toBe('/play');
+  });
+
+  it.each([
+    [404, 'Profile not found'],
+    [403, 'Player bearer token does not match'],
+  ])('keeps a saved player after %s until you choose to replace it', async (status, detail) => {
+    const newId = '00000000-0000-4000-8000-000000000002';
+    const profile = vi.fn(() => Response.json({ detail }, { status }));
+    const register = vi.fn(() => Response.json({ id: newId, preferences: {}, access_token: 'new-token' }));
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue(newId);
+    vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
+      if (url === '/v1/players/player-1/profile') return profile();
+      if (url === '/v1/players' && options?.method === 'POST') return register();
+      throw new Error(`Unexpected request: ${url}`);
+    }));
+    render(<App />);
+
+    const message = 'Spot64 can’t find your saved player here.';
+    expect(await screen.findByText(message)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Train' }));
+    expect(window.location.pathname).toBe('/training');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(profile).toHaveBeenCalledTimes(2);
+    expect(window.location.pathname).toBe('/training');
+    expect(localStorage.getItem('spot64_player_id')).toBe('player-1');
+    expect(localStorage.getItem('spot64_player_token:player-1')).toBe('test-token');
+    expect(register).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start as a new player' }));
+    await waitFor(() => expect(localStorage.getItem('spot64_player_id')).toBe(newId));
+    expect(window.location.pathname).toBe('/play');
+    expect(localStorage.getItem('spot64_player_token:player-1')).toBe('test-token');
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+  });
+
   it('opens online imports in owned Review without submitting another analysis job', async () => {
     const gameId = '00000000-0000-4000-8000-000000000088';
     vi.mocked(ApiClient.importOnlineGames).mockResolvedValue({
