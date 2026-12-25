@@ -90,6 +90,7 @@ test('restores another player’s archive from a fresh nameless player when its 
   await page.getByRole('button', { name: 'Edit name' }).click();
   await expect(page.getByRole('textbox', { name: 'Display name' })).toHaveValue('');
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Restore a copy…' }).click();
   await page.getByLabel('Restore a player archive…').setInputFiles({
     name: 'archive.json', mimeType: 'application/json', buffer: await archive.body(),
   });
