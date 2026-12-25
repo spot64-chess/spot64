@@ -53,6 +53,7 @@ export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
     {lesson.chapter_title && <p className="meta">{lesson.chapter_title}</p>}
     <h2 id={headingId} ref={heading} tabIndex={-1}>{lesson.title}</h2>
     <p className="meta">{lesson.builtin ? BUILTIN_PATH_LABEL : <>{lesson.pack_title} · By {lesson.author}</>}</p>
+    <p className="meta">Checked by an engine.</p>
     <BoardWithPanel panelLabel="Study content" board={
       <CoachBoard fen={position.fen} orientation={lesson.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
         deferMoveToParent resetAfterAttempt disabled={busy || position.complete} onMove={move => check({ move })} />

@@ -39,7 +39,8 @@ export function RepertoireDeviations({ repertoireId, blocked, practise }: {
     {loading && <LoadingLine>Comparing your games…</LoadingLine>}
     {value && 'error' in value && <p role="alert">{value.error}</p>}
     {report && <>
-      {!report.covered_games && <p>No imported games reach this repertoire.</p>}
+      {report.covered_games ? <p>{report.covered_games} of {report.covered_games + report.uncovered_games} imported games reach this repertoire.</p>
+        : <p>No imported games reach this repertoire.</p>}
       {!!report.covered_games && !report.deviations.length && <p>Your games follow your saved lines.</p>}
       {!!report.deviations.length && <ol aria-label="Where your games left this repertoire, most often first">
         {report.deviations.map(move => <li key={`${move.node_id}:${move.uci}:${move.played_by}`}>
