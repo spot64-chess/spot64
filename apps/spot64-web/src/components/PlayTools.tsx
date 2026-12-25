@@ -1,6 +1,8 @@
-import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react';
+import { useSyncExternalStore, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react';
+import { isDesktop } from '../platform';
 import type { PlayAssistanceMode, PlayAssistanceRead } from '../api/types';
-import { Button, Panel } from './Primitives';
+import { Button, Dialog } from './Primitives';
+import { Rules } from './Study';
 
 export interface AssistanceSource {
   sessionId: string;
@@ -15,25 +17,25 @@ export type AssistanceState = {
   mode: PlayAssistanceMode;
 } & ({ pending: true } | { pending: false; result: PlayAssistanceRead });
 
-export function PlayMoveChecks({ guardToggle, guardCancel, guardEnabled, setGuardEnabled, movePending,
-  resigning, takingBack, clearAssistance, browsing, online, assistanceBlocked, assistance, candidateMoves,
-  setCandidateMoves, legalCandidates, gradeMoves, assistanceError, commitProtectedMove, moveNumber, timed }: {
-  guardToggle: RefObject<HTMLInputElement | null>; guardCancel: RefObject<HTMLButtonElement | null>;
+export function PlayMoveChecks({ guardToggle, guardEnabled, setGuardEnabled, movePending,
+  resigning, takingBack, clearAssistance, browsing, assistanceBlocked, assistance, candidateMoves,
+  setCandidateMoves, legalCandidates, gradeMoves, assistanceError, commitProtectedMove, moveNumber }: {
+  guardToggle: RefObject<HTMLInputElement | null>;
   guardEnabled: boolean; setGuardEnabled: (enabled: boolean) => void; movePending: boolean; resigning: boolean;
-  takingBack: boolean; clearAssistance: () => void; browsing: boolean; online: boolean; assistanceBlocked: boolean;
+  takingBack: boolean; clearAssistance: () => void; browsing: boolean; assistanceBlocked: boolean;
   assistance: AssistanceState | null; candidateMoves: string[]; setCandidateMoves: Dispatch<SetStateAction<string[]>>;
   legalCandidates: { move: string; san: string }[]; gradeMoves: (mode: PlayAssistanceMode, moves: string[]) => void;
   assistanceError: ReactNode; commitProtectedMove: (move: string, state: AssistanceState) => void;
-  moveNumber: string; timed: boolean;
+  moveNumber: string;
 }) {
-  return <Panel title="Move assistance" aria-label="Move assistance" className="play-assist">
+  return <section className="play-assist" aria-labelledby="play-check-title">
     <label>
       <input ref={guardToggle} type="checkbox" checked={guardEnabled} disabled={movePending || resigning || takingBack}
         onChange={event => { clearAssistance(); setGuardEnabled(event.target.checked); }} />
       Blunder guard
     </label>
     {browsing ? <p role="status">Go to the latest move to ask for help.</p> : null}
-    {!online && guardEnabled ? <p role="status">Turn off blunder guard to move offline.</p> : null}
+    <h3 id="play-check-title">Check my moves</h3>
     <label>Add candidate move
       <select aria-label="Add candidate move" value="" disabled={assistanceBlocked || assistance?.pending || candidateMoves.length >= 3}
         onChange={event => {
@@ -62,8 +64,8 @@ export function PlayMoveChecks({ guardToggle, guardCancel, guardEnabled, setGuar
       onClick={() => { clearAssistance(); setCandidateMoves([]); }}>
       {assistance?.pending ? 'Cancel check' : 'Clear moves'}
     </Button> : null}
-    {assistance?.pending ? <p role="status" aria-live="polite">
-      Checking your {assistance.mode === 'guard' ? 'move' : 'moves'}…
+    {assistance?.pending && assistance.mode === 'candidates' ? <p role="status" aria-live="polite">
+      Checking your moves…
     </p> : null}
     {assistanceError ? <p role="alert">{assistanceError}</p> : null}
     {assistance && !assistance.pending && assistance.mode === 'candidates' ? <ul aria-label="Candidate grades">
@@ -73,22 +75,46 @@ export function PlayMoveChecks({ guardToggle, guardCancel, guardEnabled, setGuar
           onClick={() => void commitProtectedMove(grade.move, assistance)}>Play {grade.san}</Button>
       </li>)}
     </ul> : null}
-    {assistance && !assistance.pending && assistance.mode === 'guard' ? <div role="alertdialog" className="play-warning"
-      aria-label="Blunder warning" aria-describedby="play-blunder-warning" onKeyDown={event => {
-        if (event.key === 'Escape') { clearAssistance(); guardToggle.current?.focus(); }
-      }}>
-      <p id="play-blunder-warning"><strong>{moveNumber}{assistance.result.grades[0].san} is a blunder.</strong></p>
-      <Button ref={guardCancel} type="button" variant="primary" onClick={() => { clearAssistance(); guardToggle.current?.focus(); }}>Cancel</Button>
-      <Button type="button" disabled={assistanceBlocked}
-        onClick={() => void commitProtectedMove(assistance.result.grades[0].move, assistance)}>Play anyway</Button>
-    </div> : null}
-    <details className="play-how">
-      <summary>How this works</summary>
-      {timed ? <p>In a timed game, you cannot take back, and asking for help does not stop your clock.</p> : null}
+  </section>;
+}
+
+export function PlayGuardWarning({ assistance, moveNumber, guardCancel, blocked, onPlay, onCancel }: {
+  assistance: Extract<AssistanceState, { pending: false }>; moveNumber: string;
+  guardCancel: RefObject<HTMLButtonElement | null>; blocked: boolean;
+  onPlay: (move: string, assistance: AssistanceState) => void; onCancel: () => void;
+}) {
+  const grade = assistance.result.grades[0];
+  return <div role="alertdialog" className="play-warning" aria-label="Blunder warning" aria-describedby="play-blunder-warning"
+    onKeyDown={event => { if (event.key === 'Escape') onCancel(); }}>
+    <p id="play-blunder-warning"><strong>{moveNumber}{grade.san} is a blunder.</strong></p>
+    <Button ref={guardCancel} variant="primary" onClick={onCancel}>Cancel</Button>
+    <Button disabled={blocked} onClick={() => onPlay(grade.move, assistance)}>Play anyway</Button>
+  </div>;
+}
+
+const phone = () => !isDesktop() && window.innerWidth < 768;
+function watchViewport(change: () => void) {
+  window.addEventListener('resize', change);
+  return () => window.removeEventListener('resize', change);
+}
+
+export function PlayTools({ id, open, onClose, children }: {
+  id: string; open: boolean; onClose: () => void; children: ReactNode;
+}) {
+  const sheet = useSyncExternalStore(watchViewport, phone);
+  const contents = <div className="play-tools__body">
+    {children}
+    <Rules>
+      <p>Asking for help does not stop your clock.</p>
       <p>Moves you check or play with a hint don’t count as good moves, even after a take back.</p>
       <p>Blunder guard asks before you play a blunder.</p>
       <p>Choose up to three moves to check before you play.</p>
       <p>Turn on “Count the meters as a hint” to count a reading on your turn.</p>
-    </details>
-  </Panel>;
+    </Rules>
+  </div>;
+  return sheet ? <Dialog id={id} title="Tools" className="play-tools-sheet" open={open} onClose={onClose}>{contents}</Dialog>
+    : <section id={id} aria-label="Tools" className="play-tools" hidden={!open}
+      onKeyDown={event => { if (event.key === 'Escape') onClose(); }}>
+      {contents}
+    </section>;
 }

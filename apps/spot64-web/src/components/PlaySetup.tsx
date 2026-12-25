@@ -1,29 +1,19 @@
 import type { ReactNode } from 'react';
-import type { BotRead, TimeControl } from '../api/types';
-import { Button, LoadingLine, Panel } from './Primitives';
-import { OpponentCard } from './PlayTable';
+import type { BotRead } from '../api/types';
+import { Button, LoadingLine } from './Primitives';
 
-export const TIME_CONTROLS: { label: string; control: TimeControl | null }[] = [
-  { label: 'Untimed', control: null },
-  { label: '1+0', control: { initial_seconds: 60, increment_seconds: 0 } },
-  { label: '3+2', control: { initial_seconds: 180, increment_seconds: 2 } },
-  { label: '5+0', control: { initial_seconds: 300, increment_seconds: 0 } },
-  { label: '10+5', control: { initial_seconds: 600, increment_seconds: 5 } },
-];
-
-export function PlaySetup({ ready, startDisabled, bots, selectedBot, playerId, botLevel, botChoiceReady,
-  botChoicePending, botChoiceError, playerColor, timeControlChoice, coachMode, chooseBotLevel,
+export function PlaySetup({ ready, startDisabled, bots, playerId, botLevel, botChoiceReady,
+  botChoicePending, botChoiceError, playerColor, timeControlChoice, timeLabels, coachMode, chooseBotLevel,
   retryBotChoice, setPlayerColor, setTimeControlChoice, setCoachMode, startGame }: {
-  ready: boolean; startDisabled: boolean; bots: BotRead[]; selectedBot?: BotRead;
+  ready: boolean; startDisabled: boolean; bots: BotRead[];
   playerId: string; botLevel: string; botChoiceReady: boolean; botChoicePending: boolean; botChoiceError: ReactNode;
-  playerColor: 'white' | 'black' | 'random'; timeControlChoice: string; coachMode: boolean;
+  playerColor: 'white' | 'black' | 'random'; timeControlChoice: string; timeLabels: readonly string[]; coachMode: boolean;
   chooseBotLevel: (value: string) => void; retryBotChoice: () => void;
   setPlayerColor: (color: 'white' | 'black' | 'random') => void; setTimeControlChoice: (value: string) => void;
   setCoachMode: (value: boolean) => void; startGame: () => void;
 }) {
   return ready ?
-    <Panel className="player-setup" title="Your bot">
-      {selectedBot ? <OpponentCard bot={selectedBot} total={bots.length} /> : null}
+    <div className="player-setup">
       <div className="player-setup__launch">
         <label>Bot level
           <select data-testid="bot-level-select" value={botLevel} disabled={!playerId || !botChoiceReady || botChoicePending}
@@ -44,19 +34,24 @@ export function PlaySetup({ ready, startDisabled, bots, selectedBot, playerId, b
       <label>Time control
         <select aria-label="Time control" value={timeControlChoice}
           onChange={event => setTimeControlChoice(event.target.value)}>
-          {TIME_CONTROLS.map((choice, index) => <option key={choice.label} value={String(index)}>{choice.label}</option>)}
+          {timeLabels.map((label, index) => <option key={label} value={String(index)}>{label}</option>)}
         </select>
       </label>
       </div>
-      <label>
-        <input 
-          type="checkbox" 
-          checked={coachMode} 
-          onChange={e => setCoachMode(e.target.checked)} 
-          data-testid="coach-mode-toggle"
-        />
-        Coach mode
-      </label>
+      <details className="play-more">
+        <summary>More options</summary>
+        <section aria-label="Tools"><CoachQuestions enabled={coachMode} onChange={setCoachMode} /></section>
+      </details>
       {(botChoicePending || (!botChoiceReady && botChoiceError === null)) && <LoadingLine>{botChoicePending ? 'Keeping your bot level…' : 'Getting your bot ready…'}</LoadingLine>}
-    </Panel> : <LoadingLine>Getting your bot ready…</LoadingLine>;
+    </div> : <LoadingLine>Getting your bot ready…</LoadingLine>;
+}
+
+export function CoachQuestions({ enabled, onChange, inGame = false }: {
+  enabled: boolean; onChange: (enabled: boolean) => void; inGame?: boolean;
+}) {
+  return <div className="play-coach-setting">
+    <label><input type="checkbox" checked={enabled} onChange={event => onChange(event.target.checked)}
+      data-testid="coach-mode-toggle" aria-describedby={inGame ? 'play-coach-next-game' : undefined} /> Coach questions</label>
+    {inGame ? <p id="play-coach-next-game">Applies to your next game.</p> : null}
+  </div>;
 }

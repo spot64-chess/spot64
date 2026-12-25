@@ -1,69 +1,17 @@
-import { useEffect, useState, type RefObject } from 'react';
-import { ApiClient } from '../api/client';
 import type { BotRead, PlaySessionRead } from '../api/types';
 import type { Chess } from 'chess.js';
 import { AppLink } from './AppLink';
 import { Button } from './Primitives';
-import { ResultBoard } from './PlayTable';
-
-const REVIEW_POLL_INTERVAL_MS = 2_000;
-const REVIEW_POLL_WINDOW_MS = 5 * 60_000;
-
-function PlayReviewStatus({ gameId }: { gameId: string }) {
-  const [status, setStatus] = useState<string | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: number | undefined;
-    let deadline: number | undefined;
-    const poll = async () => {
-      try {
-        const result = await ApiClient.getGameAnalysisStatus(gameId, controller.signal);
-        if (controller.signal.aborted) return;
-        setStatus(result.status);
-        if (result.status === 'pending' || result.status === 'running') {
-          deadline ??= window.setTimeout(() => {
-            controller.abort();
-            clearTimeout(timer);
-          }, REVIEW_POLL_WINDOW_MS);
-          timer = window.setTimeout(() => { void poll(); }, REVIEW_POLL_INTERVAL_MS);
-        } else {
-          clearTimeout(deadline);
-        }
-      } catch {
-        if (controller.signal.aborted) return;
-        setStatus(null);
-        clearTimeout(deadline);
-      }
-    };
-    void poll();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-      clearTimeout(deadline);
-    };
-  }, [gameId]);
-
-  const message = status === 'completed' ? 'Your review is ready.'
-    : status === 'failed' ? 'Review failed. Open it to try again.'
-    : status === 'not_analysed' ? 'Open your review to start it.'
-    : null;
-
-  return message ? <p role="status">{message}</p> : null;
-}
-
-export function PlayResult({ session, resultPanel, resigned, score, playerSide, conversionRefreshFailed,
+export function PlayResult({ session, resigned, conversionRefreshFailed,
   refreshConversionResult, conversionRefreshing, conversionRetrying, botLevel, setBotLevel, bots,
-  retryConversion, serverResult, chess, onNavigate, canStartNewGame, newGame }: {
-  session: PlaySessionRead; resultPanel: RefObject<HTMLDivElement | null>; resigned: boolean; score: string | null;
-  playerSide: 'white' | 'black'; conversionRefreshFailed: boolean; refreshConversionResult: (id: string) => void;
+  retryConversion, serverResult, chess, onNavigate, canStartNewGame, newGame, playAgain, starting }: {
+  session: PlaySessionRead; resigned: boolean; conversionRefreshFailed: boolean; refreshConversionResult: (id: string) => void;
   conversionRefreshing: boolean; conversionRetrying: boolean; botLevel: string; setBotLevel: (value: string) => void;
   bots: BotRead[]; retryConversion: () => void; serverResult: string | null; chess: Chess;
-  onNavigate?: (path: string) => void; canStartNewGame: boolean; newGame: () => void;
+  onNavigate?: (path: string) => void; canStartNewGame: boolean; newGame: () => void; playAgain: () => void; starting: boolean;
 }) {
-  return <div ref={resultPanel} role={resigned ? 'status' : undefined} data-testid="game-result" className="play-result">
-    {score && !session.sparring ? <ResultBoard score={score} player={playerSide} /> : null}
-    <div className="play-result__text">
+  return <div data-testid="game-result" className="play-result">
+    <div className="play-result__text" role="status">
     {session.sparring ? <section aria-label="Conversion result">
       {conversionRefreshFailed && <Button type="button" onClick={() => void refreshConversionResult(session.id)}>Show result</Button>}
       {!conversionRefreshing && !conversionRefreshFailed && <p>{session.sparring.outcome === 'win' ? 'You win.'
@@ -91,11 +39,11 @@ export function PlayResult({ session, resultPanel, resigned, score, playerSide, 
       : chess.isStalemate() ? 'Draw by stalemate.'
       : chess.isDraw() ? 'Draw.' : 'Game ended.'}
     </div>
-    {session.game_id && <PlayReviewStatus key={session.game_id} gameId={session.game_id} />}
     <div className="play-result__actions">
-    {session.game_id && <AppLink className="play-result__review" path={`/games/${encodeURIComponent(session.game_id)}/analysis`}
-      onNavigate={onNavigate}>Review game</AppLink>}
-    {canStartNewGame ? <Button type="button" onClick={newGame}>New game</Button> : null}
+      {session.game_id && <AppLink className="btn btn--primary" path={`/games/${encodeURIComponent(session.game_id)}/analysis`}
+        onNavigate={onNavigate}>Review this game</AppLink>}
+      {canStartNewGame ? <Button variant={session.game_id ? 'secondary' : 'primary'} onClick={playAgain} disabled={starting}>Play again</Button> : null}
     </div>
+    {canStartNewGame ? <Button className="play-settings-link" onClick={newGame} disabled={starting}>Change game settings</Button> : null}
   </div>;
 }

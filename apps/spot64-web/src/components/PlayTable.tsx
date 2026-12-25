@@ -10,9 +10,6 @@ type Side = 'white' | 'black';
 const NAMES: Record<PieceSymbol, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const VALUES: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const CAPTURE_ORDER: PieceSymbol[] = ['q', 'r', 'b', 'n', 'p'];
-/** The bot ladder climbs from a pawn to the king. */
-const LADDER: PieceSymbol[] = ['p', 'p', 'n', 'b', 'r', 'r', 'q', 'k'];
-
 /** A picture of one piece, in the piece set that the player chose. The board's own rules in pieces.css draw it. */
 function PieceIcon({ color, piece }: { color: Side; piece: PieceSymbol }) {
   return <span className="cg-wrap play-piece" aria-hidden="true">
@@ -109,6 +106,7 @@ export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen
   return <section className="play-strips" aria-label={clock ? 'Game clocks' : 'Players'}>
     {strip(bottom === 'white' ? 'black' : 'white')}
     {strip(bottom)}
+    <span className="visually-hidden" role="status">{thinking ? 'The bot is thinking…' : ''}</span>
   </section>;
 }
 
@@ -167,19 +165,6 @@ export function MoveSteps({ count, current, onSelect }: { count: number; current
   </div>;
 }
 
-/** The end of the game: the score between the kings. The king that lost lies down. */
-export function ResultBoard({ score, player }: { score: string; player: Side }) {
-  const winner = score === '1-0' ? 'white' : score === '0-1' ? 'black' : null;
-  const king = (side: Side) => <span data-fallen={(winner !== null && winner !== side) || undefined} className="play-result__king">
-    <PieceIcon color={side} piece="k" /></span>;
-  return <>
-    {score !== '*' ? <p className="play-result__outcome">{winner === null ? 'Draw' : winner === player ? 'You win' : 'You lose'}</p> : null}
-    <div className="play-result__score" aria-hidden="true">
-      {king('white')}<span>{score.replaceAll('1/2', '½').replace('-', '–')}</span>{king('black')}
-    </div>
-  </>;
-}
-
 const SHORTCUTS: [string[], string][] = [
   [['←', '→'], 'Previous and next move'], [['Home', 'End'], 'First and last position'],
 ];
@@ -209,19 +194,5 @@ export function SetupBoard({ bottom }: { bottom: Side }) {
     <div className="coach-board__frame"><div className="cg-wrap coach-board__ground">{createElement('cg-container', null,
       createElement('cg-board', null, row(top, 0, files), row(top, 1, pawns), row(bottom, 6, pawns), row(bottom, 7, files)))}
     </div></div>
-  </div>;
-}
-
-/** The opponent across the board: the piece, the name and the place on the bot ladder. */
-export function OpponentCard({ bot, total }: { bot: BotRead; total: number }) {
-  return <div className="play-opponent">
-    <PieceIcon color="white" piece={LADDER[bot.level - 1] ?? 'k'} />
-    <div>
-      <p className="play-opponent__level">Level {bot.level} of {total}</p>
-      <p className="play-opponent__name">{bot.name}</p>
-      <div className="play-opponent__ladder" aria-hidden="true">
-        {Array.from({ length: total }, (_, index) => <span key={index} data-on={index < bot.level || undefined} />)}
-      </div>
-    </div>
   </div>;
 }
