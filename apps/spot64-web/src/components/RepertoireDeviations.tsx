@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { getStoredPlayerId } from '../api/client';
 import { RepertoireApi } from '../api/repertoire';
 import type { RepertoireDeviationReport } from '../api/types';
-import { Button } from './Primitives';
+import { Button, LoadingLine } from './Primitives';
 
 type Result = { report: RepertoireDeviationReport } | { error: ReactNode };
 
@@ -37,7 +37,7 @@ export function RepertoireDeviations({ repertoireId, blocked, practise }: {
     <h3 id="repertoire-compare-title">Compare with your games</h3>
     <p>See where your imported games left this repertoire. Games you played against Spot64 are not included.</p>
     <Button disabled={blocked || loading} onClick={() => void compare()}>Compare with your games</Button>
-    {loading && <p role="status">Comparing your games…</p>}
+    {loading && <LoadingLine>Comparing your games…</LoadingLine>}
     {value && 'error' in value && <p role="alert">{value.error}</p>}
     {report && <>
       <p>{report.covered_games} {report.covered_games === 1 ? 'game reached' : 'games reached'} this repertoire; {report.uncovered_games} did not.</p>

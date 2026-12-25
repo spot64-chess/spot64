@@ -12,7 +12,7 @@ import { useLessonEvidence } from './useLessonEvidence';
 import { hintsByLevel } from '../utils/lessonHints';
 import { endgameAttemptFeedback } from '../utils/endgameAttemptFeedback';
 import { BoardWithPanel } from './Layout';
-import { Button, EmptyState, Panel } from './Primitives';
+import { Button, EmptyState, LoadingLine, Panel } from './Primitives';
 import { PieceMark } from './PieceMark';
 import { FOUNDATIONS_ROUTE } from '../foundationsRoute';
 import { FOUNDATIONS_DESCRIPTION, FOUNDATIONS_TITLE } from '../labels';
@@ -172,7 +172,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     </div>
   </div>;
 
-  if (loading) return renderScreen(<div role="status" data-testid="loading-indicator">Loading your training…</div>);
+  if (loading) return renderScreen(<LoadingLine data-testid="loading-indicator">Loading your training…</LoadingLine>);
   if (error) return renderScreen(<div role="alert" data-testid="error-message">{error}</div>);
   if (sessionLessons.length === 0) return renderScreen(<div data-testid="no-eligible-lessons">
     <EmptyState title={mode === 'safe_or_blunder' ? 'No safe-or-blunder drills yet' : 'No lessons yet'}

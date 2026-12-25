@@ -205,7 +205,7 @@ export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: G
             {variants.map(variant => <option key={variant} value={variant}>{variantLabel(variant)}</option>)}
           </select></label> : null}
           {needsAll ? <Button onClick={() => { setSelected(new Set()); setFilter(NO_FILTER); setOrder(DEFAULT_ORDER); setLimit(CHUNK); }}>Clear</Button> : null}
-          <p role="status" className="games-tools__count">{count}{loading ? ' · loading…' : ''}</p>
+          <p role="status" className="games-tools__count">{count}</p>
         </div>
         <div className="games-selection">
           <Button disabled={selectable.length === 0 || (filtered && (loading || nextCursor !== null))} onClick={selectAll}>

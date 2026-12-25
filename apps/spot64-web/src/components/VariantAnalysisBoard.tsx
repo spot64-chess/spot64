@@ -245,7 +245,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
           <Button disabled={selected >= moves.length} onClick={() => goTo(moves.length)} title="Last" data-step="Last"><BoardIcon name="Last" /><span className="visually-hidden">Last</span></Button>
         </div>
         <p role="status" data-testid="variant-position-status">
-          {position.state === 'error' ? '' : read === null ? 'Loading position…'
+          {position.state === 'error' || read === null ? ''
             : read.outcome ? outcomeText(read)
               : `${read.turn === 'white' ? 'White' : 'Black'} to move.${read.check ? ' Check.' : ''}`}
         </p>

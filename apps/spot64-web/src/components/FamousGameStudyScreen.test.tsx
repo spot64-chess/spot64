@@ -97,7 +97,7 @@ describe('FamousGameStudyScreen', () => {
     vi.mocked(ApiClient.getFamousGames).mockRejectedValueOnce(new Error('Not available'));
     render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Famous games' })).toBeVisible();
-    expect(screen.getByText('Loading famous games...')).toBeVisible();
+    expect(screen.getByText('Loading famous games…')).toHaveClass('visually-hidden');
     expect(await screen.findByRole('alert')).toHaveTextContent('Not available');
     expect(screen.getByRole('heading', { level: 1, name: 'Famous games' })).toBeVisible();
   });

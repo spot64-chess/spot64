@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Button, Panel, StatusLine } from './Primitives';
+import { Button, LoadingLine, Panel, StatusLine } from './Primitives';
 import { Rules } from './Study';
 import { DEFAULT_NARRATOR_VOICE, NARRATOR_VOICES, initialModel, probeLocalExplanations, readExplanationAcceptance, readExplanationSettings, saveExplanationSettings, storedExplanationOwner } from '../api/explanationSettings';
 import type { ExplanationAcceptance, ExplanationSettings, LocalExplanationProbe, NarratorVoice } from '../api/types';
@@ -178,7 +178,7 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
     {uncertain ? <StatusLine>Spot64 could not confirm which wording is in use. Choose Use built-in wording to turn off the language model.</StatusLine> : settings ? <StatusLine>{wordingInUse(settings)}</StatusLine> : null}
     {acceptance ? <AcceptanceSummary acceptance={acceptance} /> : null}
     {acceptanceError ? <StatusLine kind="error">Could not read how often language model wording passed the checks. Return to Settings to try again.</StatusLine> : null}
-    {busy ? <StatusLine>Loading explanation settings…</StatusLine> : null}
+    {busy ? <LoadingLine>Loading explanation settings…</LoadingLine> : null}
     {error ? <StatusLine kind="error">{error}</StatusLine> : null}
     {(settings || uncertain) && settings?.mode !== 'operator' ? <>
       <Button disabled={busy} onClick={() => { void act('probe'); }}>Look for a language model on this computer</Button>

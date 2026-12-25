@@ -6,7 +6,7 @@ import { RepertoireApi } from '../api/repertoire';
 import type { RepertoireAttemptInput, RepertoireRead } from '../api/types';
 import { analysisEntries, analysisMoveLabel } from './analysisTree';
 import { CoachBoard } from './CoachBoard';
-import { Button, Panel } from './Primitives';
+import { Button, LoadingLine, Panel } from './Primitives';
 import { RepertoireDeviations } from './RepertoireDeviations';
 
 const MAX_PGN_BYTES = 256 * 1024;
@@ -179,7 +179,7 @@ export function RepertoireStudy() {
       <h1 id="repertoires-title">Your repertoires</h1>
       <p>Save the openings you play, then practise them move by move. Spot64 checks your moves against your saved lines; there are no ratings or engine answers here.</p>
     </header>
-    {loading && <p role="status">Loading your repertoires…</p>}
+    {loading && <LoadingLine>Loading your repertoires…</LoadingLine>}
     {error && <p role="alert">{error}</p>}
     {!selected && status && <p role="status">{status}</p>}
     {!loading && !repertoires.length && <p>You have no repertoires yet. Add one below.</p>}

@@ -6,7 +6,7 @@ import type { CoachDashboard, CoachStudentDetail, CoachStudentSummary, EvidenceI
 import { codeLabel } from '../labels';
 import { PatternCard } from './PatternCard';
 import { RecurrenceReportBody } from './PatternRecurrencePanel';
-import { Panel } from './Primitives';
+import { LoadingLine, Panel } from './Primitives';
 import { mistakeName, ProvisionalNote } from './provisional';
 import { CountingRules, MistakeCounts, OtherSkills } from './MistakeCounts';
 import { seenIn, tooFewGames } from './recentMistakes';
@@ -120,10 +120,10 @@ function StudentView({ coachId, student, onBack, onGone, onNavigate }: {
     <Panel title="Ratings"><StrengthSummary strength={student.strength} forCoach /></Panel>
     <Panel title="Before and after practice" className="pattern-progress">
       <p>How often a mistake shows up in the student's imported online games before and after they first practised it.</p>
-      {failed ?? (detail ? <RecurrenceReportBody report={detail.recurrence} forCoach /> : <p role="status">Loading before and after practice…</p>)}
+      {failed ?? (detail ? <RecurrenceReportBody report={detail.recurrence} forCoach /> : <LoadingLine>Loading before and after practice…</LoadingLine>)}
     </Panel>
     {failed ? null : detail ? <EvidenceRecords items={detail.evidence.evidence_items} />
-      : <Panel title="Evidence records"><p role="status">Loading evidence records…</p></Panel>}
+      : <Panel title="Evidence records"><LoadingLine>Loading evidence records…</LoadingLine></Panel>}
   </>;
 }
 
@@ -174,7 +174,7 @@ export function CoachDashboardScreen({ studentId, onNavigate }: {
       {student ? null : <p>Students who share with you.</p>}
     </header>
     {error ? <Panel role="alert" title="Your students"><p>{error}</p><button onClick={() => setRequest(value => value + 1)}>Try again</button></Panel>
-      : !dashboard ? <p role="status" data-testid="coach-dashboard-loading">Loading your students…</p>
+      : !dashboard ? <LoadingLine data-testid="coach-dashboard-loading">Loading your students…</LoadingLine>
         : student ? <StudentView key={student.student_id} coachId={coachId} student={student} onBack={back} onGone={gone} onNavigate={onNavigate} />
           : <>
             {openId ? <p role="alert">This student no longer shares with you.</p> : null}

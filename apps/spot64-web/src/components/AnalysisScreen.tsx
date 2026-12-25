@@ -300,7 +300,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
           <p id="analysis-fen-note" className="analysis-fen__note">Loading a position starts a new analysis and replaces these moves.</p>
         </section>
         {error && <p role="alert">{error}</p>}
-        <p role="status" className="analysis-status">{loading ? 'Loading...' : status}</p>
+        <p role="status" className="analysis-status">{status}</p>
       </>} />
   </div>;
 }

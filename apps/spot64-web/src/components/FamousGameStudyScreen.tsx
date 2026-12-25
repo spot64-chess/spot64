@@ -7,7 +7,7 @@ import { DEFAULT_BOT_LEVEL } from '../api/opponent';
 import type { AttemptRead, FamousGameRead, PlaySessionRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { BoardWithPanel } from './Layout';
-import { Button, Panel } from './Primitives';
+import { Button, LoadingLine, Panel } from './Primitives';
 import './WorkingScreens.css';
 import './FamousGames.css';
 
@@ -128,7 +128,7 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
       <section className="famous-games-list working-screen" data-testid="famous-games-catalogue">
         <h1 ref={heading} tabIndex={-1}>Famous games</h1>
         <p>Find the moves that made these games memorable.</p>
-        {loading && <p className="ui-loading" role="status">Loading famous games...</p>}
+        {loading && <LoadingLine>Loading famous games…</LoadingLine>}
         {error && <div role="alert">{error}</div>}
         {accessError}
         {!loading && !error && <Panel aria-label="Famous games">

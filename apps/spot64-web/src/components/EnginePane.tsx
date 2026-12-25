@@ -5,7 +5,7 @@ import type { Engine } from './useEngine';
 import { evaluationLabel } from './evaluation';
 import { LinePlayback } from './LinePlayback';
 import { ExplanationSentences } from './ExplanationSentences';
-import { Button } from './Primitives';
+import { Button, LoadingLine } from './Primitives';
 import { San } from './San';
 import './EnginePane.css';
 
@@ -146,7 +146,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinn
       </ol> : <p className="analysis-engine__note">{endedText(fen)}</p>)}
       {lines.length > 0 && explanation.state !== 'idle' && <section className="analysis-line-explanation"
         data-testid="line-explanation" aria-label="Line explanation" aria-busy={explanation.state === 'loading'}>
-        {explanation.state === 'loading' && <p role="status">Explaining the engine lines…</p>}
+        {explanation.state === 'loading' && <LoadingLine>Explaining the engine lines…</LoadingLine>}
         {explanation.state === 'error' && <p role="alert">{explanation.message}</p>}
         {result && <>
           <ol className="analysis-line-claims" aria-label="Explanation claims">

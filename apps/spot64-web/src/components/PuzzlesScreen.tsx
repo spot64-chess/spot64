@@ -52,7 +52,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
   const [catalog, setCatalog] = useState<PuzzleStartRead | null>(null);
   const [pending, setPending] = useState(true);
   const [error, setError] = useState<{ content: ReactNode; retry: () => Promise<void> } | null>(null);
-  const [notice, setNotice] = useState<string | PuzzleConflictError>('Loading puzzle…');
+  const [notice, setNotice] = useState<string | PuzzleConflictError>('');
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [mode, setMode] = useState<PuzzleMode | 'mistakes'>('daily');
   const [theme, setTheme] = useState('');
@@ -260,7 +260,6 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
   const exhaustedMode = !run && catalog?.status === 'exhausted';
   const noticeText = typeof notice === 'string' ? notice : `${errorWords(notice, 'update the puzzle')} Latest puzzle state loaded; your action was not replayed.`;
   const progressMessages = [
-    pending ? 'Loading puzzle state…' : '',
     noticeText,
     showRun && active ? remaining(Math.max(0, run.maximum_wrong_attempts - run.wrong_attempts), 'wrong attempt') : '',
     showRun && run.state === 'abandoned' ? `You gave up this puzzle.${run.rated ? ' It counts as a loss for your puzzle rating.' : run.mode === 'streak' ? ' Your streak starts again.' : ''}` : '',

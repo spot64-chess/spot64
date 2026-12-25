@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { applyAppearance, readAppearance, type Appearance } from '../appearance';
 import { BoardWithPanel, CardRow, Column } from './Layout';
-import { Button, Dialog, EmptyState, Field, ListRow, Panel, ProgressBar, SegmentedControl, StatusLine } from './Primitives';
+import { Button, Dialog, EmptyState, Field, ListRow, LoadingLine, Panel, ProgressBar, SegmentedControl, StatusLine } from './Primitives';
 import './StyleGuideScreen.css';
 
 const COLOURS: [title: string, tokens: string[]][] = [
@@ -152,6 +152,7 @@ export function StyleGuideScreen() {
           <ListRow label="Pin" description="A piece that cannot move without loss." trailing={<Button>Practise</Button>} />
         </ul>
         <ProgressBar label="Daily puzzles" value={7} max={10} valueText="7 of 10" />
+        <LoadingLine>Loading your games…</LoadingLine>
         <StatusLine>Game saved.</StatusLine>
         <StatusLine kind="error">The engine did not answer. Try again.</StatusLine>
       </Panel>

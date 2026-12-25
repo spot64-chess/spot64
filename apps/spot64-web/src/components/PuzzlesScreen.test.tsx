@@ -124,11 +124,11 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(screen.queryByRole('link', { name: 'Get the desktop app' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Check for puzzles' })).not.toBeInTheDocument();
   });
-  it('clears loading speech when initial puzzle loading fails', async () => {
+  it('shows the error and a retry when the first puzzle fails to load', async () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockRejectedValue(new Error('Puzzle service unavailable'));
     render(<PuzzlesScreen onNavigate={vi.fn()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Puzzle service unavailable');
-    expect(screen.getByRole('status', { name: 'Puzzle progress' })).not.toHaveTextContent('Loading');
+    expect(screen.getByRole('status', { name: 'Puzzle progress' })).toBeEmptyDOMElement();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
   });
   it('still shows the solve streak from the practice modes when the daily set fails to load', async () => {

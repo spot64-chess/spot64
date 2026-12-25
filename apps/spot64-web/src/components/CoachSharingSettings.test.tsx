@@ -202,7 +202,7 @@ describe('Coach sharing settings', () => {
   it('shows loading, a load error and retries into the empty state', async () => {
     const read = vi.spyOn(ApiClient, 'getSharedCoaches').mockRejectedValueOnce(new Error('Could not load your coaches')).mockResolvedValueOnce(coaches());
     render(<CoachSharingSettings />);
-    expect(screen.getByText('Loading coaches…')).toHaveAttribute('role', 'status');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading coaches…');
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your coaches');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('You do not share with a coach.')).toBeInTheDocument();

@@ -47,7 +47,7 @@ test('a pointer move while the next variant position loads is not played', async
   await field.fill('e2e4');
   await field.press('Enter');
   await expect.poll(() => requested).toContainEqual(['e2e4']);
-  await expect(status).toHaveText('Loading position…');
+  await expect(status).toBeEmpty();
 
   const board = page.getByTestId('variant-analysis-board');
   await board.scrollIntoViewIfNeeded();
