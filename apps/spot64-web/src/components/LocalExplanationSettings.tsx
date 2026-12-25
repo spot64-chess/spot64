@@ -60,7 +60,7 @@ function Intro() {
 function ExplanationDetails({ settings, probe }: { settings?: ExplanationSettings | null; probe?: LocalExplanationProbe | null }) {
   // On a server whose operator chose the wording, the player's own options do not apply.
   if (settings?.mode === 'operator') return null;
-  return <Rules>
+  return <Rules title="Set up local wording">
     <p>Looking for Ollama sends no chess data and downloads no models.</p>
     <p>Start Ollama and install a model, then look again.</p>
     {probe?.available && probe.recommended_model && !probe.models.includes(probe.recommended_model) ? <p>The recommended model is {probe.recommended_model}. It needs a GPU with 4 GiB free. To install it, run <code>spot64-cli narrator install</code> (see the user guide), then look again. Without a language model, explanations use the built-in templates.</p> : null}
@@ -184,7 +184,7 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
       <Button disabled={busy} onClick={() => { void act('probe'); }}>Look for a language model on this computer</Button>
       {probe && !probe.available ? <StatusLine>No language model is running. Start it, then look again.</StatusLine> : null}
       {probe?.available && probe.models.length === 0 ? <StatusLine>No compatible language models found. Install one, then look again.</StatusLine> : null}
-      {probe?.available && probe.recommended_model && !probe.models.includes(probe.recommended_model) ? <p>The recommended language model is not installed. See How this works.</p> : null}
+      {probe?.available && probe.recommended_model && !probe.models.includes(probe.recommended_model) ? <p>See Set up local wording to install the recommended model.</p> : null}
       {probe?.available && probe.models.length > 0 ? <>
         <label htmlFor={selectId}>Language model</label>
         <select id={selectId} value={model} disabled={busy} onChange={event => { setModel(event.target.value); setConsent(false); setSaved(null); }}>

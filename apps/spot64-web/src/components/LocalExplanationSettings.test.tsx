@@ -57,7 +57,7 @@ describe('Local explanation settings', () => {
     expect(screen.getByText('Choose built-in wording or use a language model on this computer.')).toBeVisible();
     expect(screen.getByText('Explanations use the built-in wording.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Use built-in wording' })).not.toBeInTheDocument();
-    const details = screen.getByText('How this works').closest('details');
+    const details = screen.getByText('Set up local wording').closest('details');
     expect(details).not.toHaveAttribute('open');
     expect(details).toHaveTextContent('Looking for Ollama sends no chess data and downloads no models.');
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -339,8 +339,8 @@ describe('Local explanation settings', () => {
     render(<LocalExplanationSettings />);
     fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
     expect(await screen.findByRole('combobox', { name: 'Language model' })).toHaveValue('local:a');
-    expect(screen.getByText('The recommended language model is not installed. See How this works.')).toBeVisible();
-    const details = screen.getByText('How this works').closest('details');
+    expect(screen.getByText('See Set up local wording to install the recommended model.')).toBeVisible();
+    const details = screen.getByText('Set up local wording').closest('details');
     expect(details).not.toHaveAttribute('open');
     expect(details).toHaveTextContent('spot64-cli narrator install');
     expect(details).toHaveTextContent('built-in templates');
@@ -354,7 +354,7 @@ describe('Local explanation settings', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     // The player's own options do not apply, so neither their offer nor the Ollama details show.
     expect(screen.queryByText(/You can let a language model/)).not.toBeInTheDocument();
-    expect(screen.queryByText('How this works')).not.toBeInTheDocument();
+    expect(screen.queryByText('Set up local wording')).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

@@ -144,12 +144,11 @@ export function RecordFiles({ reload = () => window.location.reload() }: { reloa
     </section> : null}
     <Rules>
       <ul>
-        <li>Both files hold your own data. Keep them private, like your games.</li>
-        <li>Restore the archive where you saved it: only that copy of Spot64 has your recovery key. Clearing its saved data removes the key.</li>
-        <li>A player archive does not include lesson pack files. Save those from <strong>Library → Community lesson packs</strong>.</li>
-        <li>A restored game that was still being played keeps its clock, so time away from it counts.</li>
-        <li>An archive can be up to 256 MiB and a training record up to 64 MiB to be restored.</li>
-        <li>A file from an older version of Spot64 can be restored; a file from a newer one needs an update first.</li>
+        <li>Keep these files private.</li>
+        <li>Only the copy of Spot64 that saved the archive has the recovery key to restore it.</li>
+        <li>Clearing its saved data removes the key.</li>
+        <li>Save lesson packs separately from <strong>Library → Community lesson packs</strong>.</li>
+        <li>Restoring an unfinished game keeps the clock running, so time away counts.</li>
       </ul>
     </Rules>
   </Panel>;
