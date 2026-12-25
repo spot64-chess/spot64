@@ -1,12 +1,10 @@
-import { lessonMarks, revealedHintMarks } from './playbackFrames';
-import { betterMoveTask, numberedMove } from '../labels';
+import { revealedHintMarks } from './playbackFrames';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { CoachBoard } from './CoachBoard';
-import { LessonExplanationText } from './LessonExplanationText';
+import { Mistake, useMistake } from './Mistake';
 import { LessonTrustLabel } from './LessonTrustLabel';
 import { useLessonRetry } from './useLessonRetry';
 import type { LessonExplanationRead, LessonSpec } from '../api/types';
-import { useLessonEvidence } from './useLessonEvidence';
 import { Button, Panel } from './Primitives';
 import { BoardWithPanel } from './Layout';
 import './CriticalMomentReview.css';
@@ -22,6 +20,7 @@ interface Props {
   evidence?: LessonExplanationRead;
   visible?: boolean;
   playedMove?: string;
+  provisional?: boolean;
   inGame?: {
     orientation: 'white' | 'black';
     promptUnderBoard: boolean;
@@ -31,7 +30,7 @@ interface Props {
 
 export function CriticalMomentReview({ lesson, opportunityId, sessionId, onComplete,
   initialAttemptsUsed = 0, initialAttemptsRemaining = lesson.interaction.maximum_attempts - initialAttemptsUsed,
-  onAttemptRecorded, evidence, visible = true, playedMove, inGame }: Props) {
+  onAttemptRecorded, evidence, visible = true, playedMove, provisional, inGame }: Props) {
   const retry = useLessonRetry({ lesson, opportunityId, sessionId, initialAttemptsUsed, initialAttemptsRemaining, onAttemptRecorded });
   const { finished, hints, hintIndex, feedback, submitting } = retry;
   const outcome = useRef<HTMLParagraphElement>(null);
@@ -40,51 +39,37 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
     if (visible && finished) (outcome.current ?? answer.current)?.focus();
   }, [finished, visible]);
 
-  const playback = useLessonEvidence(visible && finished ? lesson.lesson_id : null);
-  const example = playback.preview;
+  const mistake = useMistake(visible && finished ? lesson : undefined, playedMove, visible && finished ? evidence : undefined);
+  if (!visible) return null;
   const currentHint = hints[hintIndex];
 
-  const prompt = playedMove ? betterMoveTask(playedMove, lesson.objective.instruction) : lesson.objective.instruction;
+  const prompt = lesson.objective.instruction;
   const title = <h2>{prompt}</h2>;
   const board = <CoachBoard
     key={lesson.lesson_id}
-    fen={example?.fen ?? lesson.source.fen}
-    frameRef={playback.board}
-    preview={example !== null}
-    lastMove={example?.lastMove}
+    fen={lesson.source.fen}
     orientation={inGame?.orientation ?? (lesson.source.fen.split(' ')[1] === 'b' ? 'black' : 'white')}
     resetAfterAttempt
     showMoves={!inGame}
     statusLabel={inGame?.promptUnderBoard && !finished ? prompt : undefined}
     testId="lesson-board"
-    visualizations={example ? example.marks : finished ? lessonMarks(lesson) : !currentHint ? undefined
-      : revealedHintMarks(lesson.source.fen, hints.slice(0, hintIndex + 1))}
+    visualizations={!currentHint ? undefined : revealedHintMarks(lesson.source.fen, hints.slice(0, hintIndex + 1))}
     disabled={submitting || finished}
     onMove={retry.record}
+    {...mistake.board}
   />;
   const controls = <>
-      <LessonTrustLabel verification={lesson.verification} />
+      {finished && <Mistake lesson={lesson} view={mistake} provisional={provisional} answerRef={answer} testId="explanation" />}
+      {!finished && <LessonTrustLabel verification={lesson.verification} />}
       {!finished && retry.lastTry && <p>Last try.</p>}
       {feedback && <p ref={outcome} tabIndex={finished ? -1 : undefined} role={typeof feedback === 'string' ? 'status' : 'alert'}>{feedback}</p>}
-      <div className="step-content">
-        <details>
-          <summary>Note what you planned</summary>
-          <textarea aria-label="What did you plan to play?" />
-        </details>
-        <div className="hints-container" data-testid="hints-container">
-          {hints.map((hint, idx) => (
-            <div key={idx} role="status" aria-atomic="true">
-              {idx <= hintIndex ? <div className="hint" data-testid={`hint-${idx}`} data-level={hint.level}>{hint.text}</div> : null}
-            </div>
-          ))}
-        </div>
-
-        {finished && <div ref={answer} tabIndex={-1} className="explanation" data-testid="explanation">
-          <p>Better moves: {lesson.interaction.accepted_moves.map(move => numberedMove(lesson.source.fen, move.san)).join(', ')}</p>
-          <LessonExplanationText lesson={lesson} evidence={evidence} board={playback.board}
-            selected={example?.sentence} onPreview={playback.onPreview} />
-        </div>}
-      </div>
+      {!finished && <div className="hints-container" data-testid="hints-container">
+        {hints.map((hint, idx) => (
+          <div key={idx} role="status" aria-atomic="true">
+            {idx <= hintIndex ? <div className="hint" data-testid={`hint-${idx}`} data-level={hint.level}>{hint.text}</div> : null}
+          </div>
+        ))}
+      </div>}
 
       <div className="actions">
         {!finished && <>
@@ -95,6 +80,10 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
         </>}
         {finished && <Button type="button" variant="primary" onClick={onComplete}>Finish retry</Button>}
       </div>
+      <details>
+        <summary>Note what you planned</summary>
+        <textarea aria-label="What did you plan to play?" />
+      </details>
   </>;
 
   return inGame ? inGame.renderTable(board, <>{title}{controls}</>) : (

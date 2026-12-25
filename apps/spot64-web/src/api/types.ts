@@ -18,7 +18,8 @@ export type ClientMark = Omit<Schemas['HighlightRegionCommand'], 'command'> & {
 };
 
 /** A mark the board draws: a server command or one of the client's own. */
-export type Visualization = BoardCommand | ClientMark;
+export type Visualization = BoardCommand | ClientMark |
+  (Extract<BoardCommand, { command: 'draw_arrow' }> & { intent: 'played' | 'better' });
 
 export type PositionInsightRequest = Schemas['PositionInsightRequest'];
 

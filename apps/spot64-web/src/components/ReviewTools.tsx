@@ -24,12 +24,11 @@ interface Props {
   onDeleted: (ids: string[]) => void;
   backfill?: () => void;
   explain?: () => void;
-  lines?: () => void;
   keyboard: { enabled: boolean; change: (on: boolean) => void };
   retrying: boolean;
 }
 
-export function ReviewTools({ gameId, review, position, sparring, canPractise, startPlay, onPlay, onDeleted, explain, lines, backfill, keyboard, retrying }: Props) {
+export function ReviewTools({ gameId, review, position, sparring, canPractise, startPlay, onPlay, onDeleted, explain, backfill, keyboard, retrying }: Props) {
   const [dialog, setDialog] = useState<'practise' | 'health' | 'keyboard' | null>(null);
   const [deleteTitle, setDeleteTitle] = useState<string | null>(null);
   const [error, setError] = useState<ReactNode>(null);
@@ -72,7 +71,6 @@ export function ReviewTools({ gameId, review, position, sparring, canPractise, s
         { label: 'Download game (PGN)', onSelect: () => downloadGame(position.pgn) },
       ] : []),
       ...(explain ? [{ label: 'Explain my move', disabled: retrying, onSelect: explain }] : []),
-      ...(lines ? [{ label: 'Lesson lines', disabled: retrying, onSelect: lines }] : []),
       ...(backfill ? [{ label: 'Check missing moves', disabled: busy || retrying, onSelect: backfill }] : []),
       { label: 'Keyboard', onSelect: () => setDialog('keyboard') },
       { label: 'Delete game', disabled: busy, onSelect: () => void run('load the game before deletion', async () => {

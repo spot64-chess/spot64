@@ -116,7 +116,6 @@
 .app-shell[data-viewport='phone'] .player-setup__launch { grid-template-columns: minmax(0, 1fr) auto; }
 .play-more > section { padding: var(--space-2); }
 
-.play-game[hidden] { display: none; }
 .play-game .board-workspace__board { display: flex; flex-direction: column; gap: var(--space-1); }
 .play-game .board-workspace__board > .coach-board { display: contents; }
 .play-game .board-workspace__board > .coach-board > .coach-board__frame { order: 1; width: 100%; margin-block: 0; }

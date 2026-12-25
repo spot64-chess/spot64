@@ -32,15 +32,14 @@
 .review-mistakes fieldset input:checked + span { color: var(--ink); background: var(--accent-soft); border-color: var(--accent); }
 .review-mistakes fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -4px; }
 .review-mistakes__detail { min-width: 0; overflow: auto; scrollbar-width: thin; }
-.mistake, .review-retry, .review-detail { display: grid; gap: var(--space-1); justify-items: start; padding-block: var(--space-1); }
-.mistake :is(h4, p), .review-retry :is(h4, p), .review-detail :is(h4, p) { margin: 0; max-width: 72ch; }
-.mistake h4, .review-retry h4, .review-detail h4 { font-size: var(--type-body); }
-.mistake h4 > span { padding-inline-start: var(--space-2); color: var(--muted); font-weight: 500; }
-.mistake .sentence-evidence { min-width: 0; max-width: 72ch; }
+.review-retry, .review-detail { display: grid; gap: var(--space-1); justify-items: start; padding-block: var(--space-1); }
+.review-retry :is(h4, p), .review-detail :is(h4, p) { margin: 0; max-width: 72ch; }
+.review-retry h4, .review-detail h4 { font-size: var(--type-body); }
+.review-detail h4 > span { padding-inline-start: var(--space-2); color: var(--muted); font-weight: 500; }
 .review-retry__head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .review-retry__head > button { flex: none; }
 .review-retry__actions, .review-explanation__moves { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.review-retry__answer, .review-explanation, .review-explanation [role='group'] { display: grid; gap: var(--space-2); justify-items: start; }
+.review-explanation, .review-explanation [role='group'] { display: grid; gap: var(--space-2); justify-items: start; }
 .review-explanation__moves [aria-pressed='true'] { font-weight: 650; text-decoration: underline; }
 
 .review-move-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-height: calc(var(--control) + var(--space-1)); padding-inline: var(--space-2); }
@@ -62,7 +61,7 @@
 .review-rules p { margin: 0; font-size: inherit; color: inherit; line-height: 1.5; }
 .review-rules__body { padding: var(--space-2); }
 @media (min-width: 960px) {
-  .review-mistakes__detail { max-height: clamp(124px, 26svh, 220px); }
+  .review-mistakes__detail:not(:has(.mistake)) { max-height: clamp(124px, 26svh, 220px); }
   .owned-game-review .review-moves { min-height: calc(2 * var(--control) + var(--space-3)); }
   .owned-game-review .review-rules__body { position: absolute; inset: auto 0 100%; z-index: 2; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 }

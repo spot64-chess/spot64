@@ -394,7 +394,8 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
       hidden={mode !== 'mistakes' || mistake?.moment.lesson_id !== entry.moment.lesson_id}
       onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) setMistake(null); }}>
       <Button onClick={() => setMistake(null)}>Close retry</Button>
-      <CriticalMomentReview lesson={entry.moment.lesson} evidence={entry.moment}
+      <CriticalMomentReview lesson={entry.moment.lesson} evidence={entry.moment} playedMove={entry.played_move}
+        provisional={entry.moment.provisional}
         visible={mode === 'mistakes' && mistake?.moment.lesson_id === entry.moment.lesson_id}
         opportunityId={entry.moment.lesson_id} sessionId={entry.session_id}
         initialAttemptsUsed={entry.moment.attempts_used} initialAttemptsRemaining={entry.moment.attempts_remaining}

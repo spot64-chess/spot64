@@ -1,34 +1,27 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { GameReviewRead, ReviewBand } from '../api/types';
 import { numberedMove, reviewGrade } from '../labels';
-import { ExplanationSentences } from './ExplanationSentences';
-import { Mistake } from './Mistake';
 import { mistakeName } from './provisional';
 
 type Move = GameReviewRead['moves'][number];
 type Moment = GameReviewRead['key_moments'][number];
 
 interface Entry { move: Move; band?: ReviewBand | null; provisional?: boolean }
-interface Props extends Pick<ComponentProps<typeof ExplanationSentences>, 'board' | 'selected' | 'onPreview'> {
+interface Props {
   entries: readonly Entry[];
   move: Move | undefined;
   band?: ReviewBand | null;
   moment: Moment | undefined;
   good: GameReviewRead['good_moments'][number] | undefined;
   pending: boolean;
+  answer?: ReactNode;
   action?: ReactNode;
   detail?: ReactNode;
   onSelect: (ply: number) => void;
 }
 
-const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
-
-export function ReviewMistakes({ entries, move, band, moment, good, pending, action, detail, onSelect, ...playback }: Props) {
+export function ReviewMistakes({ entries, move, band, moment, good, pending, answer, action, detail, onSelect }: Props) {
   const name = useId();
-  const first = moment?.explanation_sentences[0];
-  const text = moment?.lesson.explanation?.text;
-  const firstText = text && sentences.segment(text)[Symbol.iterator]().next().value?.segment.trim();
-  const best = moment?.lesson.interaction.accepted_moves[0];
   const listed = entries.length > 0 || pending;
   const opened = detail || (move && (moment || good || reviewGrade(band)));
   if (!listed && !opened) return null;
@@ -49,10 +42,14 @@ export function ReviewMistakes({ entries, move, band, moment, good, pending, act
       </fieldset> : <p>Checking your moves…</p>}
     </div></>}
     {opened && <div className="review-mistakes__detail">
-      {detail ?? (move && (good ? <div className="mistake"><h4>{numberedMove(move.source_fen, move.san)} <span>Good move</span></h4><p>{good.explanation}</p></div>
-        : <Mistake move={mistakeName(numberedMove(move.source_fen, move.san), moment?.provisional ?? false)} grade={reviewGrade(band)}
-          sentence={first ? <ExplanationSentences {...playback} sentences={[first]} label="Lesson line" returnLabel="Return to game" /> : firstText ? <p>{firstText}</p> : null}
-          betterMove={best ? numberedMove(move.source_fen, best.san) : undefined} action={action} />))}
+      {detail ?? (move && <div className="review-detail">
+        <div className="review-retry__head">
+          <h4>{mistakeName(numberedMove(move.source_fen, move.san), moment?.provisional ?? false)} <span>{good ? 'Good move' : reviewGrade(band)}</span></h4>
+          {action}
+        </div>
+        {answer}
+        {good && <p>{good.explanation}</p>}
+      </div>)}
     </div>}
   </section>;
 }

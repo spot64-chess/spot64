@@ -1,9 +1,11 @@
 .critical-moment-review > h2 { margin: 0; }
-.critical-moment-review .step-content { display: grid; gap: var(--space-3); }
-.critical-moment-review .step-content > div + div { margin-top: 0; }
 .critical-moment-review .hints-container { display: grid; gap: var(--space-2); }
 .critical-moment-review .hints-container > div:empty { display: contents; }
-.critical-moment-review :is(.hint, .explanation) { padding: var(--space-3) var(--space-4); background: var(--surface); border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); border-radius: var(--radius); }
-.critical-moment-review .explanation { display: grid; gap: var(--space-2); border-inline-start-color: var(--success); }
+.critical-moment-review .hint { padding: var(--space-3) var(--space-4); background: var(--surface); border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); border-radius: var(--radius); }
 .critical-moment-review .actions { margin-top: 0; padding-top: var(--space-3); border-top: 1px solid var(--line); }
 .critical-moment-review .actions button { margin: 0; }
+
+@media (min-width: 960px) {
+  /* The page already provides the bottom inset used to size the imported board. */
+  .lesson-study > .critical-moment-review { padding-block-end: 0; }
+}

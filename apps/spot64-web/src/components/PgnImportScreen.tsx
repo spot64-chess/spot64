@@ -16,7 +16,7 @@ interface PgnImportScreenProps {
 }
 
 /** Explanation wording before a session loads. */
-const NO_WORDING = { explanation_outcomes: {}, explanation_sentences: {} };
+const NO_WORDING = { explanation_outcomes: {}, explanation_sentences: {}, played_moves: {} };
 
 /** What an online import did, and why some games were not added. */
 function importSummary({ imported_count: added, duplicate_count: known, skipped_count: skipped }: OnlineGameImportResponse): string {
@@ -98,7 +98,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
   }, []);
 
   const [lessons, setLessons] = useState<LessonSpec[]>([]);
-  const [wording, setWording] = useState<Pick<GameLearningSessionRead, 'explanation_outcomes' | 'explanation_sentences'>>(NO_WORDING);
+  const [wording, setWording] = useState<Pick<GameLearningSessionRead, 'explanation_outcomes' | 'explanation_sentences' | 'played_moves'>>(NO_WORDING);
   const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [provisional, setProvisional] = useState<string[]>([]);
   const [selectedLesson, setSelectedLesson] = useState<LessonSpec | null>(null);
@@ -159,7 +159,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       setSkillNames(learningSession.skill_names);
       setProvisional(learningSession.provisional_lesson_ids);
       setLessons(verifiedLessons);
-      setWording({ explanation_outcomes: learningSession.explanation_outcomes, explanation_sentences: learningSession.explanation_sentences });
+      setWording({ explanation_outcomes: learningSession.explanation_outcomes, explanation_sentences: learningSession.explanation_sentences, played_moves: learningSession.played_moves });
     } catch (e: unknown) {
       if (!signal.aborted) {
         if (e instanceof DuplicateGameError) setDuplicateGameId(e.gameId);
@@ -180,6 +180,8 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
         <Button onClick={() => setSelectedLesson(null)}>Back to Import</Button>
         <CriticalMomentReview
           lesson={selectedLesson}
+          playedMove={wording.played_moves?.[selectedLesson.lesson_id]}
+          provisional={provisional.includes(selectedLesson.lesson_id)}
           opportunityId={selectedLesson.lesson_id}
           evidence={{
             explanation_outcome: wording.explanation_outcomes[selectedLesson.lesson_id],

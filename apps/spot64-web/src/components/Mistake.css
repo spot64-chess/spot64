@@ -1,0 +1,28 @@
+.mistake { min-width: 0; display: grid; justify-self: stretch; gap: var(--space-1); padding-block: var(--space-1); }
+.mistake p { margin: 0; }
+.mistake__moves, .mistake__controls, .mistake__credit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.mistake__moves { font-size: var(--type-note); }
+.mistake__moves > span { border-inline-start: var(--space-1) solid; padding-inline-start: var(--space-1); }
+.mistake__moves [data-move='played'] { border-color: var(--annotation-threat); }
+.mistake__moves [data-move='better'] { border-color: var(--annotation-best); }
+.mistake__sentence {
+  font-size: var(--type-body);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.mistake__proofs { display: grid; gap: var(--space-2); padding-inline-start: var(--space-3); }
+.mistake__proofs li > :not(:first-child) { margin-block-start: var(--space-1); }
+.board-workspace:has(.mistake) .board-workspace__board .board-annotation-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
