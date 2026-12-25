@@ -111,7 +111,7 @@ SPOT64_DATABASE_URL="sqlite:////absolute/path/to/spot64.db" uv run spot64-cli se
 
 1. Spot64 opens on the **Play** board. Change **Bot level** if you like, then select **Start game**. Your name is optional: add it in **Settings → You → Your name**.
 2. When the game ends, select **Review this game** to open it in **Review**. You can also use **Review → Import games** for a Lichess/Chess.com username or PGN. Let analysis finish, then choose a mistake and retry it.
-3. Open **Train** for a lesson or **Safe or blunder**, or start **Practise this win** from **Review tools (⋯)** in an eligible review. Profile shows game insights and patterns; sparse before/after samples say **Not enough games**.
+3. Open **Train** for a lesson or **Safe or blunder**, or start **Practise this win** from **Review tools (⋯)** in an eligible review. **Your progress**, on Today, shows your accuracy, ratings and patterns; a figure with too little behind it says **Not enough games yet**.
 4. Explore **Library** for repertoires and community packs. Use **Settings → About → Send feedback** to preview a GitHub issue draft; Spot64 sends nothing itself.
 
 Puzzles need a one-time import of the free [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0). Nothing is downloaded automatically:
@@ -129,4 +129,4 @@ The download is about 310 MB. See [Import a puzzle catalog](how-it-works.md#impo
 ## Optional extras
 
 - **Maia weights.** Spot64 never bundles, downloads or hosts Maia weights. If you have the right to use a checkpoint, follow the [Maia guide](maia.md).
-- **Local wording.** Opt into an installed Ollama model in **Settings → Downloads → Local explanations**. It can reword new explanations, not change engine verdicts; unavailable or rejected wording falls back to built-in templates. See the [privacy boundary](user-guide.md#optional-local-explanation-wording).
+- **Local wording.** Opt into an installed Ollama model in **Settings → Downloads → Local explanations**. It can reword new explanations, not change engine verdicts; unavailable or rejected wording falls back to built-in templates. See [the recommended model and how to install it](how-it-works.md#the-recommended-narrator-model) and the [privacy boundary](user-guide.md#optional-local-explanation-wording).
