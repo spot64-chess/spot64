@@ -35,7 +35,7 @@ export function GameDeletionDialog({ title, description, onDelete, onDeleted, on
   }
   const cancel = () => { if (!locked.current) onClose(); };
   return <Dialog open title={title} description={description} onClose={cancel} closeDisabled={pending} aria-busy={pending}>
-    <p>You cannot get these games or their reviews back.</p>
+    <p>The games go for good, with their reviews, lessons and practice results.</p>
     <Button variant="primary" disabled={pending} onClick={() => void confirm()}>{pending ? 'Deleting…' : 'Permanently delete'}</Button>
     <Button disabled={pending} onClick={cancel}>Cancel</Button>
     {error ? <StatusLine kind="error">{error}</StatusLine> : null}
