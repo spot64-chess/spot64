@@ -153,8 +153,8 @@ export function Mistake({ lesson, name, view, provisional, answerRef, testId = '
   const move = active?.proof.frames[active.index]?.san;
   return <div className="mistake" data-mistake data-testid={testId} ref={answerRef} tabIndex={answerRef ? -1 : undefined}>
     {(comparison?.played || comparison?.better) && <div className="mistake__moves">
-      {comparison.played && <span data-move="played">1. You played <strong>{comparison.played}</strong>{provisional ? ' (provisional)' : ''}</span>}
-      {comparison.better && <span data-move="better">{comparison.played ? '2. ' : '1. '}Better move: <strong>{comparison.better}</strong></span>}
+      {comparison.played && <span data-move="played"><i className="mistake__number">1</i> You played <strong>{comparison.played}</strong>{provisional ? ' (provisional)' : ''}</span>}
+      {comparison.better && <span data-move="better"><i className="mistake__number">{comparison.played ? 2 : 1}</i> Better move: <strong>{comparison.better}</strong></span>}
     </div>}
     {(sentence || move) && <p className="mistake__sentence" role="status">{move && <strong>{move}{sentence ? ' · ' : ''}</strong>}{sentence}</p>}
     <div className="mistake__credit">

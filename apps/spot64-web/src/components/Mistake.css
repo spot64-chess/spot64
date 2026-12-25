@@ -2,9 +2,9 @@
 .mistake p { margin: 0; }
 .mistake__moves, .mistake__controls, .mistake__credit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
 .mistake__moves { font-size: var(--type-note); }
-.mistake__moves > span { border-inline-start: var(--space-1) solid; padding-inline-start: var(--space-1); }
-.mistake__moves [data-move='played'] { border-color: var(--annotation-threat); }
-.mistake__moves [data-move='better'] { border-color: var(--annotation-best); }
+.mistake__number { display: inline-grid; place-items: center; inline-size: 1.5em; block-size: 1.5em; border: 2px solid; border-radius: var(--radius-round); font-style: normal; font-weight: 600; }
+.mistake__moves [data-move='played'] > .mistake__number { border-color: var(--annotation-threat); }
+.mistake__moves [data-move='better'] > .mistake__number { border-color: var(--annotation-best); }
 .mistake__sentence {
   font-size: var(--type-body);
   line-height: 1.35;
