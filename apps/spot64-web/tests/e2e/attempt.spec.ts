@@ -25,6 +25,7 @@ test('records an accepted daily-training move from real board pointer input', as
   await page.route('**/v1/players', async route => {
     await route.fulfill({ json: { id: 'player-1', preferences: {}, access_token: 'test-token' } });
   });
+  await page.route('**/v1/blind-test', route => route.fulfill({ json: { offer: null, rest: null, test: null } }));
   await page.route('**/v1/learning/session?*', async route => {
     await route.fulfill({ json: { session_id: 'study-1', lessons: [lesson], move_choices: {}, contexts: {}, attempts_used: { [lesson.lesson_id]: 0 },
       explanation_outcomes: {}, explanation_sentences: {} } });
@@ -69,6 +70,7 @@ test('phone: after a move the feedback and the next step are on screen together'
     localStorage.setItem('spot64_player_token:player-1', 'test-token');
   });
   await page.route('**/v1/players', route => route.fulfill({ json: { id: 'player-1', preferences: {}, access_token: 'test-token' } }));
+  await page.route('**/v1/blind-test', route => route.fulfill({ json: { offer: null, rest: null, test: null } }));
   await page.route('**/v1/learning/session?*', route => route.fulfill({ json: {
     session_id: 'study-1', lessons: [lesson, { ...lesson, lesson_id: '00000000-0000-0000-0000-000000000002' }], move_choices: {},
     contexts: { [lesson.lesson_id]: { game_id: 'game-1', ply: 1, played_san: 'd4', opponent: 'Sparring Bot' } },
@@ -104,6 +106,7 @@ for (const phone of [false, true]) {
       const historical = { ...lesson, lesson_id: '00000000-0000-0000-0000-000000000002' };
       let attempts = 0;
       await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.route('**/v1/blind-test', route => route.fulfill({ json: { offer: null, rest: null, test: null } }));
       await page.route('**/v1/learning/session?*', route => route.fulfill({ json: {
         session_id: 'study-1', lessons: [{ ...lesson, explanation: { text } }, historical],
         move_choices: {}, contexts: {}, attempts_used: { [lesson.lesson_id]: 0, [historical.lesson_id]: 0 },

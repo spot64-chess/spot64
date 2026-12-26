@@ -19,6 +19,7 @@
 import { expect, test as base, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { PROPER_NAMES } from '../../src/labels';
 import { addDesignCourse } from './course';
+import { blindTestScreens } from './blindTest';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
 import { asDesktopApp, seed, seedEndgameReview, seedOnlineLookupReview, signIn, type Player, type Seed } from './seed';
@@ -168,6 +169,7 @@ const SCREENS: Screen[] = [
   } },
   { name: 'repertoires', path: () => '/repertoires' },
   { name: 'coach', path: () => '/coach', as: data => data.coach },
+  ...blindTestScreens,
   ...foundationsScreens.map(screen => ({
     name: screen.name, path: () => '/foundations', board: screen.board, opensBoard: screen.name === 'foundations-example', foundations: screen,
   })),
