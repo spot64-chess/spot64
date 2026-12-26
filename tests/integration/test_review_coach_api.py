@@ -105,12 +105,28 @@ def test_a_busy_or_failing_engine_can_be_tried_again(
     assert (response.status_code, response.json()["detail"]) == (503, detail)
 
 
+def test_a_computer_that_is_too_slow_is_not_told_that_the_engine_is_busy(
+    client: TestClient, review: tuple[str, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    endpoint, headers = review
+
+    async def endless(*_: Any) -> Any:
+        await asyncio.sleep(30)
+
+    client.portal.call(app.state.engine_pool_manager.interactive_pool.initialize)
+    monkeypatch.setattr(search, "searched_lesson", endless)
+    monkeypatch.setattr(search, "DEADLINE_S", 0.2)
+    response = client.post(endpoint, headers=headers, json=EXPERIMENTAL)
+    assert response.status_code == 504, response.text
+    assert "too long" in response.json()["detail"]
+
+
 def test_the_next_mistake_takes_the_engine_from_the_last_one(
     client: TestClient, review: tuple[str, dict[str, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The second request waits until the first has let go of the engine, so it isn't "busy"."""
+    """The last request waits until the first has let go of the engine, so it isn't "busy"."""
     endpoint, headers = review
-    searching = threading.Event()
+    searching, stopping = threading.Event(), threading.Event()
     calls = 0
 
     async def coach(manager: Any, fen: str, played: chess.Move) -> Any:
@@ -122,7 +138,8 @@ def test_the_next_mistake_takes_the_engine_from_the_last_one(
                 try:
                     await asyncio.sleep(30)
                 finally:
-                    await asyncio.sleep(0.2)
+                    stopping.set()
+                    await asyncio.sleep(0.5)
         best = Line((chess.Move.from_uci("f3d4"),), cp=130)
         return explain_move(
             chess.Board(fen),
@@ -134,12 +151,16 @@ def test_the_next_mistake_takes_the_engine_from_the_last_one(
         )
 
     monkeypatch.setattr(review_coach, "coach_lesson", coach)
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         first = pool.submit(client.post, endpoint, headers=headers, json=EXPERIMENTAL)
         assert searching.wait(10)
-        second = client.post(endpoint, headers=headers, json=EXPERIMENTAL)
-        replaced = first.result(10)
-    assert (replaced.status_code, replaced.json()["detail"]) == (409, SUPERSEDED_DETAIL)
-    assert second.status_code == 200, second.text
+        # A third request can come while the second still waits for the engine.
+        second = pool.submit(client.post, endpoint, headers=headers, json=EXPERIMENTAL)
+        assert stopping.wait(10)
+        third = client.post(endpoint, headers=headers, json=EXPERIMENTAL)
+        replaced = [first.result(10), second.result(10)]
+    for response in replaced:
+        assert (response.status_code, response.json()["detail"]) == (409, SUPERSEDED_DETAIL)
+    assert third.status_code == 200, third.text
     assert calls == 2
     assert not app.state.coach_lesson_calls.running(PLAYER)
