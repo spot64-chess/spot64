@@ -106,6 +106,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Play remembers your game settings. On wide windows the board fills the available height and **Tools** covers only the moves. A coach question keeps the board in place.
 - **Game review** marks moves and fills in the graph as it checks them. The finished review opens by itself.
 - **Puzzles** and **Train** open on the board. Looking at today's puzzle doesn't start an attempt, and the Library lists each study path in one row.
+- The line and the marked squares behind a sentence in **Explain my move** and **Explain lines** are as large as the sentence itself. They were as small as a caption.
 - Text comes in four sizes that say what it is for: title, heading, body and note. Explanations of your mistakes and engine lines are larger, help and caveats are smaller, and the small capitals above page titles are gone ([UI standard](docs/ui-standard.md#text-sizes)).
 - **Today** shows four next actions beside your board. **Your progress** starts with a game until there are figures to show, and your first review opens at your first mistake.
 - The [roadmap](docs/ROADMAP.md) marks the recurring-weakness report as done: **Profile** shows how often each kind of mistake happens per 100 of your moves. Lessons that say why a move fails move up to wave 2.

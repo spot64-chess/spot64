@@ -28,6 +28,8 @@ There are four, as tokens in `src/tokens.css`. The size says what a text is for:
 | `--type-note` | 13 px | Help, status lines, caveats, field labels and table headings |
 
 - Nothing a player must read is a note, such as an error or a mistake's explanation. A caveat is never as large as the content it belongs to.
+- Some controls are notes because they serve what is beside them: the small buttons on the moves, the engine lines, the analysis tools and the board's bar, the headings that sort a table, the names under the phone's icons, disclosures such as **How this works**, and the file picker. So are the FEN and PGN fields, which hold long code.
+- A label drawn on the board, such as the number on an arrow, is part of the board. It grows with the board and isn't one of the four sizes. The coordinates are notes.
 - Moves follow **Settings → Board → Notation size**, which starts at body size.
 - Use `--heading` only for the brand and page titles. Use Inter (`--sans`) at weight 650 for headings, tasks and numbers. FEN, PGN and code use `--mono`.
 - No small capitals above a title. If such a line says something, it is a note.
