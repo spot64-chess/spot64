@@ -1,0 +1,363 @@
+"""One lesson for one move: what it cost, what to play instead, and the reason.
+
+Two boards decide the reason: the board after the played move and the board after the best move,
+each with the reply. Mate and material are plain statements read from the lines. Otherwise the
+positional motifs that differ between the two boards are the reason.
+
+Pure: the caller searches the lines (`search.py`) and this module starts no engine.
+"""
+
+# The motif rules carry no type hints.
+# mypy: disable-error-code="no-untyped-call"
+
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from typing import Literal
+
+import chess
+
+from spot64.explanations.motifs.motif_rules import NAMES as POSITIONAL
+from spot64.explanations.motifs.motif_rules import View, names
+from spot64.explanations.motifs.tactic_rules import NAMES as TACTICAL
+from spot64.explanations.motifs.tactic_rules import classify
+from spot64.explanations.motifs.texts import positional
+
+MATE = 10_000
+FORCED_MATE = MATE - 100
+SMALL_COST = 40  # centipawns; a smaller difference is no mistake
+PLIES = 2  # compare the boards after the move and the reply
+SHOWN = 6  # half-moves of a line that a lesson may cite
+VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+MINORS = {chess.KNIGHT, chess.BISHOP}
+NUMBER = {1: "a", 2: "two", 3: "three"}
+# Motifs that judge the whole position. The score already says that, so no lesson names them.
+JUDGEMENT = {*range(91, 101), *range(106, 116)}
+
+type Kind = Literal["fine", "missed tactic", "tactical", "positional"]
+type MotifKey = tuple[int, bool]
+
+
+@dataclass(frozen=True)
+class Line:
+    """An engine line from one board, with its score for the side to move there."""
+
+    moves: tuple[chess.Move, ...]
+    cp: int | None = None
+    mate: int | None = None  # full moves; 0 or less: the side to move is mated
+
+    @property
+    def score(self) -> int:
+        if self.mate is not None:
+            return MATE - self.mate if self.mate > 0 else -MATE - self.mate
+        if self.cp is None:
+            raise ValueError("An engine line needs a score")
+        return self.cp
+
+
+@dataclass(frozen=True)
+class Motif:
+    number: int
+    name: str
+    yours: bool
+    squares: str
+
+
+@dataclass(frozen=True)
+class Sentence:
+    """A sentence and the moves that prove it; no moves means that it states the score."""
+
+    text: str
+    moves: tuple[chess.Move, ...] = ()
+
+
+@dataclass(frozen=True)
+class Lesson:
+    kind: Kind
+    played: str
+    best: str
+    cost: int  # centipawns, for the player
+    score_best: int
+    score_played: int
+    best_line: tuple[str, ...]
+    played_line: tuple[str, ...]
+    threat_best: str
+    threat_played: str
+    words_best: str
+    words_played: str
+    tactics: tuple[Motif, ...]
+    given: tuple[Motif, ...]  # what the opponent gets after the played move
+    lost: tuple[Motif, ...]  # what the best move keeps and the played move gives up
+    sentences: tuple[Sentence, ...] = ()
+
+    @property
+    def text(self) -> str:
+        return " ".join(sentence.text for sentence in self.sentences)
+
+
+def threat_board(board: chess.Board) -> chess.Board | None:
+    """The board if the side to move passed, to see what the other side threatens."""
+    if board.is_check() or board.is_game_over():
+        return None
+    passed = chess.Board(board.fen())
+    passed.turn = not passed.turn
+    passed.ep_square = None
+    return passed
+
+
+def _count(board: chess.Board, player: chess.Color) -> dict[int, int]:
+    return {k: len(board.pieces(k, player)) - len(board.pieces(k, not player)) for k in VALUE}
+
+
+def _after(root: chess.Board, moves: Sequence[chess.Move]) -> chess.Board:
+    board = root.copy()
+    for move in moves:
+        board.push(move)
+    return board
+
+
+def _settled(root: chess.Board, moves: Sequence[chess.Move]) -> chess.Board:
+    """The last quiet board of the line: after a move that no capture answers."""
+    board = root.copy()
+    line = moves[:SHOWN]
+    captures = []
+    for move in line:
+        captures.append(board.is_capture(move) or move.promotion is not None)
+        board.push(move)
+    stop = 0
+    for i, capture in enumerate(captures):
+        last = i + 1 == len(line)
+        if (last and not capture) or (not last and not captures[i + 1]):
+            stop = i + 1
+    return _after(root, line[:stop])
+
+
+def _change(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> dict[int, int]:
+    """Pieces won (or lost, below zero) by the player along a line, by kind."""
+    before, after = _count(root, player), _count(_settled(root, moves), player)
+    return {k: after[k] - before[k] for k in VALUE}
+
+
+def _gain(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> int:
+    return sum(VALUE[k] * n for k, n in _change(root, moves, player).items())
+
+
+def _words(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> str:
+    """What the line wins for the player: "a pawn", "the exchange", "a piece for two pawns"."""
+    change = _change(root, moves, player)
+    change[chess.BISHOP] += change.pop(chess.KNIGHT)  # a minor piece is "a piece"
+    order = sorted(change.items(), key=lambda item: -VALUE[item[0]])
+    won = [(k, n) for k, n in order if n > 0]
+    lost = [(k, -n) for k, n in order if n < 0]
+
+    def say(items: list[tuple[int, int]]) -> str:
+        parts = []
+        for kind, n in items:
+            if kind == chess.QUEEN:
+                parts.append("the queen")
+                continue
+            name = "piece" if kind in MINORS else chess.piece_name(kind)
+            parts.append(f"{NUMBER.get(n, str(n))} {name}{'s' if n > 1 else ''}")
+        return " and ".join(parts)
+
+    if (
+        len(won) == len(lost) == 1
+        and won[0][0] == chess.ROOK
+        and lost[0][0] in MINORS
+        and won[0][1] == lost[0][1]
+    ):
+        return "the exchange"
+    if not won:
+        return "material"
+    return say(won) + (f" for {say(lost)}" if lost else "")
+
+
+def _san(root: chess.Board, moves: Sequence[chess.Move]) -> tuple[str, ...]:
+    board, out = root.copy(), []
+    for move in moves[:SHOWN]:
+        out.append(board.san(move))
+        board.push(move)
+    return tuple(out)
+
+
+def _motifs(board: chess.Board, player: chess.Color) -> dict[MotifKey, Motif]:
+    found: dict[MotifKey, Motif] = {}
+    for hit in View(board).hits():
+        found.setdefault(
+            (hit.number, hit.side),
+            Motif(hit.number, POSITIONAL[hit.number], hit.side == player, names(hit.focus)),
+        )
+    return found
+
+
+def _lasting(
+    root: chess.Board, moves: Sequence[chess.Move], player: chess.Color
+) -> dict[MotifKey, Motif]:
+    """Motifs on the board after the reply that are still there two half-moves later."""
+    now = _motifs(_after(root, moves[:PLIES]), player)
+    if len(moves) < PLIES + 2:
+        return now
+    later = _motifs(_after(root, moves[: PLIES + 2]), player)
+    return {key: motif for key, motif in now.items() if key in later}
+
+
+def _tactics(
+    root: chess.Board, moves: Sequence[chess.Move], player: chess.Color, *, decision: int
+) -> tuple[Motif, ...]:
+    """Tactics of the side that makes the line's `decision`-th move with that move."""
+    boards = [root.copy()]
+    for move in moves[:SHOWN]:
+        boards.append(_after(boards[-1], (move,)))
+    actor = root.turn if decision % 2 == 0 else not root.turn
+    return tuple(
+        Motif(event.number, TACTICAL[event.number], event.side == player, names(event.focus))
+        for event in classify(boards)
+        if event.decision == decision and event.status != "potential" and event.side == actor
+    )
+
+
+def _threat(after: chess.Board, line: Line | None) -> str:
+    """What the side that just moved threatens: a mate or material; empty for nothing."""
+    passed = threat_board(after)
+    if passed is None or line is None or not line.moves:
+        return ""
+    if line.score >= FORCED_MATE:
+        n = MATE - line.score
+        return passed.san(line.moves[0]) if n == 1 else f"mate in {n}"
+    if _gain(passed, line.moves, passed.turn) >= 1:
+        return f"to win {_words(passed, line.moves, passed.turn)}"
+    return ""
+
+
+def explain_move(
+    root: chess.Board,
+    played: chess.Move,
+    *,
+    best: Line,
+    reply: Line,
+    threat_best: Line | None,
+    threat_played: Line | None,
+) -> Lesson:
+    """The lesson for `played` on `root`.
+
+    `best` starts on `root` and `reply` on the board after `played`. The threat lines start on
+    `threat_board` of the boards after the best move and after `played`.
+    """
+    player = root.turn
+    best_line, played_line = best.moves, (played, *reply.moves)
+    is_best = best_line[0] == played
+    score_best, score_played = best.score, -reply.score
+    cost = 0 if is_best else score_best - score_played
+    touched = {played.from_square, played.to_square, *(m.to_square for m in reply.moves[:1])}
+
+    def near(motif: Motif) -> int:
+        return -len(touched & {chess.parse_square(s) for s in motif.squares.split()})
+
+    after_played = _lasting(root, played_line, player)
+    after_best = _lasting(root, best_line, player)
+    given = sorted(
+        (
+            after_played[key]
+            for key in after_played.keys() - after_best.keys()
+            if not after_played[key].yours and key[0] not in JUDGEMENT
+        ),
+        key=near,
+    )
+    lost = sorted(
+        (
+            after_best[key]
+            for key in after_best.keys() - after_played.keys()
+            if after_best[key].yours and key[0] not in JUDGEMENT
+        ),
+        key=near,
+    )
+    gain_best = _gain(root, best_line, player)
+    gain_played = _gain(root, played_line, player)
+    kind: Kind
+    tactics: tuple[Motif, ...] = ()
+    if cost < SMALL_COST:
+        kind = "fine"
+    elif gain_played <= -1 or score_played <= -FORCED_MATE:
+        kind, tactics = "tactical", _tactics(root, played_line, player, decision=1)
+    elif score_best >= FORCED_MATE or (gain_best >= 1 and gain_best > gain_played):
+        kind, tactics = "missed tactic", _tactics(root, best_line, player, decision=0)
+    else:
+        kind = "positional"
+    threat = _threat(_after(root, best_line[:1]), threat_best)
+    lesson = Lesson(
+        kind=kind,
+        played=root.san(played),
+        best=root.san(best_line[0]),
+        cost=cost,
+        score_best=score_best,
+        score_played=score_played,
+        best_line=_san(root, best_line),
+        played_line=_san(root, played_line),
+        threat_best=threat,
+        threat_played=threat if is_best else _threat(_after(root, (played,)), threat_played),
+        words_best=_words(root, best_line, player),
+        words_played=_words(root, played_line, not player),
+        tactics=tactics,
+        given=tuple(given),
+        lost=tuple(lost),
+    )
+    return replace(lesson, sentences=_sentences(lesson, best_line, played_line))
+
+
+def _sentences(
+    lesson: Lesson, best_line: tuple[chess.Move, ...], played_line: tuple[chess.Move, ...]
+) -> tuple[Sentence, ...]:
+    played, best = lesson.played, lesson.best
+    to_best, to_played = best_line[:1], played_line[:1]
+    cost = Sentence(f"Cost: {lesson.cost / 100:.1f} pawns.")
+    if lesson.kind == "fine" and played == best:
+        says = [Sentence(f"{played} is the best move.", to_played)]
+        if lesson.threat_best:
+            says.append(Sentence(f"It threatens {lesson.threat_best}.", to_played))
+        return tuple(says)
+    if lesson.kind == "fine":
+        return (
+            Sentence(f"{played} is fine.", to_played),
+            Sentence(f"The engine prefers {best}, but the difference is small.", to_best),
+        )
+    if lesson.kind == "missed tactic":
+        line = " ".join(lesson.best_line[:5])
+        shown = best_line[:5]
+        if lesson.score_best >= FORCED_MATE:
+            n = MATE - lesson.score_best
+            return (
+                Sentence(f"{best} is mate in {n}: {line}.", shown),
+                Sentence(f"{played} misses it.", to_played),
+            )
+        threat = lesson.threat_best
+        mate = threat if threat.startswith("mate") or "#" in threat else ""
+        wins = f"{best} threatens {mate} and wins" if mate else f"{best} wins"
+        miss = Sentence(f"{played} misses it.", to_played)
+        if mate and not lesson.threat_played and len(lesson.played_line) > 1:
+            miss = Sentence(
+                f"{played} lets it go: {' '.join(lesson.played_line[:2])}.", played_line[:2]
+            )
+        return (Sentence(f"{wins} {lesson.words_best}: {line}.", shown), miss, cost)
+    if lesson.kind == "tactical":
+        line = " ".join(lesson.played_line[1:4])
+        shown = played_line[:4]
+        better = Sentence(f"Better: {best}.", to_best)
+        if lesson.score_played <= -FORCED_MATE:
+            return Sentence(f"After {played}, {line} and you are mated.", shown), better
+        loss = Sentence(f"After {played}, {line} and you lose {lesson.words_played}.", shown)
+        return loss, better, cost
+    says = []
+    if lesson.threat_best and not lesson.threat_played:
+        text = f"{best} threatens {lesson.threat_best}; {played} lets it go."
+        says.append(Sentence(text, to_best))
+    for motif in lesson.given[:1]:
+        idea = positional(motif.number, motif.squares, mine=False)
+        text = f"After {played}, the opponent gets {idea}."
+        says.append(Sentence(text, played_line[:PLIES]))
+    for motif in lesson.lost[:1]:
+        idea = positional(motif.number, motif.squares)
+        text = f"{best} keeps {idea}; {played} gives it up."
+        says.append(Sentence(text, best_line[:PLIES]))
+    if not says:
+        text = f"{best} is better than {played}: {' '.join(lesson.best_line[:5])}."
+        says.append(Sentence(text, best_line[:5]))
+    return *says, cost
