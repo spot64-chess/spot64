@@ -23,7 +23,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Coroutine, Iterator, Sequence
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, Literal
 
 import chess
 import chess.engine
@@ -75,17 +75,18 @@ def _superseded() -> HTTPException:
 
 
 class ExplanationCalls:
-    """Each player's model call; the player's latest explanation request wins.
+    """Each player's model call or coach search; the player's latest request wins.
 
     In-process state on ``app.state``. ``claim`` makes a request the player's
-    latest and cancels the model call the player has running. ``run`` starts a
-    model call only for the latest request, so an older request still in its
-    engine search never starts one.
+    latest and cancels the call the player has running. ``run`` starts a call
+    only for the latest request, so an older request still in its engine search
+    never starts one, and only after the cancelled call has let go of its engine.
     """
 
     def __init__(self) -> None:
         self._latest: dict[str, object] = {}
         self._running: dict[str, asyncio.Task[Any]] = {}
+        self._stopping: dict[str, asyncio.Task[Any]] = {}
 
     def running(self, player_id: str) -> bool:
         return player_id in self._running
@@ -97,14 +98,19 @@ class ExplanationCalls:
         running = self._running.pop(player_id, None)
         if running is not None:
             running.cancel()
+            self._stopping[player_id] = running
         try:
             yield ticket
         finally:
             if self._latest.get(player_id) is ticket:
                 del self._latest[player_id]
+                self._stopping.pop(player_id, None)
 
     async def run[T](self, player_id: str, ticket: object, work: Coroutine[Any, Any, T]) -> T:
-        """Run ``work`` as the player's model call; 409 once a newer request claims."""
+        """Run ``work`` as the player's call; 409 once a newer request claims."""
+        stopping = self._stopping.pop(player_id, None)
+        if stopping is not None:
+            await asyncio.wait({stopping})
         if self._latest.get(player_id) is not ticket:
             work.close()
             raise _superseded()
@@ -123,11 +129,16 @@ class ExplanationCalls:
                 del self._running[player_id]
 
 
-def explanation_calls(request: Request) -> ExplanationCalls:
-    calls: ExplanationCalls | None = getattr(request.app.state, "analysis_explanation_calls", None)
+def explanation_calls(
+    request: Request,
+    name: Literal[
+        "analysis_explanation_calls", "coach_lesson_calls"
+    ] = "analysis_explanation_calls",
+) -> ExplanationCalls:
+    calls: ExplanationCalls | None = getattr(request.app.state, name, None)
     if calls is None:
         calls = ExplanationCalls()
-        request.app.state.analysis_explanation_calls = calls
+        setattr(request.app.state, name, calls)
     return calls
 
 

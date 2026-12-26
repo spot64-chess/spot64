@@ -1,0 +1,80 @@
+"""Search the lines a coach lesson needs, the same way every time.
+
+The saved game review is too shallow for this: it searches 10,000 positions for each move, and
+its lines often stop before the point is made. So each lesson searches again: a fixed number of
+positions, a new game before each search, and on from the end of a line that is too short to show
+what it wins. The same move with the same engine on one thread then gives the same lesson.
+"""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from dataclasses import replace
+
+import chess
+
+from spot64.explanations.motifs.lesson import Lesson, Line, explain_move, threat_board
+from spot64.providers.stockfish.pool import EnginePoolManager
+
+NODES = 300_000
+THREAT_NODES = NODES // 3
+LINE_LENGTH = 10  # half-moves
+# Wall deadline for one lesson. Reaching it is an error, never a shorter search.
+DEADLINE_S = 60.0
+
+type Search = Callable[[chess.Board, int], Awaitable[Line]]
+
+
+async def _line(search: Search, board: chess.Board, nodes: int) -> Line:
+    """A line of at least ``LINE_LENGTH`` half-moves, unless the game ends first."""
+    if board.is_game_over():
+        return Line((), mate=0) if board.is_checkmate() else Line((), cp=0)
+    line = await search(board, nodes)
+    if not line.moves:
+        raise ValueError("The engine gave no move")
+    moves, end = list(line.moves), board.copy()
+    for move in line.moves:
+        end.push(move)
+    while len(moves) < LINE_LENGTH and not end.is_game_over():
+        more = (await search(end, nodes)).moves
+        if not more:
+            raise ValueError("The engine gave no move")
+        for move in more:
+            end.push(move)
+        moves += more
+    return replace(line, moves=tuple(moves))
+
+
+async def _threat(search: Search, board: chess.Board, move: chess.Move) -> Line | None:
+    after = board.copy()
+    after.push(move)
+    passed = threat_board(after)
+    return None if passed is None else await _line(search, passed, THREAT_NODES)
+
+
+async def searched_lesson(search: Search, board: chess.Board, played: chess.Move) -> Lesson:
+    after = board.copy()
+    after.push(played)
+    best = await _line(search, board, NODES)
+    reply = await _line(search, after, NODES)
+    return explain_move(
+        board,
+        played,
+        best=best,
+        reply=reply,
+        threat_best=await _threat(search, board, best.moves[0]),
+        threat_played=(None if best.moves[0] == played else await _threat(search, board, played)),
+    )
+
+
+async def coach_lesson(manager: EnginePoolManager, fen: str, played: chess.Move) -> Lesson:
+    """The lesson for ``played``, or ``TimeoutError`` when the engines are busy."""
+    deadline = asyncio.get_running_loop().time() + DEADLINE_S
+    async with manager.on_demand_engine(deadline) as engine:
+
+        async def search(board: chess.Board, nodes: int) -> Line:
+            await engine.reset()
+            (found, *_) = (await engine.analyze_position(board, nodes=nodes)).lines()
+            moves = tuple(chess.Move.from_uci(uci) for uci in found.pv)
+            return Line(moves, cp=found.score_cp, mate=found.score_mate)
+
+        return await searched_lesson(search, chess.Board(fen), played)

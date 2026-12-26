@@ -1,4 +1,7 @@
-"""Explain one owned game move using only its saved review analyses."""
+"""Explain one owned game move using only its saved review analyses.
+
+The experimental coach is the exception: it searches again (`review_coach.py`).
+"""
 
 from dataclasses import dataclass
 from uuid import UUID
@@ -8,6 +11,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from spot64.api.insights import PositionAnalysisMove
+from spot64.api.review_coach import read_coach_lesson
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview
 from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game
@@ -32,6 +36,7 @@ from spot64.explanations.validator import GroundedExplanationValidationError
 from spot64.explanations.voice import NarratorVoice
 from spot64.explanations.weak_squares import WeakSquare
 from spot64.providers.llm import LLMConfigurationError, LLMExplanationProvider, LLMProviderError
+from spot64.providers.stockfish.pool import EnginePoolManager
 
 
 @dataclass(frozen=True)
@@ -62,6 +67,8 @@ class ReviewComparisonRead(BaseModel):
     review_id: UUID
     played: ReviewBranchRead
     preferred: ReviewBranchRead | None
+    # The experimental coach's lesson; only a request that names that coach gets one.
+    lesson: list[SentenceEvidence] | None = None
 
 
 def _review_line(board: chess.Board, line: ScoredLine) -> Branch:
@@ -277,7 +284,22 @@ async def _review_claims(
 async def explain_review_comparison(
     comparison: ReviewComparison, local_provider: LLMExplanationProvider | None
 ) -> ReviewComparisonRead:
-    claims = await _review_claims(comparison, local_provider)
+    return _comparison_read(comparison, await _review_claims(comparison, local_provider))
+
+
+async def coach_review_comparison(
+    comparison: ReviewComparison, manager: EnginePoolManager
+) -> ReviewComparisonRead:
+    """The plain description of both lines, and the experimental coach's lesson."""
+    lesson = await read_coach_lesson(manager, comparison.fen, comparison.played.moves[0])
+    return _comparison_read(comparison, {}, lesson)
+
+
+def _comparison_read(
+    comparison: ReviewComparison,
+    claims: _ReviewClaims,
+    lesson: list[SentenceEvidence] | None = None,
+) -> ReviewComparisonRead:
     return ReviewComparisonRead(
         source_fen=comparison.fen,
         review_id=comparison.review_id,
@@ -287,4 +309,5 @@ async def explain_review_comparison(
             if comparison.preferred
             else None
         ),
+        lesson=lesson,
     )

@@ -5826,6 +5826,8 @@ export interface components {
         };
         /** ReviewComparisonRead */
         ReviewComparisonRead: {
+            /** Lesson */
+            lesson: components["schemas"]["SentenceEvidence"][] | null;
             played: components["schemas"]["ReviewBranchRead"];
             preferred: components["schemas"]["ReviewBranchRead"] | null;
             /**
@@ -5854,6 +5856,16 @@ export interface components {
              * @enum {string}
              */
             verdict: "kept" | "improved" | "win_to_draw" | "draw_to_loss" | "win_to_loss";
+        };
+        /** ReviewExplanationRequest */
+        ReviewExplanationRequest: {
+            /**
+             * Coach
+             * @description `experimental` adds a lesson from a new search, which takes a few seconds.
+             * @default standard
+             * @enum {string}
+             */
+            coach?: "standard" | "experimental";
         };
         /** ReviewGoodMomentRead */
         ReviewGoodMomentRead: {
@@ -8197,7 +8209,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReviewExplanationRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -26,12 +26,14 @@ from spot64.api.game_review import (
     build_game_review,
     exact_move_online,
 )
+from spot64.api.insights import free_analysis_manager
 from spot64.api.learning import _reverify_persisted_lesson
 from spot64.api.lesson_explanations import saved_explanation_outcome
 from spot64.api.online_lookup_limit import LookupLimitReached, online_lookups
 from spot64.api.pagination import PaginatedResponse, decode_timestamp_uuid_cursor, encode_cursor
 from spot64.api.review_move import (
     ReviewComparisonRead,
+    coach_review_comparison,
     explain_review_comparison,
     review_comparison,
 )
@@ -808,9 +810,22 @@ def get_game_review(
     return build_game_review(game, session)
 
 
+class ReviewExplanationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    coach: Literal["standard", "experimental"] = Field(
+        default="standard",
+        description="`experimental` adds a lesson from a new search, which takes a few seconds.",
+    )
+
+
 @router.post("/v1/games/{game_id}/review/{ply:int}/explanation")
 async def explain_review_move(
-    game_id: UUID, ply: int, request: Request, session: Session = Depends(get_session)
+    game_id: UUID,
+    ply: int,
+    request: Request,
+    body: ReviewExplanationRequest | None = None,
+    session: Session = Depends(get_session),
 ) -> ReviewComparisonRead | None:
     game = _get_owned_game(game_id, request, session)
     require_standard(game, "game review")
@@ -819,6 +834,12 @@ async def explain_review_move(
         return None
     player_id = game.owner_player_id
     assert player_id is not None
+    if body is not None and body.coach == "experimental":
+        manager = free_analysis_manager(request)
+        session.close()
+        calls = explanation_calls(request, "coach_lesson_calls")
+        with calls.claim(player_id) as ticket:
+            return await calls.run(player_id, ticket, coach_review_comparison(comparison, manager))
     calls = explanation_calls(request)
     with calls.claim(player_id) as ticket:
         generation = session.exec(select(local_explanation_owner_generation(player_id))).one()

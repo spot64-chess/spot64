@@ -11113,6 +11113,20 @@
       },
       "ReviewComparisonRead": {
         "properties": {
+          "lesson": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SentenceEvidence"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lesson"
+          },
           "played": {
             "$ref": "#/components/schemas/ReviewBranchRead"
           },
@@ -11140,7 +11154,8 @@
           "source_fen",
           "review_id",
           "played",
-          "preferred"
+          "preferred",
+          "lesson"
         ],
         "title": "ReviewComparisonRead",
         "type": "object"
@@ -11182,6 +11197,23 @@
           "source"
         ],
         "title": "ReviewExactRead",
+        "type": "object"
+      },
+      "ReviewExplanationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "coach": {
+            "default": "standard",
+            "description": "`experimental` adds a lesson from a new search, which takes a few seconds.",
+            "enum": [
+              "standard",
+              "experimental"
+            ],
+            "title": "Coach",
+            "type": "string"
+          }
+        },
+        "title": "ReviewExplanationRequest",
         "type": "object"
       },
       "ReviewGoodMomentRead": {
@@ -15292,6 +15324,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReviewExplanationRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
