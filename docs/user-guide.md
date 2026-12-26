@@ -49,7 +49,7 @@ On **Today**, choose **Your progress → See more**. See your puzzle rating and 
 
 <a id="transfer-measurement"></a>
 
-These results do not prove that practice improves your play over the board. Spot64 no longer offers its old test of whether practice carries over to new positions. It keeps answers you already gave in your saved records.
+These results do not prove that practice improves your play over the board. To see whether practice carries over to positions you have never seen, take the [two tests in Train](#test-what-changed). They replace an older test. Spot64 keeps the answers you gave in that one.
 
 ### Daily goal
 
@@ -194,6 +194,14 @@ Compare your move with a better one using **Play the line** or **See why**. Choo
 ### Safe or blunder
 
 Choose the better of two moves without moving a piece. You see the game and move number, but not which move you played. One answer ends the drill. You then see **Your game move** and **The good move**. The drill draws from the same tries as your other lessons.
+
+### Test what changed
+
+Before your first lesson, **Train** asks if you want to play some new positions first. Choose **Start the test** or **Skip the test**. You get it once, so skipping is final. The test has up to five parts, and a part takes about eight minutes. Find a good move in each position. You have one try, and Spot64 doesn't say whether it was right. You can leave and go on later. Lessons wait until you finish or stop the test.
+
+About three weeks later, Spot64 can ask to **rest** some ideas you trained. Their lessons pause until the date shown, and your other lessons go on. Open **Resting ideas** beside a lesson to see them or to choose **End the rest**. Then **Train** offers the second test, with new positions.
+
+After the second test, **Your progress** shows both side by side under **Your two tests**. Spot64 names a change only when chance alone hardly explains it. One player's test is small, so it will often say that there isn't enough data. Choose **Go through the positions** to see every answer. The [method and its limits](evaluation/transfer-probes.md) are public.
 
 <a id="study-the-foundations"></a>
 
@@ -384,7 +392,7 @@ You lose their reviews, lessons and game-specific practice results. Your figures
 
 ### Reset learning progress
 
-In **Settings → You → Start over**, choose **Review reset**, then **Reset learning progress…**. You lose puzzle and lesson results, ratings, streaks, skills, achievements, review schedules and practice in progress. Your account, libraries, settings and goals stay. **Also delete all saved games and analyses** removes finished and unfinished games. It starts unticked.
+In **Settings → You → Start over**, choose **Review reset**, then **Reset learning progress…**. You lose puzzle and lesson results, ratings, streaks, skills, achievements, review schedules, test answers and practice in progress. **Train** can then offer you the [first test](#test-what-changed) again. Your account, libraries, settings and goals stay. **Also delete all saved games and analyses** removes finished and unfinished games. It starts unticked.
 
 Read the confirmation and type **RESET PROGRESS**. Choose **Permanently reset learning progress** to keep games. If you ticked the box, the button says **Permanently reset learning progress and delete all games**. You cannot undo this. Choose **Continue and reload** and reopen other Spot64 windows. Rechecking or finishing a game you kept does not bring back old progress.
 
