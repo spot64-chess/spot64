@@ -108,7 +108,7 @@ Community lesson packs carry the licence their author wrote in the file. [Maia w
 
 ## Component lists
 
-Every release publishes a list of what each desktop installer contains, `spot64-<version>-<platform>.cdx.json`. **In the component list** says which entries a row covers, by package address or name; `*` stands for anything, and a dash means that the asset isn't an entry of its own. Entries for fonts, artwork and endgame tables name their files, which the **Files** column covers. The release stops when a list has an entry that no row covers.
+Every release publishes a list of what each desktop installer contains, `spot64-<version>-<platform>.cdx.json`. **In the component list** says which entries a row covers, by package address or name; `*` stands for anything, and a dash means that the asset isn't an entry of its own. Entries for fonts, artwork and endgame tables name their files, which the **Files** column covers. Parts listed inside an entry, such as the libraries in Python, belong to its row. The release stops when a list has an entry that no row covers.
 
 The Linux list also holds the licence texts: each Ubuntu package's copyright file, the full texts that these files point to, and a link to the package's exact source.
 
