@@ -372,7 +372,8 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
       <h2 ref={mistakeHeading} tabIndex={-1}>Your mistakes</h2>
       {recovery}
       {mistakes ? <>
-        {!mistakes.items.length ? <p>No mistakes to practise yet. <AppLink path="/games" onNavigate={onNavigate}>Review a game</AppLink></p> : <ul className="puzzles-mistake-list">{mistakes.items.map(item => <li key={item.lesson_id}>
+        {mistakes.excluded.resting > 0 ? <p>{mistakes.excluded.resting === 1 ? '1 lesson rests' : `${mistakes.excluded.resting} lessons rest`} until your second test. <AppLink path="/training" onNavigate={onNavigate}>See the resting ideas in Train</AppLink></p> : null}
+        {!mistakes.items.length ? mistakes.excluded.resting > 0 ? null : <p>No mistakes to practise yet. <AppLink path="/games" onNavigate={onNavigate}>Review a game</AppLink></p> : <ul className="puzzles-mistake-list">{mistakes.items.map(item => <li key={item.lesson_id}>
           <strong id={`mistake-name-${item.lesson_id}`}>{mistakeName(skillLabel(item.diagnosis, mistakes.skill_names), item.provisional)}</strong>
           <span><AppLink path={`/games/${encodeURIComponent(item.game_id)}/analysis?ply=${item.ply}`} onNavigate={onNavigate}>Review move {Math.ceil(item.ply / 2)}</AppLink>{item.attempts_remaining === 0 ? ' · No tries left' : ''}</span>
           <Button disabled={pending || item.attempts_remaining === 0} aria-describedby={`mistake-name-${item.lesson_id}`}
