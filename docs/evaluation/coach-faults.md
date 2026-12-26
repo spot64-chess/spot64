@@ -35,22 +35,31 @@ Run `uv run python -m benchmarks.coach_faults.count tuning`. It starts no engine
 
 ### Tuning
 
-| Fault | At the start |
-|---|---:|
-| gets: was there before | 41 of 98 |
-| keeps: wasn't there before | 42 of 80 |
-| gone two half-moves later | 10 of 178 |
-| first place was a tie | 95 of 178 |
-| changes at 1 million | 64 of 228 |
+| Fault | At the start | Material over the whole line |
+|---|---:|---:|
+| gets: was there before | 41 of 98 | 32 of 81 |
+| keeps: wasn't there before | 42 of 80 | 35 of 68 |
+| gone two half-moves later | 10 of 178 | 10 of 149 |
+| first place was a tie | 95 of 178 | 78 of 149 |
+| changes at 1 million | 64 of 228 | 59 of 228 |
 
 ### Check
 
-| Fault | At the start |
-|---|---:|
-| gets: was there before | 36 of 93 |
-| keeps: wasn't there before | 42 of 90 |
-| gone two half-moves later | 11 of 183 |
-| first place was a tie | 97 of 183 |
-| changes at 1 million | 52 of 198 |
+| Fault | At the start | Material over the whole line |
+|---|---:|---:|
+| gets: was there before | 36 of 93 | 29 of 68 |
+| keeps: wasn't there before | 42 of 90 | 33 of 65 |
+| gone two half-moves later | 11 of 183 | 7 of 133 |
+| first place was a tie | 97 of 183 | 67 of 133 |
+| changes at 1 million | 52 of 198 | 52 of 198 |
 
-At the start, each set has 110 lessons with a positional reason. On the 88 earlier mistakes, 65 lessons are the same at 1 million.
+| | Tuning | Check |
+|---|---:|---:|
+| Lessons with a positional reason at the start | 110 of 228 | 110 of 198 |
+| The same, material over the whole line | 89 of 228 | 81 of 198 |
+
+On the 88 earlier mistakes, 65 lessons were the same at 1 million at the start, and 70 with material over the whole line.
+
+## Changes
+
+**Material over the whole line.** The coach looked at the first six half-moves for won or lost material and now looks at ten, and it names every move up to the point where the material is won or lost. It calls material the reason only when the other line hasn't the same after as many moves. The check set was counted twice for this change: the first version compared the ends of the two lines, and its lessons changed more often with a longer search.
