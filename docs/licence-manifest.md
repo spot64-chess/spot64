@@ -10,35 +10,35 @@ The bundled engines, fonts, artwork and data are in the desktop installers and t
 
 ## Software
 
-| Asset | Licence | What you must do | Full text |
-|---|---|---|---|
-| Spot64: the server, web client, desktop app and `packages/chess-lesson-spec` | GPL-3.0-or-later | Keep the notices, pass on the licence and offer the source, with your changes under the same licence | [LICENSE](../LICENSE) |
-| Factor code ported from the Stockfish Evaluation Guide | GPL-3.0 | As for Spot64 | [Notices](../THIRD_PARTY_NOTICES.md#stockfish-evaluation-guide) |
-| Python and the Python packages in `uv.lock` | The licence of each package | Keep the licence files that come with each package | [Docker image](../THIRD_PARTY_NOTICES.md#other-software-in-the-local-docker-image), [desktop app](../THIRD_PARTY_NOTICES.md#other-software-in-the-macos-apple-silicon-app) |
-| JavaScript packages in the web client, from `pnpm-lock.yaml` | The licence of each package | Keep `THIRD_PARTY_LICENSES.md`, which the web build writes | [Notices](../THIRD_PARTY_NOTICES.md#other-software-in-the-local-docker-image) |
-| Rust crates in the desktop app, from `Cargo.lock` | The licence of each crate | Keep `notices/rust-licenses.html`, which the desktop build writes | [Notices](../THIRD_PARTY_NOTICES.md#other-software-in-the-macos-apple-silicon-app) |
-| Debian packages in the Docker image | The licence of each package | Keep `/usr/share/doc/<package>/copyright` | [Notices](../THIRD_PARTY_NOTICES.md#other-software-in-the-local-docker-image) |
+| Asset | Licence | What you must do | Full text | In the component list |
+|---|---|---|---|---|
+| Spot64: the server, web client, desktop app and `packages/chess-lesson-spec` | GPL-3.0-or-later | Keep the notices, pass on the licence and offer the source, with your changes under the same licence | [LICENSE](../LICENSE) | — |
+| Factor code ported from the Stockfish Evaluation Guide | GPL-3.0 | As for Spot64 | [Notices](../THIRD_PARTY_NOTICES.md#stockfish-evaluation-guide) | — |
+| Python and the Python packages in `uv.lock` | The licence of each package | Keep the licence files that come with each package | [Docker image](../THIRD_PARTY_NOTICES.md#other-software-in-the-local-docker-image), [desktop app](../THIRD_PARTY_NOTICES.md#other-software-in-the-macos-apple-silicon-app) | `pkg:pypi/*`, `pkg:generic/cpython@*` |
+| JavaScript packages in the web client, from `pnpm-lock.yaml` | The licence of each package | Keep `THIRD_PARTY_LICENSES.md`, which the web build writes | [Notices](../THIRD_PARTY_NOTICES.md#other-software-in-the-local-docker-image) | `pkg:npm/*` |
+| Rust crates in the desktop app, from `Cargo.lock` | The licence of each crate | Keep `notices/rust-licenses.html`, which the desktop build writes | [Notices](../THIRD_PARTY_NOTICES.md#other-software-in-the-macos-apple-silicon-app) | `pkg:cargo/*` |
+| Debian packages in the Docker image | The licence of each package | Keep `/usr/share/doc/<package>/copyright` | [Notices](../THIRD_PARTY_NOTICES.md#other-software-in-the-local-docker-image) | — |
 
 ## System libraries in the installers
 
-These files come from the operating system's makers, not from this repository. The component list on each release page (`spot64-<version>-<platform>.cdx.json`) names every one with its version.
+These files come from the operating system's makers, not from this repository. The [component list](#component-lists) on each release page names every one with its version.
 
-| Installer | Asset | Licence | What you must do | Full text |
-|---|---|---|---|---|
-| Linux AppImage | Libraries from Ubuntu 22.04 packages, among them GTK, WebKitGTK, GStreamer and GLib | The licence of each package: about half are under the LGPL, most others under MIT, BSD or similar licences | Keep `usr/share/doc/<package>/copyright` in the AppImage. For LGPL and GPL packages, also pass on the licence and the package's source, or say where to get that exact version. Don't stop anyone from replacing an LGPL library | [Notices](../THIRD_PARTY_NOTICES.md#system-libraries-in-the-linux-installers) |
-| Linux AppImage and Debian package | GCC's runtime libraries, `libgcc-s1` and `libstdc++6` | GPL-3.0-or-later with the GCC Runtime Library Exception | Pass on the licence with its exception, and the source or where to get it | [Notices](../THIRD_PARTY_NOTICES.md#system-libraries-in-the-linux-installers) |
-| Windows installer | Microsoft's Universal C Runtime and Visual C++ runtime | Microsoft's terms for distributable code, not a free software licence | Pass them on unchanged, only as part of Spot64 and only for Windows. Keep Microsoft's notices, and pass them on under terms that protect these files at least as much as Microsoft's | [Notices](../THIRD_PARTY_NOTICES.md#microsoft-runtimes-in-the-windows-installer) |
+| Installer | Asset | Licence | What you must do | Full text | In the component list |
+|---|---|---|---|---|---|
+| Linux AppImage | Libraries from Ubuntu 22.04 packages, among them GTK, WebKitGTK, GStreamer and GLib | The licence of each package: about half are under the LGPL, most others under MIT, BSD or similar licences | Keep `usr/share/doc/<package>/copyright` in the AppImage. For LGPL and GPL packages, also pass on the licence and the package's source, or say where to get that exact version. Don't stop anyone from replacing an LGPL library | [Notices](../THIRD_PARTY_NOTICES.md#system-libraries-in-the-linux-installers) | `pkg:deb/ubuntu/*`, `/usr/share/common-licenses/*` |
+| Linux AppImage and Debian package | GCC's runtime libraries, `libgcc-s1` and `libstdc++6` | GPL-3.0-or-later with the GCC Runtime Library Exception | Pass on the licence with its exception, and the source or where to get it | [Notices](../THIRD_PARTY_NOTICES.md#system-libraries-in-the-linux-installers) | `pkg:deb/ubuntu/libgcc-s1@*`, `pkg:deb/ubuntu/libstdc%2B%2B6@*` |
+| Windows installer | Microsoft's Universal C Runtime and Visual C++ runtime | Microsoft's terms for distributable code, not a free software licence | Pass them on unchanged, only as part of Spot64 and only for Windows. Keep Microsoft's notices, and pass them on under terms that protect these files at least as much as Microsoft's | [Notices](../THIRD_PARTY_NOTICES.md#microsoft-runtimes-in-the-windows-installer) | `Microsoft Universal C Runtime`, `Microsoft Visual C++ Redistributable` |
 
 ## Engines
 
 Each engine is a separate program that Spot64 starts. Its source archive and licence sit beside it in the installers and the Docker image; keep them together.
 
-| Program | Asset | Licence | What you must do | Full text |
-|---|---|---|---|---|
-| `stockfish` | Stockfish 18 and its two networks | GPL-3.0-or-later | Pass on the licence and the source archive | [Notices](../THIRD_PARTY_NOTICES.md#stockfish) |
-| `stockfish11` | Stockfish 11 | GPL-3.0-or-later | Pass on the licence and the source archive | [Notices](../THIRD_PARTY_NOTICES.md#stockfish-11-coaching-sidecar) |
-| `caissa` | Caissa 2.0, its network and Fathom | MIT | Keep the copyright and licence notices | [Notices](../THIRD_PARTY_NOTICES.md#caissa) |
-| `arasan` | Arasan 26.1, its network and Fathom | MIT | Keep the copyright and licence notices | [Notices](../THIRD_PARTY_NOTICES.md#arasan) |
+| Program | Asset | Licence | What you must do | Full text | In the component list |
+|---|---|---|---|---|---|
+| `stockfish` | Stockfish 18 and its two networks | GPL-3.0-or-later | Pass on the licence and the source archive | [Notices](../THIRD_PARTY_NOTICES.md#stockfish) | `Stockfish` |
+| `stockfish11` | Stockfish 11 | GPL-3.0-or-later | Pass on the licence and the source archive | [Notices](../THIRD_PARTY_NOTICES.md#stockfish-11-coaching-sidecar) | `Stockfish 11` |
+| `caissa` | Caissa 2.0, its network and Fathom | MIT | Keep the copyright and licence notices | [Notices](../THIRD_PARTY_NOTICES.md#caissa) | `Caissa`, `Fathom` |
+| `arasan` | Arasan 26.1, its network and Fathom | MIT | Keep the copyright and licence notices | [Notices](../THIRD_PARTY_NOTICES.md#arasan) | `Arasan`, `Fathom` |
 
 ## Fonts
 
@@ -106,10 +106,17 @@ These are not in any Spot64 installer or image. The player's own computer downlo
 
 Community lesson packs carry the licence their author wrote in the file. [Maia weights](maia.md) and other engines that a player installs keep their own publishers' terms.
 
+## Component lists
+
+Every release publishes a list of what each desktop installer contains, `spot64-<version>-<platform>.cdx.json`. **In the component list** says which entries a row covers, by package address or name; `*` stands for anything, and a dash means that the asset isn't an entry of its own. Entries for fonts, artwork and endgame tables name their files, which the **Files** column covers. Parts listed inside an entry, such as the libraries in Python, belong to its row. The release stops when a list has an entry that no row covers.
+
+The Linux list also holds the licence texts: each Ubuntu package's copyright file, the full texts that these files point to, and a link to the package's exact source.
+
 ## Adding an asset
 
 1. Check that its licence lets Spot64 ship it and allows commercial use, and keep the licence text beside it.
 2. Add its source, version, checksum and notice to [Third-party notices](../THIRD_PARTY_NOTICES.md), and to the app's licences page (`apps/spot64-web/public/licenses.html`) if the web client serves it.
 3. Add a row here, or extend one. **Files** holds paths from the repository root in backticks, where `*` stands for any part of one name.
+4. If it is a new kind of entry in the component lists, name it under **In the component list**.
 
 `uv run pytest tests/unit/test_licence_manifest.py` names every bundled file without a row, and every row without a file.
