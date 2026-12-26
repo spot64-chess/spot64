@@ -41,9 +41,9 @@ it('names a change only when the numbers show one, with counts and ranges', () =
   expect(within(table).getByRole('row', { name: 'Quiet positions No answers No answers' })).toBeVisible();
 });
 
-it('compares nothing when the second test was skipped', () => {
+it('compares nothing when the second test has no answers', () => {
   render(<BlindTestResultPanel result={{ ...result, trained: none, untrained: none, ideas: [], second: [] }} />);
-  expect(screen.getByText(/You skipped the second test/)).toBeVisible();
+  expect(screen.getByText(/You answered nothing in the second test/)).toBeVisible();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Go through the positions' })).toHaveAttribute('href', '/profile?tests=answers');
 });

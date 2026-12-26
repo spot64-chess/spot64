@@ -38,7 +38,7 @@ export function BlindTestResultPanel({ result, onNavigate }: { result: BlindTest
       <p>{change('Ideas you trained', result.trained)}</p>
       <p>{change('Ideas you didn’t train', result.untrained)}</p>
       <ResultTable caption="Good moves found, with the likely range" rows={rows} />
-    </> : <p>You skipped the second test, so there is nothing to compare. You can still see your answers.</p>}
+    </> : <p>You answered nothing in the second test, so there is nothing to compare. You can still see your answers to the first one.</p>}
     <AppLink className="btn btn--secondary" path={TEST_ANSWERS_ROUTE} onNavigate={onNavigate}>Go through the positions</AppLink>
     {tested ? <Rules>
       <p>The percentages are the likely range. With this many positions, your real share of good moves lies in it 95 times out of 100.</p>
