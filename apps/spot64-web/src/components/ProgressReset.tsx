@@ -38,7 +38,7 @@ export function ProgressReset({ reload = reloadApplication }: { reload?: () => v
     <Panel id="settings-reset" tabIndex={-1} className="settings-reset settings-stack" title="Reset learning progress">
       <p>Reset your practice and progress. You cannot undo this.</p>
       <div className="settings-reset__scope">
-      <p>You lose puzzle and lesson results, ratings, streaks, skills, achievements, review schedules and practice in progress.</p>
+      <p>You lose puzzle and lesson results, ratings, streaks, skills, achievements, review schedules, test answers and practice in progress. Train can offer you the first test again.</p>
       <p>{deleteAllGames ? 'You also lose saved games and analyses.' : 'You keep saved games and analyses.'} Your player, imports, settings and goals stay.</p>
       </div>
       {stage === 'idle' ? (
