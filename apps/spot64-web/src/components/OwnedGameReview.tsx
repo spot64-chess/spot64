@@ -11,12 +11,14 @@ import { useEngine } from './useEngine';
 import { useLineKeys } from './useLineKeys';
 import { analysisIsActive, ApiClient, ApiRequestError } from '../api/client';
 import { analysisStopped } from '../errorWords';
+import { readExperimentalCoach } from '../experimentalCoach';
 import type { AnalysisProgress, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, PositionExplanationClaim, ReviewBand, ReviewExactRead, SentenceEvidence, Visualization } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { ReviewMistakes } from './ReviewMistakes';
 import { ReviewRetry, useReviewRetry } from './ReviewRetry';
 import { ReviewTools } from './ReviewTools';
 import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
+import { CoachLesson } from './CoachLesson';
 import { requestMoveExplanation, ReviewMoveExplanation, type MoveExplanation } from './ReviewMoveExplanation';
 import { reviewTurningPoints } from './turningPoints';
 import { exactResultWords, exactReviewDisagreement, numberedMove, reviewGrade, skillLabel } from '../labels';
@@ -64,7 +66,7 @@ function withBetterMoves(tree: AnalysisTree, review: GameReviewRead): AnalysisTr
     }, current), tree);
 }
 
-type Detail = { response?: MoveExplanation };
+type Detail = { response?: MoveExplanation; coach: boolean };
 
 async function readReviewState(gameId: string, signal: AbortSignal) {
   // A completed status must not be paired with a replay read before the job committed.
@@ -329,7 +331,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   };
   const explainMove = (move: NonNullable<typeof selectedMove>) => {
     clearExample();
-    const pending: Detail = {};
+    const pending: Detail = { coach: readExperimentalCoach() };
     setDetail(pending);
     void requestMoveExplanation(gameId, move).then(response => {
       setDetail(current => current === pending ? { ...pending, response } : current);
@@ -347,6 +349,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       <h4 ref={detailHeading} tabIndex={-1}>Explain my move</h4>
       <Button onClick={closeDetail}>Close</Button>
     </div>
+    {detail.coach && <CoachLesson key={selectedMove.ply} gameId={gameId} move={selectedMove} board={boardFrame}
+      pinnedSentence={preview?.from === selected - 1 ? preview.sentence : undefined}
+      onPreview={(moves, marks, sentence) => setPreview(moves && { id: selected, from: selected - 1, moves, marks, sentence })} />}
     {detail.response
       ? <ReviewMoveExplanation response={detail.response} move={selectedMove} board={boardFrame}
         preview={preview?.id === selected && preview.from === selected - 1 ? preview.moves : null}
