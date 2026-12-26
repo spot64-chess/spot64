@@ -272,6 +272,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/blind-test/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Blind Test Result
+         * @description The two tests side by side, and every answer; null until the second test is over.
+         */
+        get: operations["read_blind_test_result_v1_blind_test_result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/blind-test/tests": {
         parameters: {
             query?: never;
@@ -2199,6 +2219,51 @@ export interface components {
             /** Number */
             number: number;
         };
+        /** BlindAnswerRead */
+        BlindAnswerRead: {
+            /** Accepted */
+            accepted: string[];
+            /** Fen */
+            fen: string;
+            /** Idea */
+            idea: string | null;
+            /** Move */
+            move: string;
+            /** Passed */
+            passed: boolean;
+        };
+        /** BlindComparisonRead */
+        BlindComparisonRead: {
+            /** Change */
+            change: ("more" | "fewer") | null;
+            first: components["schemas"]["BlindCountRead"];
+            second: components["schemas"]["BlindCountRead"];
+        };
+        /** BlindCountRead */
+        BlindCountRead: {
+            /** Answered */
+            answered: number;
+            /** Interval 95 */
+            interval_95: [
+                number,
+                number
+            ] | null;
+            /** Right */
+            right: number;
+        };
+        /** BlindIdeaRead */
+        BlindIdeaRead: {
+            /** Change */
+            change: ("more" | "fewer") | null;
+            /** Code */
+            code: string;
+            first: components["schemas"]["BlindCountRead"];
+            /** Name */
+            name: string;
+            second: components["schemas"]["BlindCountRead"];
+            /** Trained */
+            trained: boolean;
+        };
         /** BlindPositionRead */
         BlindPositionRead: {
             /** Fen */
@@ -2230,12 +2295,29 @@ export interface components {
             current: components["schemas"]["BlindPositionRead"] | null;
             /** Id */
             id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "first" | "second";
             /** Part */
             part: number;
             /** Parts */
             parts: number;
             /** Positions */
             positions: number;
+        };
+        /** BlindTestResultRead */
+        BlindTestResultRead: {
+            /** First */
+            first: components["schemas"]["BlindAnswerRead"][];
+            /** Ideas */
+            ideas: components["schemas"]["BlindIdeaRead"][];
+            safe: components["schemas"]["BlindComparisonRead"];
+            /** Second */
+            second: components["schemas"]["BlindAnswerRead"][];
+            trained: components["schemas"]["BlindComparisonRead"];
+            untrained: components["schemas"]["BlindComparisonRead"];
         };
         /** BlindTestStateRead */
         BlindTestStateRead: {
@@ -7124,6 +7206,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BlindTestStateRead"];
+                };
+            };
+        };
+    };
+    read_blind_test_result_v1_blind_test_result_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindTestResultRead"] | null;
                 };
             };
         };

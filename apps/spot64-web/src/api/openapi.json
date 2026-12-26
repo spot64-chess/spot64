@@ -621,6 +621,168 @@
         "title": "BlindAnswerCreate",
         "type": "object"
       },
+      "BlindAnswerRead": {
+        "properties": {
+          "accepted": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accepted",
+            "type": "array"
+          },
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "idea": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idea"
+          },
+          "move": {
+            "title": "Move",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fen",
+          "move",
+          "passed",
+          "accepted",
+          "idea"
+        ],
+        "title": "BlindAnswerRead",
+        "type": "object"
+      },
+      "BlindComparisonRead": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "enum": [
+                  "more",
+                  "fewer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "first": {
+            "$ref": "#/components/schemas/BlindCountRead"
+          },
+          "second": {
+            "$ref": "#/components/schemas/BlindCountRead"
+          }
+        },
+        "required": [
+          "first",
+          "second",
+          "change"
+        ],
+        "title": "BlindComparisonRead",
+        "type": "object"
+      },
+      "BlindCountRead": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "interval_95": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval 95"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "right",
+          "answered",
+          "interval_95"
+        ],
+        "title": "BlindCountRead",
+        "type": "object"
+      },
+      "BlindIdeaRead": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "enum": [
+                  "more",
+                  "fewer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "first": {
+            "$ref": "#/components/schemas/BlindCountRead"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "second": {
+            "$ref": "#/components/schemas/BlindCountRead"
+          },
+          "trained": {
+            "title": "Trained",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "first",
+          "second",
+          "change",
+          "code",
+          "name",
+          "trained"
+        ],
+        "title": "BlindIdeaRead",
+        "type": "object"
+      },
       "BlindPositionRead": {
         "properties": {
           "fen": {
@@ -700,6 +862,14 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "first",
+              "second"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "part": {
             "title": "Part",
             "type": "integer"
@@ -715,6 +885,7 @@
         },
         "required": [
           "id",
+          "kind",
           "part",
           "parts",
           "positions",
@@ -722,6 +893,50 @@
           "current"
         ],
         "title": "BlindTestRead",
+        "type": "object"
+      },
+      "BlindTestResultRead": {
+        "properties": {
+          "first": {
+            "items": {
+              "$ref": "#/components/schemas/BlindAnswerRead"
+            },
+            "title": "First",
+            "type": "array"
+          },
+          "ideas": {
+            "items": {
+              "$ref": "#/components/schemas/BlindIdeaRead"
+            },
+            "title": "Ideas",
+            "type": "array"
+          },
+          "safe": {
+            "$ref": "#/components/schemas/BlindComparisonRead"
+          },
+          "second": {
+            "items": {
+              "$ref": "#/components/schemas/BlindAnswerRead"
+            },
+            "title": "Second",
+            "type": "array"
+          },
+          "trained": {
+            "$ref": "#/components/schemas/BlindComparisonRead"
+          },
+          "untrained": {
+            "$ref": "#/components/schemas/BlindComparisonRead"
+          }
+        },
+        "required": [
+          "trained",
+          "untrained",
+          "safe",
+          "ideas",
+          "first",
+          "second"
+        ],
+        "title": "BlindTestResultRead",
         "type": "object"
       },
       "BlindTestStateRead": {
@@ -13775,6 +13990,36 @@
           }
         },
         "summary": "Agree To Rest",
+        "tags": [
+          "blind test"
+        ]
+      }
+    },
+    "/v1/blind-test/result": {
+      "get": {
+        "description": "The two tests side by side, and every answer; null until the second test is over.",
+        "operationId": "read_blind_test_result_v1_blind_test_result_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BlindTestResultRead"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Read Blind Test Result V1 Blind Test Result Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Blind Test Result",
         "tags": [
           "blind test"
         ]
