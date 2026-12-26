@@ -90,6 +90,15 @@ describe('the experimental coach in a game review', () => {
     expect(await coach.findByText('Cost: 0.8 pawns.')).toBeVisible();
   });
 
+  it('says at once that the computer is too slow, without asking again by itself', async () => {
+    const explain = answers(() => Promise.reject(new ApiRequestError('This computer needs too long to search for this lesson', 504)));
+    render(<AnalysisScreen gameId="game-1" initialPly={3} />);
+    await reviewTool('Explain my move');
+    const coach = within(await screen.findByRole('region', { name: 'Experimental coach' }));
+    expect(await coach.findByText(/The search took too long on this computer/)).toBeVisible();
+    expect(explain.mock.calls.filter(call => call[2])).toHaveLength(1);
+  });
+
   it('stops asking when the player closes the explanation', async () => {
     const explain = answers(() => Promise.reject(busy()));
     render(<AnalysisScreen gameId="game-1" initialPly={3} />);
