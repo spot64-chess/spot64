@@ -109,6 +109,27 @@ describe('Updates', () => {
     fireEvent.click((await screen.findAllByRole('button', { name }))[0]);
     await waitFor(() => expect(platform[command]).toHaveBeenCalledOnce());
   });
+  it('shows that it is waiting before the first status and while a check runs', async () => {
+    let first = () => {};
+    vi.mocked(platform.subscribeUpdateStatus).mockImplementation(async onStatus => {
+      pushStatus = onStatus;
+      first = () => onStatus({ ...base, state: 'upToDate' });
+      return unlisten;
+    });
+    renderUpdates();
+    const row = within(screen.getByRole('group', { name: 'Updates' }));
+    expect(row.getByRole('status')).toHaveTextContent('Loading your update settings…');
+    expect(row.getByRole('status')).toHaveClass('ui-loading');
+    act(() => first());
+    expect(row.getByRole('status')).toHaveTextContent('Spot64 is up to date.');
+    act(() => pushStatus({ ...base, revision: 1, state: 'checking' }));
+    expect(row.getByRole('status')).toHaveTextContent('Checking for updates…');
+    expect(row.getByRole('status')).toHaveClass('ui-loading');
+    expect(row.getByRole('button', { name: 'Check for updates' })).toBeDisabled();
+    act(() => pushStatus({ ...base, revision: 2, state: 'failed', reason: 'No connection' }));
+    expect(row.getByRole('alert')).toHaveTextContent('No connection');
+    expect(row.queryByRole('status')).not.toBeInTheDocument();
+  });
   it('checks manually', async () => {
     initialStatus = { ...base, lastChecked: 1800000000000, checkAutomatically: false };
     renderUpdates();
