@@ -112,6 +112,14 @@ def fresh_choices(engine: PooledStockfishAdapter) -> Choices:
     return choices
 
 
+async def lesson_lines(
+    engine: PooledStockfishAdapter, board: chess.Board, played: chess.Move
+) -> Lines:
+    """Every line behind a lesson, searched as the app searches them."""
+    lines = await search_lines(fresh_search(engine), board, played, NODES)
+    return replace(lines, choices=await fresh_choices(engine)(board, NODES))
+
+
 async def coach_lesson(manager: EnginePoolManager, fen: str, played: chess.Move) -> Lesson:
     """The lesson for ``played``; ``TimeoutError`` means that the engines are busy."""
     deadline = asyncio.get_running_loop().time() + DEADLINE_S
@@ -120,8 +128,7 @@ async def coach_lesson(manager: EnginePoolManager, fen: str, played: chess.Move)
     try:
         async with manager.on_demand_engine(deadline) as engine:
             searching = True
-            lines = await search_lines(fresh_search(engine), board, played, NODES)
-            lines = replace(lines, choices=await fresh_choices(engine)(board, NODES))
+            lines = await lesson_lines(engine, board, played)
     except TimeoutError:
         if searching:
             raise LessonTooSlowError from None
