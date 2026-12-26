@@ -35,6 +35,13 @@
 .meter-table__bar { flex: 1; min-width: 40px; height: 10px; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .meter-table__bar > span { display: block; height: 100%; background: var(--accent); }
 
+/* The two tests side by side. */
+.test-result__table { margin-bottom: var(--space-4); }
+.test-result__table > caption { padding-bottom: var(--space-2); color: var(--muted); font-size: var(--type-note); text-align: start; }
+.test-result__table tbody th { font-weight: 500; text-align: start; }
+.test-result__table td { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.test-result__range { display: block; color: var(--muted); font-size: var(--type-note); font-weight: 400; }
+
 /* Rules and long records. */
 .study-rules { margin-block: var(--space-3); border-top: 1px solid var(--line); }
 .study-rules > summary { min-height: var(--control); padding-block: var(--space-3); color: var(--muted); font-size: var(--type-note); cursor: pointer; }
