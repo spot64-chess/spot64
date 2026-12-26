@@ -95,6 +95,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The README says how often Spot64 is right about a mistake, with a kind it shows and one it doesn't, and [the measurements](docs/evaluation/engine-gate.md#results) now include the two tactics that failed.
 - **Profile → What you know** groups results by chess idea, with separate figures for game mistakes, first tries at your lessons and first tries at new puzzles, plus links to checked good moves ([user guide](docs/user-guide.md#what-you-know)).
 - For contributors, a [protocol](docs/evaluation/narrator-rerun-protocol.md) fixes fresh studies of the local writing models and voices, with a blind comparison against Spot64's own lesson wording. Nothing has been measured yet.
+- For contributors, the slowest Python tests take less time and check the same things: the Foundations pages are checked in eight parts that share the workers, and recorded games are scored once for each distinct input.
 
 ### Changed
 
