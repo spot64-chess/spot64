@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess lessons to judge</title>
+<style>
+:root { color-scheme: light dark; --bg: #fafaf8; --fg: #1d1d1b; --muted: #5f5f5a; --line: #d9d8d2; --card: #fff; --accent: #1f5fae; }
+@media (prefers-color-scheme: dark) { :root { --bg: #191a1b; --fg: #ecebe7; --muted: #a9a8a2; --line: #3a3b3d; --card: #222426; --accent: #8ab8f2; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 60px; }
+h1 { font-size: 24px; margin: 0 0 8px; }
+h2 { font-size: 16px; margin: 16px 0 4px; }
+p { margin: 0 0 10px; max-width: 70ch; }
+button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+:is(button, input, textarea):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
+.top span { margin-inline-start: auto; }
+.lesson { display: grid; grid-template-columns: minmax(280px, 440px) 1fr; gap: 28px; align-items: start; }
+@media (max-width: 760px) { .lesson { grid-template-columns: 1fr; } }
+svg.board { width: 100%; height: auto; display: block; border-radius: 6px; }
+textarea { width: 100%; min-height: 72px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.moves { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 10px; }
+.moves button { padding: 4px 8px; min-height: 34px; }
+[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.says { font-size: 18px; margin: 0; }
+fieldset { border: 0; padding: 0; margin: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+fieldset label { border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; background: var(--card); cursor: pointer; }
+.muted { color: var(--muted); }
+code { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position: absolute"><!--PIECES--></svg>
+<main>
+<h1>Chess lessons to judge</h1>
+<p>Each position is from a real game, and the move that was played is a mistake. First write why it is a mistake, in a few words. Then the lesson shows, and you judge it. You can't change your own reason after that.</p>
+<div class="top"><button id="back">Back</button><button id="next">Next</button><button id="open">Next open one</button><button id="save">Save answers</button><span id="progress" class="muted" aria-live="polite"></span></div>
+<div class="lesson">
+  <div><div id="board"></div><p class="muted" id="where" style="margin-top: 8px"></p><p class="muted"><code id="fen"></code></p></div>
+  <div>
+    <h2 id="title"></h2>
+    <label for="own">Why is this move a mistake?</label>
+    <textarea id="own"></textarea>
+    <p style="margin-top: 8px"><button id="show">Show the lesson</button></p>
+    <div id="told" hidden>
+      <h2>The lesson</h2>
+      <div id="lesson"></div>
+      <fieldset data-key="true"><legend>Is everything it says true?</legend></fieldset>
+      <fieldset data-key="reason"><legend>Does it give the reason, or one of the main reasons?</legend></fieldset>
+      <fieldset data-key="helps"><legend>Would it help a player rated 600 to 1600?</legend></fieldset>
+      <label for="note">What is wrong or missing (you can leave this empty)</label>
+      <textarea id="note"></textarea>
+    </div>
+  </div>
+</div>
+</main>
+<script>
+const SHEET = /*SHEET*/;
+const STORE = `${SHEET.protocol}:${SHEET.sample}`;
+const CHOICES = { true: ['yes', 'no', "can't tell"], reason: ['yes', 'no'], helps: ['yes', 'no'] };
+const $ = id => document.getElementById(id);
+let answers = {};
+try { answers = JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { answers = {}; }
+let at = 0;
+let shown = null; // a step of a line, or null for the position
+const card = () => SHEET.cards[at];
+const answer = () => answers[card().id] ??= { own: '', shown: false, true: '', reason: '', helps: '', note: '' };
+const done = id => { const a = answers[id]; return Boolean(a?.shown && a.true && a.reason && a.helps); };
+function keep() {
+  try { localStorage.setItem(STORE, JSON.stringify(answers)); } catch { $('progress').textContent = "This browser can't keep your answers. Save them before you close the page."; return; }
+  $('progress').textContent = `${SHEET.cards.filter(c => done(c.id)).length} of ${SHEET.cards.length} answered`;
+}
+function drawBoard() {
+  const { white, after, uci } = card();
+  const position = shown?.fen ?? after, last = shown?.uci ?? uci;
+  const place = square => { const f = square.charCodeAt(0) - 97, r = Number(square[1]) - 1; return white ? [f, 7 - r] : [7 - f, r]; };
+  let out = '<svg class="board" viewBox="0 0 384 384" role="img" aria-label="Chess board">';
+  for (let f = 0; f < 8; f++) for (let r = 0; r < 8; r++) {
+    const square = 'abcdefgh'[f] + (r + 1), [x, y] = place(square);
+    out += `<rect x="${x * 48}" y="${y * 48}" width="48" height="48" fill="${(f + r) % 2 ? '#ecd9b9' : '#ae8461'}"/>`;
+    if (square === last.slice(0, 2) || square === last.slice(2, 4)) out += `<rect x="${x * 48}" y="${y * 48}" width="48" height="48" fill="#f2d24a" opacity=".55"/>`;
+    if (y === 7) out += `<text x="${x * 48 + 40}" y="381" font-size="10" fill="#2b1d10">${square[0]}</text>`;
+    if (x === 0) out += `<text x="2" y="${y * 48 + 11}" font-size="10" fill="#2b1d10">${square[1]}</text>`;
+  }
+  position.split('/').forEach((row, i) => { let f = 0; for (const c of row) { if (Number(c)) { f += Number(c); continue; }
+    const [x, y] = place('abcdefgh'[f] + (8 - i));
+    out += `<use href="#${c === c.toUpperCase() ? 'w' : 'b'}${c.toLowerCase()}" x="${x * 48 + 1}" y="${y * 48 + 1}" width="46" height="46"/>`; f++; } });
+  $('board').innerHTML = out + '</svg>';
+  $('where').textContent = shown ? `After ${shown.san}` : `After the mistake, ${card().san}. The player had ${white ? 'White' : 'Black'}.`;
+}
+function drawLesson() {
+  $('lesson').replaceChildren(...card().lesson.flatMap(sentence => {
+    const text = document.createElement('p');
+    text.className = 'says'; text.textContent = sentence.text;
+    return [text, ...sentence.lines.map(steps => {
+      const line = document.createElement('div'); line.className = 'moves';
+      line.append(...steps.map(step => {
+        const button = document.createElement('button');
+        button.textContent = step.san; button.setAttribute('aria-pressed', String(step === shown));
+        button.onclick = () => { shown = step; drawBoard(); drawLesson(); };
+        return button;
+      }));
+      return line;
+    })];
+  }));
+}
+function draw() {
+  const a = answer();
+  shown = null; drawBoard(); drawLesson();
+  $('title').textContent = `${at + 1}. ${card().san}`;
+  $('fen').textContent = card().fen;
+  $('own').value = a.own; $('own').readOnly = a.shown; $('note').value = a.note;
+  $('show').hidden = a.shown; $('show').disabled = !a.own.trim(); $('told').hidden = !a.shown;
+  for (const field of document.querySelectorAll('fieldset')) for (const input of field.querySelectorAll('input')) input.checked = a[field.dataset.key] === input.value;
+  $('back').disabled = at === 0; $('next').disabled = at === SHEET.cards.length - 1;
+  keep();
+}
+for (const field of document.querySelectorAll('fieldset')) for (const value of CHOICES[field.dataset.key]) {
+  const label = document.createElement('label'), input = document.createElement('input');
+  Object.assign(input, { type: 'radio', name: field.dataset.key, value });
+  input.onchange = () => { answer()[field.dataset.key] = value; keep(); };
+  label.append(input, ` ${value[0].toUpperCase()}${value.slice(1)}`); field.append(label);
+}
+$('own').oninput = () => { answer().own = $('own').value; $('show').disabled = !$('own').value.trim(); keep(); };
+$('note').oninput = () => { answer().note = $('note').value; keep(); };
+$('show').onclick = () => { answer().shown = true; draw(); };
+$('back').onclick = () => { at--; draw(); };
+$('next').onclick = () => { at++; draw(); };
+const openOne = () => { const i = SHEET.cards.findIndex(c => !done(c.id)); if (i >= 0) { at = i; draw(); } return i; };
+$('open').onclick = openOne;
+$('save').onclick = () => {
+  if (openOne() >= 0) { $('progress').textContent += '. The first open one is shown.'; return; }
+  const saved = Object.fromEntries(SHEET.cards.map(c => { const { shown: _, ...rest } = answers[c.id]; return [c.id, rest]; }));
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify({ protocol: SHEET.protocol, sample: SHEET.sample, answers: saved }, null, 1)], { type: 'application/json' }));
+  link.download = 'coach-blind-test-answers.json'; link.click();
+};
+draw();
+</script>
+</body>
+</html>
