@@ -106,6 +106,13 @@ def test_what_both_moves_lead_to_is_not_a_reason() -> None:
     )
 
 
+def test_the_better_move_is_explained_by_what_it_does_itself() -> None:
+    assert (
+        "Rd7 gets you a rook on the seventh rank (d7): "
+        "it attacks the pawns and ties the king to the back rank; Bd6 misses it."
+    ) in _lesson("v3f84qmd").text
+
+
 @pytest.mark.parametrize(
     ("site", "text"),
     [

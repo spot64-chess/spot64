@@ -301,6 +301,16 @@ def _threat(after: chess.Board, line: Line | None) -> str:
     return ""
 
 
+def _ranked(motifs: Iterable[Motif], line: Sequence[chess.Move]) -> tuple[Motif, ...]:
+    """The motifs nearest to the line's first move and its reply first."""
+    touched = {line[0].from_square, *(move.to_square for move in line[:PLIES])}
+    near = (
+        replace(m, rank=-len(touched & {chess.parse_square(s) for s in m.squares.split()}))
+        for m in motifs
+    )
+    return tuple(sorted(near, key=lambda motif: motif.rank))
+
+
 def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
     """The lesson for `played` on `root`."""
     player, best, reply = root.turn, lines.best, lines.reply
@@ -308,18 +318,10 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
     is_best = best_line[0] == played
     score_best, score_played = best.score, -reply.score
     cost = 0 if is_best else score_best - score_played
-    touched = {played.from_square, played.to_square, *(m.to_square for m in reply.moves[:1])}
-
-    def ranked(motifs: Iterable[Motif]) -> tuple[Motif, ...]:
-        """The motifs nearest to the moves first."""
-        near = (
-            replace(m, rank=-len(touched & {chess.parse_square(s) for s in m.squares.split()}))
-            for m in motifs
-        )
-        return tuple(sorted(near, key=lambda motif: motif.rank))
-
-    given = ranked(m for m in _own(root, played_line, best_line, player) if not m.yours)
-    lost = ranked(m for m in _own(root, best_line, played_line, player) if m.yours)
+    given = _ranked(
+        (m for m in _own(root, played_line, best_line, player) if not m.yours), played_line
+    )
+    lost = _ranked((m for m in _own(root, best_line, played_line, player) if m.yours), best_line)
     gain_best = _gain(root, best_line, player)
     gain_played = _gain(root, played_line, player)
     won_line = _proof(root, best_line, player)
