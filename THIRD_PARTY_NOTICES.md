@@ -312,6 +312,21 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **Built web client**: the same dependencies as the container; generated licences accompany the app as `Contents/Resources/notices/WEB_THIRD_PARTY_LICENSES.md`, including bundled font notices.
 - **PyInstaller**: GPL-2.0-or-later with its bootloader distribution exception; its metadata/licence accompanies the frozen server. uv, pnpm, Node, Xcode and make are build tools only. No Maia weights are included.
 
+## System libraries in the Linux installers
+
+- **Which ones**: the component list on each release page, `spot64-<version>-linux-x86_64.cdx.json`, names every Ubuntu 22.04 package with its exact version and licences. In Preview v0.3.18 there are 114. A package marked `spot64:installer` `AppImage` is only in the AppImage. The other two, `libgcc-s1` and `libstdc++6`, are also in the Debian package, beside the frozen server. The Debian package uses the computer's own copy of everything else.
+- **AppImage**: GTK, WebKitGTK, GStreamer, GLib, Cairo, Pango and the libraries they need. About half are under the LGPL (2.0, 2.1 or 3.0, or later), most others under MIT, BSD, Apache-2.0 or similar licences, and a few are GPL or offer it as a choice. The tools that build the AppImage change only where a library looks for other files: each one searches beside itself, and WebKitGTK looks inside the AppImage and not in `/usr`.
+- **GCC runtime**: `libgcc-s1` and `libstdc++6` are GPL-3.0-or-later with the GCC Runtime Library Exception 3.1, https://www.gnu.org/licenses/gcc-exception-3.1.html.
+- **Licence texts**: most packages have theirs in the AppImage, at `usr/share/doc/<package>/copyright`; `Spot64_<version>_amd64.AppImage --appimage-extract` unpacks it. In v0.3.18, 16 packages lack that file, such as `glib-networking` and `libstdc++6`. For those, and for the source, use the next line. The GNU licences that these files name are at https://www.gnu.org/licenses/.
+- **Source**: `https://launchpad.net/ubuntu/jammy/amd64/<package>/<version>`, with the name and version from the component list, leads to the exact Ubuntu source package: the original source, Ubuntu's changes and the copyright file. For example, https://launchpad.net/ubuntu/jammy/amd64/libgtk-3-0/3.24.33-1ubuntu2.2.
+- **Replacing a library**: each one is a separate file. Unpack the AppImage, replace the file under `usr/lib/` and start `AppRun`.
+
+## Microsoft runtimes in the Windows installer
+
+- **Which ones**: `ucrtbase.dll` and the `api-ms-win-*.dll` files (Universal C Runtime), and `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll` and `MSVCP140.dll` (Visual C++ runtime), in `spot64-server/_internal/`. The component list on each release page, `spot64-<version>-windows-x86_64.cdx.json`, gives their versions. The bundled Python and its packages need them.
+- **Licence**: Microsoft's terms for distributable code. The Universal C Runtime is on the [list for the Windows SDK](https://learn.microsoft.com/en-us/legal/windows-sdk/redist) and follows the [Windows SDK licence terms](https://learn.microsoft.com/en-us/legal/windows-sdk/license). The Visual C++ runtime is on the [list for Visual Studio 2022](https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution) and follows the [Visual Studio licence terms](https://visualstudio.microsoft.com/license-terms/vs2022-ga-community/).
+- **What the terms ask**: pass the files on unchanged, only as part of a program that adds something of its own, and only for Windows. Keep Microsoft's copyright and trademark notices. Distributors and players have to accept terms that protect the files at least as much as Microsoft's own.
+
 ## Lichess real-game diagnosis reference
 - **License**: CC0 (public-domain dedication).
 - **Source**: https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst
