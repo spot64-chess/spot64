@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, ApiRequestError } from '../api/client';
 import type { ReviewComparisonRead, SentenceEvidence } from '../api/types';
-import { saveExperimentalCoach } from '../experimentalCoach';
+import { saveCoachTone, saveExperimentalCoach } from '../experimentalCoach';
 import { AnalysisScreen } from './AnalysisScreen';
 import { makeGameReview, reviewComparison } from './review.test-fixtures';
 import { BUSY_RETRY_DELAYS_MS } from './useEngine';
@@ -77,6 +77,16 @@ describe('the experimental coach in a game review', () => {
     fireEvent.click(coach.getAllByRole('button', { name: 'Show on the board' })[0]);
     fireEvent.click(coach.getByRole('button', { name: 'd4' }));
     expect(coach.getByRole('button', { name: 'd4' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('asks for the lesson in the tone the player chose', async () => {
+    saveCoachTone('drama');
+    const explain = answers(() => Promise.resolve(lesson));
+    render(<AnalysisScreen gameId="game-1" initialPly={3} />);
+    await reviewTool('Explain my move');
+    await screen.findByText('After Bc4, Black has a knight in the centre on c6.');
+    expect(explain.mock.calls.find(call => call[2])![2]).toMatchObject({ coach: 'experimental', tone: 'drama' });
+    saveCoachTone('serious');
   });
 
   it('leaves the plain lines when it has nothing to add', async () => {

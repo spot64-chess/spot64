@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { ApiClient, ApiRequestError } from '../api/client';
 import type { GameMoveReviewRead, SentenceEvidence, Visualization } from '../api/types';
+import { readCoachTone } from '../experimentalCoach';
 import { errorNotice } from './ErrorNotice';
 import { ExplanationSentences } from './ExplanationSentences';
 import { Button, LoadingLine } from './Primitives';
@@ -12,7 +13,7 @@ type Lesson = { told: SentenceEvidence[] } | { error: ReactNode };
 async function readLesson(gameId: string, move: GameMoveReviewRead, signal: AbortSignal): Promise<Lesson | undefined> {
   for (let tries = 0; ; tries += 1) {
     try {
-      const read = await ApiClient.explainReviewMove(gameId, move.ply, { coach: 'experimental', signal });
+      const read = await ApiClient.explainReviewMove(gameId, move.ply, { coach: 'experimental', tone: readCoachTone(), signal });
       const current = read?.source_fen === move.source_fen && read.played.moves[0]?.uci === move.move_uci;
       return { told: current ? read.lesson ?? [] : [] };
     } catch (caught) {

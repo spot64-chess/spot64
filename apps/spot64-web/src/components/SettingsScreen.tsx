@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { APPEARANCE_STORAGE_KEY, applyAppearance, readAppearance, type Appearance } from '../appearance';
 import { applyBoardAppearance, BOARD_THEME_OPTIONS, PIECE_SET_OPTIONS, pieceImage, readBoardAppearance, readPieceSlide, saveBoardChoice, savePieceSlide } from '../boardAppearance';
 import { readBoardSounds, saveBoardSounds } from '../boardSounds';
-import { readExperimentalCoach, saveExperimentalCoach } from '../experimentalCoach';
+import { COACH_TONES, readCoachTone, readExperimentalCoach, saveCoachTone, saveExperimentalCoach } from '../experimentalCoach';
 import { readHealthPanel, saveHealthPanel } from '../healthPanel';
 import { NOTATION_SIZES, readNotationStyle, saveNotationStyle, type NotationStyle } from '../notationStyle';
 import { isDesktop, showServerLog } from '../platform';
@@ -67,6 +67,7 @@ function SettingsBoard() {
   const [notation, setNotation] = useState(readNotationStyle);
   const [healthPanel, setHealthPanel] = useState(readHealthPanel);
   const [coach, setCoach] = useState(readExperimentalCoach);
+  const [tone, setTone] = useState(readCoachTone);
   const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(() => new Set());
 
   useEffect(() => { applyBoardAppearance(board); }, [board]);
@@ -150,6 +151,15 @@ function SettingsBoard() {
         saved('coach', saveExperimentalCoach(event.target.checked));
       }} />
     } />
+    {coach && <SettingRow title="Tone of the coach" note={note('coach-tone', 'It changes the words, never the chess.')} control={
+      <select aria-label="Tone of the coach" value={tone} onChange={event => {
+        const chosen = COACH_TONES.find(option => option.value === event.target.value)!.value;
+        setTone(chosen);
+        saved('coach-tone', saveCoachTone(chosen));
+      }}>
+        {COACH_TONES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    } />}
   </Group>;
 }
 
