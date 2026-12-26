@@ -18,12 +18,12 @@ Fewer faults here doesn't prove that the reasons are right. It removes reasons t
 
 ## The two sets
 
-Both hold mistakes from rated games in the open database's file for February 2013, which is in the public domain. Both players are rated 600 to 1600. There is one mistake from each game, drawn by the rule in [`record.py`](../../benchmarks/coach_faults/record.py), and each is stored with the engine lines the coach reads. The engine is Stockfish 18 with one thread and 16 MB of memory, as in the app.
+Both hold mistakes from rated games in the open database's files for January and February 2013, which are in the public domain. Both players are rated 600 to 1600. There is one mistake from each game, drawn by the rule in [`record.py`](../../benchmarks/coach_faults/record.py), and each is stored with the engine lines the coach reads. The engine is Stockfish 18 with one thread and 16 MB of memory, as in the app. Each file starts with its provenance: the archive, the rule, the code and the digests of the engine and its networks.
 
 | Set | Mistakes | From | Use |
 |---|---:|---|---|
-| Tuning | 228 | Games 1 to 142 that meet the rule, and 88 earlier ones from `tests/fixtures/real_games/` | Trying things out, as often as needed |
-| Check | 198 | Games 201 to 403 that meet the rule | Once for each finished change. Never to choose between two versions |
+| Tuning | 228 | February games 1 to 142 that meet the rule, and 88 January games that the port of the coach was checked on | Trying things out, as often as needed |
+| Check | 198 | February games 201 to 403 that meet the rule | Once for each finished change. Never to choose between two versions |
 
 The sets were fixed before any change to how the coach picks its reason. No position from them may appear in the coach's blind test or among lessons that are checked by hand.
 
