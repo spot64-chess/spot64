@@ -2,7 +2,7 @@
 
 Spot64 can show that you solve your own lessons again. It can't yet show whether you find the same idea in a position you have never seen, or avoid the same mistake there. The first test that tried was withdrawn: some of its positions were lost whatever you played, and others had several good answers. This page fixes how the positions for its replacement are chosen and checked.
 
-**Status: the positions are ready, and Spot64's API can give both tests. No screen offers them yet, no player has taken one, and there is no result.**
+**Status: Train offers both tests, and Your progress shows the result. Nobody has reported a result yet.**
 
 ## What the file holds
 
@@ -77,7 +77,7 @@ This compares one engine with itself. It isn't proof: the exact endgame tables c
 
 ## How the first test runs
 
-`/v1/blind-test` opens the test, shows a position, takes an answer and stops. The rules are in [`blind_test.py`](../../src/spot64/learning/blind_test.py).
+Train offers it right before a lesson, so a player without lessons isn't asked yet. `/v1/blind-test` opens the test, shows a position, takes an answer and stops. The rules are in [`blind_test.py`](../../src/spot64/learning/blind_test.py).
 
 **Who gets it.** A player who hasn't trained every idea yet, once. Declining it or stopping early uses it up; only **Reset learning progress** offers it again. Only untrained ideas are in it, because a trained one has no "before". An idea counts as trained once you have:
 
@@ -110,6 +110,18 @@ It asks again about the ideas the first test measured, with one of the two sets 
 You can decline a rest or stop it early. That doesn't use up the test: it is still offered once an idea happens to rest for 21 days.
 
 **When it is offered.** After an agreed rest, once a trained idea has rested for 21 days. Without one, once as many ideas have rested as Spot64 would have asked for. It is given once; declining it or stopping early uses it up.
+
+## How the result is read
+
+**Your progress** shows it once the second test is over, stopped or declined. Before that, no screen shows an answer. [`blind_test_results.py`](../../src/spot64/learning/blind_test_results.py) does the counting.
+
+- **What counts:** only ideas that both tests measured. An answer of the first test counts if you hadn't trained the idea yet, and an answer of the second if you hadn't trained it for 21 days or never had.
+- **Three groups:** ideas you trained between the tests, ideas you didn't train, and safe positions, which the screen calls quiet positions. Safe positions have no rating, so they are never added to the others.
+- **The range** beside each count is the 95% Wilson interval.
+- **A change** is named only when the 95% range of the difference leaves out zero (Newcombe's method 10, for two independent rates). Otherwise the screen says that there isn't enough data. It treats the positions of one player as independent, which they are only roughly.
+- **A single idea** has at most ten positions in a test. The screen shows its counts under **How this works** and names no change.
+
+A change is not proof that training caused it. Ideas you didn't train are the comparison: if they moved as well, something else was at work.
 
 ## What Spot64 saves
 
