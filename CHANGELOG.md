@@ -186,6 +186,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Review, Analysis, blunder guard, **Check moves** and the search in **Your games** show the thin bar while you wait, instead of a sentence such as "Checking your moves…".
 - The bar that shows Spot64 is waiting moves calmly, closing the dialog after you restore an archive opens the restored player, **Your students** opens without loading the app again, a game on a phone starts with the board in view instead of open **Tools**, a puzzle move and its reply both make their sound, a hint says what to look for in a full sentence, and the move field says how to type a move in plain words.
+- For contributors, the Foundations test of the focus after going back from a unit waits for the focus, so it no longer fails at random on a busy machine.
 - For contributors, a lesson that can't use future wording falls back to a sentence that today's lessons offer, also when the engine's reply line is long, so **Show evidence** can find it later. Lessons still show the same wording.
 - For contributors, future wording for hanging-piece lessons now works when the engine's reply line is long: it cites only the captures on that square. Lessons still show the same wording.
 - For contributors, the [blind comparison of lesson wording](docs/evaluation/grounded-wording.md#blind-comparison-of-new-lesson-wording) page says that each round needs a new folder.

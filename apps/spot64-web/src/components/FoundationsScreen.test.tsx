@@ -103,9 +103,10 @@ describe('Foundations screens', () => {
 
   it('moves focus to the path heading when going back from a unit', async () => {
     const { rerender } = render(view('?unit=hanging'));
-    expect(await screen.findByRole('heading', { level: 1, name: unit.title })).toHaveFocus();
+    // The heading appears before the effect that focuses it has to run.
+    await vi.waitFor(() => expect(screen.getByRole('heading', { level: 1, name: unit.title })).toHaveFocus());
     rerender(view(''));
-    expect(await screen.findByRole('heading', { level: 1, name: path.title })).toHaveFocus();
+    await vi.waitFor(() => expect(screen.getByRole('heading', { level: 1, name: path.title })).toHaveFocus());
   });
 
   it('uses the built-in pack pages and navigates in both directions without community warnings', async () => {
