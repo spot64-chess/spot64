@@ -1,9 +1,10 @@
-/* Checks a sample of the screens (20 cases) for WCAG AA contrast (from the pixels, so wood and felt count), keyboard access,
+/* Checks a sample of the screens (25 cases) for WCAG AA contrast (from the pixels, so wood and felt count), keyboard access,
    a visible focus, and reduced motion. Run it from apps/spot64-web:
      pnpm exec playwright test -c tests/design/playwright.config.ts */
 import { expect, test as base, type Page } from '@playwright/test';
 import { movePiece } from '../e2e/board';
 import { addDesignCourse, addExamplePack } from './course';
+import { blindTestScreens, visitBlindTest } from './blindTest';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
 import { asDesktopApp, seed, seedEndgameReview, seedOnlineLookupReview, signIn, type Seed } from './seed';
@@ -211,6 +212,15 @@ test('review online lookup', async ({ page }) => {
   await settle(page);
   expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
 });
+
+for (const screen of blindTestScreens) {
+  test(screen.name, async ({ page }) => {
+    test.slow();
+    await visitBlindTest(page, screen);
+    await settle(page);
+    expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
+  });
+}
 
 for (const screen of foundationsScreens) {
   test(screen.name, async ({ page, data }) => {

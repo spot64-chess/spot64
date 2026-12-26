@@ -84,6 +84,8 @@ export async function seed(request: APIRequestContext): Promise<Seed> {
   const plain = await send<{ id: string }>(request, '/games', player.token, { pgn: GAMES[1][0].replace('"Paris"', '"Paris, replay"'), player_id: player.id, owner_color: 'white' });
   games.push(plain.id);
   await send(request, `/coaches/${coach.id}/students/${player.id}`, player.token);
+  // Train offers the first test once, before a lesson; blindTest.ts has the players who take it.
+  await send(request, '/blind-test/decline', player.token);
   return { player, games, fresh, coach };
 }
 
