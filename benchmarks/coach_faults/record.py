@@ -13,16 +13,19 @@ The rule, fixed before any lesson was read:
 - Games are taken in order until the coach gives ``--positional`` lessons with a positional reason.
 
 Each mistake is searched as the app does, for 300,000 and for 1 million positions.
+
+``--again FILE`` records an earlier set once more instead of drawing a new one: it searches the
+same mistakes, and checks that each game of the archive still gives the same mistake.
 """
 
 import argparse
 import asyncio
 import hashlib
 import io
-import json
 import random
 import subprocess
 from collections.abc import Iterator
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +33,7 @@ import chess
 import chess.pgn
 import zstandard
 
-from benchmarks.coach_faults.stored import DEPTHS, line_record, lines_from, write
+from benchmarks.coach_faults.stored import DEPTHS, line_record, lines_from, read, write
 from benchmarks.factor_calibration.record_positions import config_sha256, engine_manifest
 from benchmarks.stored import refuse_stored
 from spot64.explanations.motifs.lesson import Lines, explain_move
@@ -53,7 +56,7 @@ def _file_sha256(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def rule(skip: int, positional: int) -> dict[str, Any]:
+def rule(skip: int, positional: int | None) -> dict[str, Any]:
     """What decides which mistakes a set holds, apart from the code and the engine."""
     return {
         "ratings": [600, 1600],
@@ -65,10 +68,11 @@ def rule(skip: int, positional: int) -> dict[str, Any]:
 
 
 def provenance(archive: Path, identity: dict[str, Any], chosen: dict[str, Any]) -> dict[str, Any]:
+    if _git("status", "--porcelain", "--", "src", "benchmarks"):
+        raise SystemExit("src or benchmarks has uncommitted changes; record from a clean tree")
     options = identity.get("options") or {}
     return {
         "commit": _git("rev-parse", "HEAD"),
-        "dirty": bool(_git("status", "--porcelain", "--", "src", "benchmarks")),
         "script_sha256": _file_sha256(Path(__file__)),
         "archive": {"name": archive.name, "sha256": _file_sha256(archive)},
         "rule": chosen,
@@ -144,49 +148,85 @@ def is_positional(entry: dict[str, Any]) -> bool:
     return explain_move(chess.Board(entry["fen"]), move, lines).kind == "positional"
 
 
+async def new_set(
+    pool: EnginePool, source: Iterator[chess.pgn.Game], positional: int, jobs: int
+) -> tuple[int, list[dict[str, Any]]]:
+    """How many games were used, and their mistakes."""
+    entries: list[dict[str, Any]] = []
+    used, wanted = 0, positional
+    while wanted > 0:
+        batch = list(islice(source, jobs * 2))
+        if not batch:
+            raise SystemExit("The archive has too few games")
+        for entry in await asyncio.gather(*(next_mistake(pool, game) for game in batch)):
+            if wanted <= 0:
+                break
+            used += 1
+            if entry is not None:
+                entries.append(entry)
+                wanted -= is_positional(entry)
+        print(f"{used} games, {len(entries)} mistakes, {wanted} positional to go", flush=True)
+    return used, entries
+
+
+async def same_set(
+    pool: EnginePool, source: Iterator[chess.pgn.Game], entries: list[dict[str, Any]]
+) -> tuple[int, list[dict[str, Any]]]:
+    """How many of the mistakes were drawn again from the archive, and all of them searched anew."""
+    expected = {entry["site"]: (entry["fen"], entry["move"]) for entry in entries}
+    last = entries[-1]["site"]
+
+    async def check(game: chess.pgn.Game) -> None:
+        site = game.headers["Site"]
+        if await mistake(pool, game) != expected[site]:
+            raise SystemExit(f"{site} gives another mistake now")
+
+    checks = []
+    for game in source:
+        if game.headers["Site"] in expected:
+            checks.append(check(game))
+        if game.headers["Site"] == last:
+            break
+    await asyncio.gather(*checks)
+    print(f"{len(checks)} mistakes drawn again", flush=True)
+    found = await asyncio.gather(
+        *(searched(pool, entry["site"], entry["fen"], entry["move"]) for entry in entries)
+    )
+    return len(checks), list(found)
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--skip", type=int, default=0, help="qualifying games to leave out")
-    parser.add_argument("--positional", type=int, required=True)
-    parser.add_argument("--first", type=Path, help="mistakes that start the set, as JSON")
+    what = parser.add_mutually_exclusive_group(required=True)
+    what.add_argument("--positional", type=int, help="draw until this many positional lessons")
+    what.add_argument("--again", type=Path, help="an earlier set to record once more")
     parser.add_argument("--engine", required=True)
     parser.add_argument("--jobs", type=int, default=8)
     parser.add_argument("--out", type=Path, required=True)
     options = parser.parse_args()
     refuse_stored(options.out)
     pool = EnginePool(EngineConfig(binary_path=options.engine), options.jobs)
-    entries: list[dict[str, Any]] = []
+    source = games(options.archive)
     try:
         async with pool.acquire() as adapter:
             identity = await adapter.analysis_identity()
-        header = provenance(options.archive, identity, rule(options.skip, options.positional))
-        if options.first:
-            first = json.loads(options.first.read_text(encoding="utf-8"))
-            entries += await asyncio.gather(
-                *(searched(pool, item.get("site", ""), item["fen"], item["move"]) for item in first)
+        if options.again:
+            header = provenance(options.archive, identity, rule(options.skip, None))
+            header["again"] = {
+                "name": options.again.name,
+                "sha256": _file_sha256(options.again),
+            }
+            header["drawn_again"], entries = await same_set(pool, source, read(options.again))
+        else:
+            header = provenance(options.archive, identity, rule(options.skip, options.positional))
+            header["games"], entries = await new_set(
+                pool, islice(source, options.skip, None), options.positional, options.jobs
             )
-        wanted = options.positional - sum(map(is_positional, entries))
-        source = games(options.archive)
-        used = 0
-        for _ in range(options.skip):
-            next(source)
-        while wanted > 0:
-            batch = [game for game, _ in zip(source, range(options.jobs * 2), strict=False)]
-            found = await asyncio.gather(*(next_mistake(pool, game) for game in batch))
-            for entry in found:
-                if wanted <= 0:
-                    break
-                used += 1
-                if entry is not None:
-                    entries.append(entry)
-                    wanted -= is_positional(entry)
-            print(f"{used} games, {len(entries)} mistakes, {wanted} positional to go", flush=True)
     finally:
         await pool.close()
-    header["games"] = [options.skip + 1, options.skip + used]
     write(options.out, header, entries)
-    print(f"{options.out}: qualifying games {options.skip + 1} to {options.skip + used}")
 
 
 if __name__ == "__main__":
