@@ -21,6 +21,7 @@ import { PROPER_NAMES } from '../../src/labels';
 import { addDesignCourse } from './course';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
+import { boardTool } from '../e2e/game-analysis';
 import { asDesktopApp, seed, seedEndgameReview, seedOnlineLookupReview, signIn, type Player, type Seed } from './seed';
 
 const test = base.extend<object, { data: Seed }>({
@@ -130,6 +131,14 @@ const SCREENS: Screen[] = [
     await openReviewRetry(page);
     await page.getByRole('button', { name: 'Show answer' }).click();
     await expect(page.getByTestId('mistake').getByRole('button', { name: 'See why' })).toBeVisible();
+  } },
+  { name: 'review experimental coach', path: data => `/games/${data.games[0]}/analysis?ply=25`, board: true, open: async page => {
+    await page.evaluate(() => localStorage.setItem('spot64-experimental-coach', 'true'));
+    await page.reload();
+    await boardTool(page, 'Review', 'Explain my move');
+    // Its own search can wait for the engine first.
+    await expect(page.getByRole('region', { name: 'Experimental coach' }).getByRole('button', { name: 'Show on the board' }).first())
+      .toBeVisible({ timeout: 60_000 });
   } },
   { name: 'analysis', path: () => '/analysis', board: true },
   { name: 'import', path: () => '/import' },
