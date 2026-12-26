@@ -155,7 +155,7 @@ def test_a_response_says_nothing_about_the_idea_the_position_or_the_result(
     client: TestClient, headers: dict[str, str]
 ) -> None:
     test = _open(client, headers)
-    keys = {"id", "part", "parts", "positions", "answered", "current"}
+    keys = {"id", "kind", "part", "parts", "positions", "answered", "current"}
     assert set(test) == keys and set(test["current"]) == {"number", "fen"}
     states = [_answer(client, headers, test, right=True)]
     states.append(_answer(client, headers, states[0]["test"], right=False))

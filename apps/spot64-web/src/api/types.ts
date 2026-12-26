@@ -362,3 +362,19 @@ export type BotChoice = Schemas['BotChoice'];
 export type PlayerProfileUpdate = Schemas['PlayerProfileUpdate'];
 
 export type PlayerCreateResponse = Schemas['PlayerCreateResponse'];
+
+export type BlindTestState = Schemas['BlindTestStateRead'];
+
+export type BlindTestRest = Schemas['BlindRestRead'];
+
+export type BlindTestPart = Schemas['BlindTestRead'];
+
+export type BlindTestResult = Schemas['BlindTestResultRead'];
+
+export type BlindTestComparison = Schemas['BlindComparisonRead'];
+
+export type BlindTestCount = Schemas['BlindCountRead'];
+
+export type BlindTestAnswer = Schemas['BlindAnswerRead'];
+
+export type BlindAnswerCreate = Schemas['BlindAnswerCreate'];

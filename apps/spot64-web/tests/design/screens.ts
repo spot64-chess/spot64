@@ -10,6 +10,7 @@ import { Chess } from 'chess.js';
 import { attemptMovePiece, movePiece } from '../e2e/board';
 import { boardTool } from '../e2e/game-analysis';
 import { addDesignCourse, addExamplePack } from './course';
+import { blindTestScreens, visitBlindTest } from './blindTest';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { photograph, settle } from './photo';
 import { asDesktopApp, seed, seedEndgameReview, signIn, type Seed } from './seed';
@@ -363,6 +364,13 @@ test.describe('training and puzzles', () => {
     await photograph(page, info, 'puzzles-mistake-answer');
   });
 });
+
+for (const screen of blindTestScreens) {
+  test(screen.name, async ({ page }, info) => {
+    await visitBlindTest(page, screen);
+    await photograph(page, info, screen.name);
+  });
+}
 
 test('foundations pictures', async ({ page, data }, info) => {
   test.setTimeout(FOUNDATIONS_TEST_MS);

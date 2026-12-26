@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BlindTestApi } from '../api/blindTest';
 import { ApiClient } from '../api/client';
 import type * as ClientModule from '../api/client';
 import type { PatternsReport } from '../api/types';
@@ -26,6 +27,7 @@ const sparse: PatternsReport = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.spyOn(BlindTestApi, 'result').mockResolvedValue(null);
   vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(insightsFixture);
   vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue(strengthFixture);
   vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue(sparse);

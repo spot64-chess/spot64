@@ -690,7 +690,7 @@ The generated API reference at `http://127.0.0.1:8001/docs` documents browser/so
 
 ### Reset learning progress
 
-Open **Settings → You → Start over** to start fresh without deleting your account, imported libraries or settings. Reset clears puzzle and lesson results, learning ratings and strength estimates, streaks, mastery, achievements and review schedules, including active learning sessions. Configured goals are kept. By default, saved games and analyses are also kept. To remove them as part of the reset, tick **Also delete all saved games and analyses** (off by default). The confirmation lists whether games will be deleted and requires the exact phrase **RESET PROGRESS** before the permanent reset button becomes available.
+Open **Settings → You → Start over** to start fresh without deleting your account, imported libraries or settings. Reset clears puzzle and lesson results, learning ratings and strength estimates, streaks, mastery, achievements, review schedules and the answers of your [blind tests](evaluation/transfer-probes.md), including active learning sessions. Train can then offer the first test again. Configured goals are kept. By default, saved games and analyses are also kept. To remove them as part of the reset, tick **Also delete all saved games and analyses** (off by default). The confirmation lists whether games will be deleted and requires the exact phrase **RESET PROGRESS** before the permanent reset button becomes available.
 
 Reset cannot be undone. After success, choose **Continue and reload** to load fresh state; reload other open Spot64 tabs too.
 

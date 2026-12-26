@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Train offers a test with new positions before your first lesson, and a second one after you have trained and rested some ideas. **Your progress** then shows both side by side with their likely ranges, and every answer ([user guide](docs/user-guide.md#test-what-changed)).
 - For contributors, `/v1/blind-test` says when the lessons on resting ideas come back if that is before the second test can open, and **Your mistakes** counts only lessons that will come back as resting ([how the rest works](docs/evaluation/transfer-probes.md#how-the-second-test-runs)). No screen offers the test yet.
 - For contributors, `/v1/blind-test` also gives the second blind transfer test, at least 21 days after the last training on an idea. Before it, a player can agree to pause the lessons on at most half of their ideas ([how it runs](docs/evaluation/transfer-probes.md#how-the-second-test-runs)). No screen offers it yet.
 - For contributors, `/v1/blind-test` gives and grades the first blind transfer test: up to 80 positions about mistakes you haven't trained yet, without a hint or a verdict ([how it runs](docs/evaluation/transfer-probes.md#how-the-first-test-runs)). No screen offers it yet. Puzzles no longer offer the positions it uses.

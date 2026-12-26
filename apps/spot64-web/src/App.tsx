@@ -429,7 +429,7 @@ function App() {
       screen = <PuzzlesScreen key={search} onNavigate={navigate} />;
       break;
     case '/profile':
-      screen = <ProfileScreen onNavigate={navigate} />;
+      screen = <ProfileScreen search={search} onNavigate={navigate} />;
       break;
     case '/coach':
       screen = <CoachDashboardScreen studentId={new URLSearchParams(search).get('student')} onNavigate={navigate} />;
