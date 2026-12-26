@@ -120,6 +120,8 @@ function recoveryAdvice(error: unknown): string {
     advice = 'Check the information you entered and try again.';
   } else if (request?.status === 401 || request?.status === 403) {
     advice = 'Check that you are using the right player profile and try again.';
+  } else if (request?.status === 504) {
+    advice = 'The search took too long on this computer. Close other programs, then try again.';
   } else if (request && typeof request.status === 'number' && request.status >= 500) {
     advice = 'Try again in a moment.';
   } else if (request?.status === 0) {

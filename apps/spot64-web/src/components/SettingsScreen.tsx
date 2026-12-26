@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { APPEARANCE_STORAGE_KEY, applyAppearance, readAppearance, type Appearance } from '../appearance';
 import { applyBoardAppearance, BOARD_THEME_OPTIONS, PIECE_SET_OPTIONS, pieceImage, readBoardAppearance, readPieceSlide, saveBoardChoice, savePieceSlide } from '../boardAppearance';
 import { readBoardSounds, saveBoardSounds } from '../boardSounds';
+import { readExperimentalCoach, saveExperimentalCoach } from '../experimentalCoach';
 import { readHealthPanel, saveHealthPanel } from '../healthPanel';
 import { NOTATION_SIZES, readNotationStyle, saveNotationStyle, type NotationStyle } from '../notationStyle';
 import { isDesktop, showServerLog } from '../platform';
@@ -65,6 +66,7 @@ function SettingsBoard() {
   const [slide, setSlide] = useState(readPieceSlide);
   const [notation, setNotation] = useState(readNotationStyle);
   const [healthPanel, setHealthPanel] = useState(readHealthPanel);
+  const [coach, setCoach] = useState(readExperimentalCoach);
   const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(() => new Set());
 
   useEffect(() => { applyBoardAppearance(board); }, [board]);
@@ -141,6 +143,12 @@ function SettingsBoard() {
         setHealthPanel(event.target.checked);
         saved('health', saveHealthPanel(event.target.checked));
       }} data-testid="health-panel-setting" />
+    } />
+    <SettingRow id="settings-experimental-coach" title="Experimental coach" note={note('coach', 'In Review, Explain my move also shows why a new coach thinks your move was wrong. It can be mistaken.')} control={
+      <input type="checkbox" aria-label="Experimental coach" checked={coach} onChange={event => {
+        setCoach(event.target.checked);
+        saved('coach', saveExperimentalCoach(event.target.checked));
+      }} />
     } />
   </Group>;
 }

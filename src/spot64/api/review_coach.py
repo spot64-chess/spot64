@@ -5,7 +5,7 @@ import chess.engine
 from fastapi import HTTPException
 
 from spot64.explanations.motifs.lesson import MATE, Lesson
-from spot64.explanations.motifs.search import NODES, coach_lesson
+from spot64.explanations.motifs.search import NODES, LessonTooSlowError, coach_lesson
 from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.providers.stockfish.pool import EnginePoolManager
 
@@ -42,6 +42,11 @@ async def read_coach_lesson(
     except TimeoutError:
         raise HTTPException(
             status_code=503, detail="Analysis capacity is busy; try again shortly"
+        ) from None
+    except LessonTooSlowError:
+        # Not a 503: asking again would only take as long again.
+        raise HTTPException(
+            status_code=504, detail="This computer needs too long to search for this lesson"
         ) from None
     except (ValueError, chess.engine.EngineError, OSError):
         raise HTTPException(

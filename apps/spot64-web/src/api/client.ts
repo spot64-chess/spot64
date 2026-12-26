@@ -692,9 +692,11 @@ export class ApiClient {
     return await response.json() as GameReviewRead;
   }
 
-  static async explainReviewMove(gameId: string, ply: number): Promise<ReviewComparisonRead | null> {
+  /** `experimental` asks the new coach, whose own search takes a few seconds. */
+  static async explainReviewMove(gameId: string, ply: number, options?: { coach: 'experimental'; signal: AbortSignal }): Promise<ReviewComparisonRead | null> {
     const response = await apiFetch(`${apiBase()}/games/${encodeURIComponent(gameId)}/review/${ply}/explanation`, {
-      method: 'POST', headers: getActivePlayerAuthorizationHeader(),
+      method: 'POST', headers: { ...getActivePlayerAuthorizationHeader(), ...(options && { 'Content-Type': 'application/json' }) },
+      ...(options && { body: JSON.stringify({ coach: options.coach }), signal: options.signal }),
     });
     if (!response.ok) throw await requestFailure(response, 'explain this move');
     return await response.json() as ReviewComparisonRead | null;

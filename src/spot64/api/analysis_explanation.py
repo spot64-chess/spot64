@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Coroutine, Iterator, Sequence
 from contextlib import contextmanager
+from functools import partial
 from typing import Any, Literal
 
 import chess
@@ -97,18 +98,23 @@ class ExplanationCalls:
         self._latest[player_id] = ticket
         running = self._running.pop(player_id, None)
         if running is not None:
-            running.cancel()
+            # It stays listed until it has stopped: every newer request waits for it.
             self._stopping[player_id] = running
+            running.add_done_callback(partial(self._stopped, player_id))
+            running.cancel()
         try:
             yield ticket
         finally:
             if self._latest.get(player_id) is ticket:
                 del self._latest[player_id]
-                self._stopping.pop(player_id, None)
+
+    def _stopped(self, player_id: str, call: asyncio.Task[Any]) -> None:
+        if self._stopping.get(player_id) is call:
+            del self._stopping[player_id]
 
     async def run[T](self, player_id: str, ticket: object, work: Coroutine[Any, Any, T]) -> T:
         """Run ``work`` as the player's call; 409 once a newer request claims."""
-        stopping = self._stopping.pop(player_id, None)
+        stopping = self._stopping.get(player_id)
         if stopping is not None:
             await asyncio.wait({stopping})
         if self._latest.get(player_id) is not ticket:

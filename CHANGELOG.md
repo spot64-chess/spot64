@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Settings → Board → Experimental coach** turns on a new coach by Sydney Lewis. **Explain my move** in a game review then also says what the move costs, what to play instead and why, and shows it on the board. It is off by default, and it can name the wrong reason ([user guide](docs/user-guide.md#experimental-coach)).
 - For contributors, the review explanation endpoint can answer with a new experimental coach by Sydney Lewis: it says what a mistake costs, what to play instead and why ([how it works](docs/system-design.md#owned-learning-loop)). No screen offers it yet.
 - For contributors, the rules that find 115 positional and 128 tactical motifs on a board and in a line of moves, by Sydney Lewis. They will drive the new experimental coach; no part of the app uses them yet.
 - For contributors, `/v1/blind-test` says when the lessons on resting ideas come back if that is before the second test can open, and **Your mistakes** counts only lessons that will come back as resting ([how the rest works](docs/evaluation/transfer-probes.md#how-the-second-test-runs)). No screen offers the test yet.

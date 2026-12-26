@@ -13,13 +13,18 @@ from dataclasses import replace
 import chess
 
 from spot64.explanations.motifs.lesson import Lesson, Line, explain_move, threat_board
-from spot64.providers.stockfish.pool import EnginePoolManager
+from spot64.providers.stockfish.pool import EnginePoolManager, PooledStockfishAdapter
 
 NODES = 300_000
 THREAT_NODES = NODES // 3
 LINE_LENGTH = 10  # half-moves
 # Wall deadline for one lesson. Reaching it is an error, never a shorter search.
 DEADLINE_S = 60.0
+
+
+class LessonTooSlowError(Exception):
+    """The engine was free, but this computer didn't finish the searches by the deadline."""
+
 
 type Search = Callable[[chess.Board, int], Awaitable[Line]]
 
@@ -66,15 +71,27 @@ async def searched_lesson(search: Search, board: chess.Board, played: chess.Move
     )
 
 
+def fresh_search(engine: PooledStockfishAdapter) -> Search:
+    """Each search starts a new game, so nothing from the one before it can change it."""
+
+    async def search(board: chess.Board, nodes: int) -> Line:
+        await engine.reset()
+        (found, *_) = (await engine.analyze_position(board, nodes=nodes)).lines()
+        moves = tuple(chess.Move.from_uci(uci) for uci in found.pv)
+        return Line(moves, cp=found.score_cp, mate=found.score_mate)
+
+    return search
+
+
 async def coach_lesson(manager: EnginePoolManager, fen: str, played: chess.Move) -> Lesson:
-    """The lesson for ``played``, or ``TimeoutError`` when the engines are busy."""
+    """The lesson for ``played``; ``TimeoutError`` means that the engines are busy."""
     deadline = asyncio.get_running_loop().time() + DEADLINE_S
-    async with manager.on_demand_engine(deadline) as engine:
-
-        async def search(board: chess.Board, nodes: int) -> Line:
-            await engine.reset()
-            (found, *_) = (await engine.analyze_position(board, nodes=nodes)).lines()
-            moves = tuple(chess.Move.from_uci(uci) for uci in found.pv)
-            return Line(moves, cp=found.score_cp, mate=found.score_mate)
-
-        return await searched_lesson(search, chess.Board(fen), played)
+    searching = False
+    try:
+        async with manager.on_demand_engine(deadline) as engine:
+            searching = True
+            return await searched_lesson(fresh_search(engine), chess.Board(fen), played)
+    except TimeoutError:
+        if searching:
+            raise LessonTooSlowError from None
+        raise
