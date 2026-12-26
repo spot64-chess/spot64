@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import random
 from collections.abc import Mapping
+from itertools import islice
 from typing import Any
 
 import chess
@@ -606,27 +607,40 @@ def _render_each_slot(
     return " ".join(rendered)
 
 
-def test_slots_render_and_raw_san_is_rejected_on_3000_fuzzed_positions() -> None:
+_FUZZ_SAMPLE_SIZE = 3000
+_FUZZ_BATCH_SIZE = 375
+
+
+@pytest.fixture(scope="module")
+def fuzzed_positions() -> list[tuple[Diagnosis, Evidence, str]]:
+    # Keep the exact sequence from one RNG, whichever batches a worker runs.
     rng = random.Random(386)
-    checked = 0
-    while checked < 3000:
-        fuzzed = _fuzzed_position(rng)
-        if fuzzed is None:
-            continue
-        diagnosis, evidence, fen = fuzzed
+    positions = []
+    while len(positions) < _FUZZ_SAMPLE_SIZE:
+        if (position := _fuzzed_position(rng)) is not None:
+            positions.append(position)
+    return positions
+
+
+@pytest.mark.parametrize("start", range(0, _FUZZ_SAMPLE_SIZE, _FUZZ_BATCH_SIZE))
+def test_slots_render_and_raw_san_is_rejected_on_3000_fuzzed_positions(
+    fuzzed_positions: list[tuple[Diagnosis, Evidence, str]], start: int
+) -> None:
+    for diagnosis, evidence, fen in islice(fuzzed_positions, start, start + _FUZZ_BATCH_SIZE):
         facts = build_narrator_facts(diagnosis, [evidence], fen)
-        catalogue = lesson_slot_catalogue(fact_sheet_from_lesson(facts))
+        sheet = fact_sheet_from_lesson(facts)
+        catalogue = lesson_slot_catalogue(sheet)
         slots = catalogue.slots_for("ev_fuzz")
-        context = assembly._grounding_context(fact_sheet_from_lesson(facts), [evidence], fen)
+        context = assembly._grounding_context(sheet, [evidence], fen)
         rendered = _render_each_slot(context, "ev_fuzz", slots)
         assert "{" not in rendered and "}" not in rendered
+        rendered_lower = rendered.lower()
         for slot in slots.values():
             assert slot.value
-            assert slot.value.lower() in rendered.lower()
+            assert slot.value.lower() in rendered_lower
         assert _reason(f"{slots['played'].value} was the mistake.", context) == (
             "chess_token_outside_slot"
         )
-        checked += 1
 
 
 # --- Analysis Board ------------------------------------------------------------------
