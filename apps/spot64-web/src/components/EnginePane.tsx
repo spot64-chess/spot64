@@ -94,7 +94,7 @@ export function EnginePane({ engine, title, fen, onPlay, onPreview, selectedClai
   return <section className="analysis-engine" data-testid="multipv-lines" aria-label="Engine evaluation" aria-busy={evaluation.state === 'loading'}>
     <header className="analysis-engine__header">
       {title ?? <h3>Engine<span className="visually-hidden"> evaluation</span></h3>}
-      {title === undefined && <p className="meta">{depth ? `Depth ${depth}` : evaluation.state === 'loading' ? 'Thinking…' : ''}</p>}
+      {title === undefined && <p className="meta">{depth ? `Depth ${depth}` : ''}</p>}
       {lines.length > 0 && <Button onClick={() => { onPreview(null); void engine.explain(); }} disabled={explanation.state === 'loading'}>
         {explanation.state === 'ready' ? 'Explain lines again' : 'Explain lines'}
       </Button>}
@@ -106,7 +106,7 @@ export function EnginePane({ engine, title, fen, onPlay, onPreview, selectedClai
     <p className="visually-hidden">White perspective: positive favours White; negative favours Black. M means mate.</p>
     <p id={keysHint} className="visually-hidden">The left and right arrow keys move along a line.</p>
     <div className="analysis-engine__body">
-      {evaluation.state === 'loading' && <p role="status" className="analysis-engine__note">Analysing this position…</p>}
+      {evaluation.state === 'loading' && <LoadingLine>Analysing this position…</LoadingLine>}
       {evaluation.state === 'error' && <div className="analysis-engine__error">
         <p role="alert">{evaluation.busy ? 'The engine is still busy or unavailable. ' : ''}{evaluation.message}</p>
         {evaluation.retryable && <Button onClick={engine.retry}>Retry</Button>}

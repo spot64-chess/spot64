@@ -312,7 +312,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const movesChecked = review || progress ? `${progress?.moves.length ?? 0} of ${progress?.moves_total ?? lastPly} moves checked` : undefined;
   const progressLine = active && <div className="review-progress" data-testid="analysis-in-progress">
     <progress aria-label="Analysis progress" aria-valuetext={queued ? undefined : movesChecked} max={1} value={queued ? 0 : progress?.share ?? 0} />
-        {queued ? showWaiting && !connectionError && <p role="status">Waiting to check your moves…</p>
+        {queued ? showWaiting && !connectionError && <p role="status" className="visually-hidden">Waiting to check your moves…</p>
       : movesChecked && <p>{movesChecked}</p>}
   </div>;
 

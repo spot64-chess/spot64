@@ -1496,7 +1496,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
           (sessionPlayerColor(session) !== undefined && chessRef.current.turn() !==
             (sessionPlayerColor(session) === 'white' ? 'w' : 'b')) ||
           queuedMoveNeedsRefreshRef.current.has(session.id)} />
-            {assistance?.mode === 'guard' && (assistance.pending ? <p role="status">Checking your move…</p>
+            {assistance?.mode === 'guard' && (assistance.pending ? <LoadingLine>Checking your move…</LoadingLine>
               : <PlayGuardWarning assistance={assistance} moveNumber={moveNumber} guardCancel={guardCancel}
                 blocked={assistanceBlocked} onPlay={commitProtectedMove} onCancel={() => {
                   clearAssistance();
