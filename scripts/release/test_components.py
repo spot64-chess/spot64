@@ -241,10 +241,17 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "Files: *\nLicense: GPL-3+ with GCC exception\n\nFiles: doc/*\nLicense: GFDL-1.2\n\n"
         "License: GPL-3+ with GCC exception\n text\n",
     )
-    write(system / "doc" / "libwebkit2gtk-4.1-0" / "copyright", "Free-form copyright text\n")
-    write(system / "os-release", 'ID=ubuntu\nVERSION_ID="22.04"\n')
+    write(
+        system / "doc" / "libwebkit2gtk-4.1-0" / "copyright",
+        "Free-form copyright text, see /usr/share/common-licenses/LGPL-2.\n"
+        "Also /usr/share/common-licenses/LGPL-2 and /usr/share/common-licenses/Gone-1.0.\n",
+    )
+    write(system / "common-licenses" / "LGPL-2", "GNU LIBRARY GENERAL PUBLIC LICENSE\n")
+    write(system / "common-licenses" / "BSD", "Named by no package\n")
+    write(system / "os-release", 'ID=ubuntu\nVERSION_ID="22.04"\nVERSION_CODENAME=jammy\n')
     monkeypatch.setattr(components, "DPKG", system)
     monkeypatch.setattr(components, "DOCS", system / "doc")
+    monkeypatch.setattr(components, "COMMON_LICENCES", system / "common-licenses")
     monkeypatch.setattr(components, "OS_RELEASE", system / "os-release")
     repository = tmp_path / "repo"
     write(repository / "Dockerfile", "FROM scratch\n")
@@ -487,25 +494,43 @@ def test_linux_lists_the_system_libraries_each_installer_bundles(root: Path) -> 
         "pkg:deb/ubuntu/libstdc%2B%2B6@12.3.0-1ubuntu1~22.04?arch=amd64&distro=ubuntu-22.04"
     )
     assert runtime["version"] == "12.3.0-1ubuntu1~22.04"
-    assert runtime["licenses"] == [
+    *names, own = runtime["licenses"]
+    assert names == [
         {"license": {"name": "GPL-3+ with GCC exception"}},
         {"license": {"name": "GFDL-1.2"}},
     ]
+    assert own["license"]["name"] == f"{components.DOCS}/libstdc++6/copyright in ubuntu 22.04"
+    assert own["license"]["text"]["content"].startswith("Format: https://www.debian.org/")
+    [source] = runtime["externalReferences"]
+    assert source["url"] == (
+        "https://launchpad.net/ubuntu/jammy/amd64/libstdc++6/12.3.0-1ubuntu1~22.04"
+    )
     # The server's C++ runtime ships in both installers; WebKitGTK only in the AppImage.
     assert "properties" not in runtime
     webkit = named(document, "libwebkit2gtk-4.1-0")
     assert webkit["properties"] == [{"name": "spot64:installer", "value": "AppImage"}]
-    assert webkit["licenses"] == [
-        {
-            "license": {
-                "name": f"See {components.DOCS}/libwebkit2gtk-4.1-0/copyright in ubuntu 22.04"
-            }
-        }
-    ]
+    [free_form] = webkit["licenses"]
+    assert free_form["license"]["name"] == (
+        f"{components.DOCS}/libwebkit2gtk-4.1-0/copyright in ubuntu 22.04"
+    )
+    assert free_form["license"]["text"]["content"].startswith("Free-form copyright text")
+    # The common licence it names comes along once; one that nobody names doesn't.
+    common = [item for item in document["components"] if "common-licenses" in item["name"]]
+    assert [item["name"] for item in common] == ["/usr/share/common-licenses/LGPL-2"]
+    assert common[0]["licenses"][0]["license"]["text"] == {
+        "contentType": "text/plain",
+        "content": "GNU LIBRARY GENERAL PUBLIC LICENSE\n",
+    }
     assert "libpython3.12.so.1.0" not in {item["name"] for item in document["components"]}
     assert "libwebkit2gtk-4.0-37" not in {item["name"] for item in document["components"]}
     write(root / components.APPIMAGE / "Spot64.AppDir" / "usr" / "lib" / "libvendored.so", ELF)
     with pytest.raises(ValueError, match="libvendored.so belongs to no installed package"):
+        components.component_list(root, "linux-x86_64")
+
+
+def test_linux_refuses_a_library_without_its_copyright_file(root: Path) -> None:
+    (components.DOCS / "libstdc++6" / "copyright").unlink()
+    with pytest.raises(ValueError, match=r"libstdc\+\+6 has no copyright file"):
         components.component_list(root, "linux-x86_64")
 
 
