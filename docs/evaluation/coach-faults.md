@@ -36,32 +36,32 @@ Run `uv run python -m benchmarks.coach_faults.count tuning`. It starts no engine
 
 ### Tuning
 
-| Fault | At the start | Material over the whole line | What the boards show |
-|---|---:|---:|---:|
-| gets: was there before | 41 of 98 | 32 of 81 | 0 of 51 |
-| keeps: wasn't there before | 42 of 80 | 35 of 68 | 0 of 18 |
-| gone two half-moves later | 10 of 178 | 10 of 149 | 0 of 128 |
-| there after the other move too | 41 of 178 | 33 of 149 | 0 of 128 |
-| first place was a tie | 95 of 178 | 78 of 149 | 60 of 128 |
-| changes at 1 million | 64 of 228 | 59 of 228 | 54 of 228 |
+| Fault | At the start | Material over the whole line | What the boards show | The better move's own squares |
+|---|---:|---:|---:|---:|
+| gets: was there before | 41 of 98 | 32 of 81 | 0 of 51 | 0 of 51 |
+| keeps: wasn't there before | 42 of 80 | 35 of 68 | 0 of 18 | 0 of 13 |
+| gone two half-moves later | 10 of 178 | 10 of 149 | 0 of 128 | 0 of 128 |
+| there after the other move too | 41 of 178 | 33 of 149 | 0 of 128 | 0 of 128 |
+| first place was a tie | 95 of 178 | 78 of 149 | 60 of 128 | 58 of 128 |
+| changes at 1 million | 64 of 228 | 59 of 228 | 54 of 228 | 53 of 228 |
 
 ### Check
 
-| Fault | At the start | Material over the whole line | What the boards show |
-|---|---:|---:|---:|
-| gets: was there before | 36 of 93 | 29 of 68 | 0 of 40 |
-| keeps: wasn't there before | 42 of 90 | 33 of 65 | 0 of 22 |
-| gone two half-moves later | 11 of 183 | 7 of 133 | 0 of 113 |
-| there after the other move too | 39 of 183 | 29 of 133 | 0 of 113 |
-| first place was a tie | 97 of 183 | 67 of 133 | 51 of 113 |
-| changes at 1 million | 52 of 198 | 52 of 198 | 51 of 198 |
+| Fault | At the start | Material over the whole line | What the boards show | The better move's own squares |
+|---|---:|---:|---:|---:|
+| gets: was there before | 36 of 93 | 29 of 68 | 0 of 40 | 0 of 40 |
+| keeps: wasn't there before | 42 of 90 | 33 of 65 | 0 of 22 | 0 of 17 |
+| gone two half-moves later | 11 of 183 | 7 of 133 | 0 of 113 | 0 of 113 |
+| there after the other move too | 39 of 183 | 29 of 133 | 0 of 113 | 0 of 113 |
+| first place was a tie | 97 of 183 | 67 of 133 | 51 of 113 | 46 of 113 |
+| changes at 1 million | 52 of 198 | 52 of 198 | 51 of 198 | 53 of 198 |
 
 | | Tuning | Check |
 |---|---:|---:|
 | Lessons with a positional reason at the start | 110 of 228 | 110 of 198 |
 | The same, material over the whole line | 89 of 228 | 81 of 198 |
 
-On the 88 earlier mistakes, 65 lessons were the same at 1 million at the start, 70 with material over the whole line, and 70 after the change of words.
+On the 88 earlier mistakes, 65 lessons were the same at 1 million at the start, 70 with material over the whole line, 70 after the change of words, and 70 with the better move judged by its own squares.
 
 ## Changes
 
@@ -70,3 +70,5 @@ On the 88 earlier mistakes, 65 lessons were the same at 1 million at the start, 
 **What the boards show.** The lesson says "gets" or "keeps" only when that is true, and otherwise "still has" or "gets you". So the first two rows now count only the lessons that still say "gets" or "keeps". A motif counts as lasting only if it is on one of the same squares two half-moves later; before, the same motif anywhere on the board was enough. And it is a reason only if the board after the other move and its reply doesn't have it, on any square. Before, a lesson could say that the better move "takes that away" while the board still showed it.
 
 The check set was counted twice for this change. A review found that last fault in the first version, and it became a row of its own.
+
+**The better move's own squares.** What the better move gets or keeps was chosen by its distance to the played move. It is now chosen by its distance to the better move and the answer to it. This makes the reason fit the move, not steadier: about as many lessons change with a longer search.
