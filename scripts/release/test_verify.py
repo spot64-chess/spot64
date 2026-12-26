@@ -375,8 +375,7 @@ def test_every_file_of_an_asset_needs_a_row(tmp_path: Path) -> None:
         assert verify.uncovered([fonts], tmp_path) == missing
 
 
-def test_every_list_entry_in_the_manifest_is_used() -> None:
-    """A row that covers nothing would hide a renamed component."""
+def test_the_manifest_names_the_entries_of_each_kind() -> None:
     entries, _ = verify.manifest_rows(verify.ROOT)
     assert {"pkg:pypi/*", "pkg:deb/ubuntu/*", "Microsoft Universal C Runtime"} <= set(entries)
     assert set(verify.ENGINES) <= set(entries)
