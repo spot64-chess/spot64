@@ -2208,13 +2208,15 @@ export interface components {
         };
         /**
          * BlindRestRead
-         * @description A rest before the second test: lessons on these ideas pause until then.
+         * @description A rest before the second test: lessons on these ideas pause until the test ends.
          */
         BlindRestRead: {
             /** Agreed */
             agreed: boolean;
             /** Ideas */
             ideas: components["schemas"]["RestingIdeaRead"][];
+            /** Lessons Return */
+            lessons_return: string | null;
             /**
              * Until
              * Format: date-time

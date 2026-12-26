@@ -640,7 +640,7 @@
         "type": "object"
       },
       "BlindRestRead": {
-        "description": "A rest before the second test: lessons on these ideas pause until then.",
+        "description": "A rest before the second test: lessons on these ideas pause until the test ends.",
         "properties": {
           "agreed": {
             "title": "Agreed",
@@ -653,6 +653,18 @@
             "title": "Ideas",
             "type": "array"
           },
+          "lessons_return": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessons Return"
+          },
           "until": {
             "format": "date-time",
             "title": "Until",
@@ -662,7 +674,8 @@
         "required": [
           "agreed",
           "ideas",
-          "until"
+          "until",
+          "lessons_return"
         ],
         "title": "BlindRestRead",
         "type": "object"

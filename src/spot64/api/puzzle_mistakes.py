@@ -106,8 +106,6 @@ def _eligible_mistake(
         return "untrusted"
     if spec is None:
         return "untrusted"
-    if spec.diagnosis is not None and spec.diagnosis.primary in resting:
-        return "resting"
     position = session.get(Position, opportunity.source_position_id)
     analysis = session.get(EngineAnalysis, opportunity.verification_analysis_id)
     if (
@@ -148,6 +146,9 @@ def _eligible_mistake(
     ).one()
     if attempts >= spec.interaction.maximum_attempts:
         return "exhausted"
+    # Last, so that only lessons that come back after the rest count as resting.
+    if spec.diagnosis is not None and spec.diagnosis.primary in resting:
+        return "resting"
     return _EligibleMistake(
         spec=spec,
         ply=move.ply,

@@ -280,14 +280,20 @@ def test_training_a_resting_idea_moves_the_date_and_a_late_player_gets_lessons_b
     _first_test(db_session)
     _train(db_session, {FORK: 10, MATE: 20})
     at(21)
-    _post(client, headers, "rest", 201)
+    assert _state(client, headers)["rest"]["lessons_return"] is None
+    assert _post(client, headers, "rest", 201)["rest"]["lessons_return"] is None
+    # The agreed end was day 31: the lessons come back two weeks later, test or no test.
+    until = _day(31) + GRACE
+    _train(db_session, {FORK: 24})
+    at(25)
+    # Trained on day 24, the test opens on day 45, as the pause ends.
+    assert _state(client, headers)["rest"]["lessons_return"] is None
     _train(db_session, {FORK: 30, MATE: 35})
     at(31)
     state = _state(client, headers)
     assert state["offer"] is None
     assert state["rest"]["until"] == _day(51).isoformat().replace("+00:00", "Z")
-    # The agreed end was day 31: the lessons come back two weeks later, test or no test.
-    until = _day(31) + GRACE
+    assert state["rest"]["lessons_return"] == until.isoformat().replace("+00:00", "Z")
     assert resting_ideas(OWNER, until - timedelta(seconds=1), db_session) == {FORK}
     assert resting_ideas(OWNER, until, db_session) == frozenset()
     at(51)
@@ -380,6 +386,13 @@ def test_a_resting_idea_pauses_in_train_your_mistakes_and_the_daily_count(
     assert offered() == (0, 0, 1, 0)
     refused = client.post(f"{mistakes.PATH}/{lesson.id}/start", headers=headers)
     assert refused.status_code == 409 and "rests" in refused.json()["detail"]
+    # A lesson that would not come back after the rest isn't counted as resting.
+    mistakes._attempts(db_session, lesson, 3)
+    db_session.commit()
+    excluded = client.get(mistakes.PATH, headers=headers).json()["excluded"]
+    assert (excluded["resting"], excluded["exhausted"]) == (0, 1)
+    for attempt in db_session.exec(select(LessonAttempt)).all():
+        db_session.delete(attempt)
     rest.closed_at = now
     db_session.add(rest)
     db_session.commit()
