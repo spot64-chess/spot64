@@ -1,6 +1,6 @@
 # Spot64 roadmap
 
-Roadmap version 6 · 2026-12-26 · baseline Spot64 0.2.0
+Roadmap version 7 · 2026-12-26 · baseline Spot64 0.2.0
 
 This roadmap describes how Spot64 is expected to grow. It is a growth plan, not a release schedule: waves order the work by dependency and carry no dates. Each item is written so that one person can pick it up, study the code involved, plan the work and take it to completion. A visual version with a filterable feature explorer is in [roadmap.html](roadmap.html); GitHub shows that file as source, so open it from a checkout or from the project's pages site.
 
@@ -121,10 +121,10 @@ Waves order the work by dependency and by how much can be done at once: no featu
 | Wave | Theme | When it is complete | Items |
 |---:|---|---|---|
 | 1 | Reproducible measurement and verifiable builds | Evaluation results sit beside their methods, independent coaches have reviewed the diagnoses blind, releases publish attestations and a component list, every screen is checked in the build and signed off after a first-time reader has gone through it, and the full server test suite runs on all three operating systems. | P3.M1.F03, P3.M1.F04, P7.M1.F01, P7.M5.F01, P7.M5.F02, P7.M6.F16 |
-| 2 | An honest picture of the player, and lessons that say why | Anyone can re-run the diagnosis benchmark, players see what they know of each chess idea with games, lessons and new puzzles kept apart, unseen positions test whether training carries over, and lessons say in plain words why a move fails. | P3.M1.F01, P3.M4.F01, P4.M1.F05, P5.M6.F01 |
-| 3 | Chess statements on checked evidence | Every chess statement in generated wording is checked, losses are expressed as expected score, and stored analysis is held to written invariants. | P1.M1.F03, P1.M3.F01, P4.M1.F01 |
-| 4 | More patterns, bounded storage and documented rules | More tactical patterns become lessons once measured, diagnosis names and coverage are clear, stored engine output follows a retention policy, the Windows installer carries a publisher signature, and licences, project marks and specification changes have documented rules. | P1.M2.F01, P3.M2.F01, P3.M2.F04, P6.M4.F01, P7.M1.F04 |
-| Later | Not yet placed in a wave | Ordered by dependency only | 61 items |
+| 2 | An experimental coach and tests anyone can check | Players can switch on the experimental coach in Game Review. It stays off by default. Anyone can re-run the diagnosis benchmark, and unseen positions test whether training carries over. | P3.M1.F01, P4.M1.F06, P5.M6.F01 |
+| 3 | Lessons with a choice of tone and checked facts | Lessons say why a move was a mistake in the chosen tone. A blind test decides whether the new coach becomes the default. Chess statements trace to checked facts, losses use expected score, and stored analysis follows written rules. | P1.M1.F03, P1.M3.F01, P4.M1.F01, P4.M1.F05 |
+| 4 | Clearer diagnoses, analysis in the background and verifiable releases | Diagnosis names and coverage are clear. Background analysis makes room for work the player is waiting for, and stored analysis follows a retention policy. The Windows installer carries a publisher signature, and licences, project marks and specification changes have documented rules. | P1.M2.F01, P1.M2.F02, P3.M2.F04, P6.M4.F01, P7.M1.F04 |
+| Later | Not yet placed in a wave | Ordered by dependency only | 62 items |
 
 ### The longest dependency chain
 
@@ -250,7 +250,7 @@ A report across all of a player's games.
 
 What a player has mastered, with uncertainty and peer context.
 
-- [ ] **P3.M4.F01** Mastery map with uncertainty: Mastery per concept shows with intervals, split by where the evidence came from, and recognises strong decisions as well as mistakes. · Depends on: P6.M1.F05 (required), P3.M3.F01 (helpful) · Size: M
+- [x] **P3.M4.F01** Mastery map with uncertainty: Mastery per concept shows with intervals, split by where the evidence came from, and recognises strong decisions as well as mistakes. · Depends on: P6.M1.F05 (required), P3.M3.F01 (helpful) · Size: M
 - [ ] **P3.M4.F02** Knowledge tracing and calibrated priors: Mastery estimates account for slips and lucky guesses, handle items that test several concepts, and start from rating-band priors. · Depends on: P3.M4.F01 (required), P3.M4.F03 (helpful) · Size: L
 - [ ] **P3.M4.F03** Rating-band statistics pack: A downloadable aggregate of move frequencies, results and error rates by rating band gives peer context with no data leaving the machine. · Depends on: P1.M2.F02 (helpful), P1.M1.F03 (helpful) · Size: L
 - [ ] **P3.M4.F04** Calibrated lesson difficulty: Lessons from a player's own games get a difficulty rating with uncertainty and are sequenced by it. · Depends on: none · Size: L
@@ -267,7 +267,8 @@ The checks between engine facts and generated wording.
 - [x] **P4.M1.F02** Fact sheets: The wording model receives a structured fact sheet for each move, with an explicit size budget, instead of raw engine text. · Depends on: P1.M1.F01 (required), P1.M1.F02 (required) · Size: M
 - [x] **P4.M1.F03** Explanation source and acceptance rate: Each explanation records where its wording came from and why a fallback happened, and the acceptance rate shows in Settings. · Depends on: none · Size: S
 - [ ] **P4.M1.F04** Verified concept facts: Deterministic, engine-checked facts about piece roles, lasting threats, pawn structure and king safety are available to explanations. · Depends on: P6.M1.F05 (required), P1.M1.F02 (required) · Size: L
-- [ ] **P4.M1.F05** Lessons that say why: Each lesson from your games says in plain words why the move fails and what to look for next time, in teaching text written by a person and filled with checked facts. · Depends on: P4.M1.F02 (required) · Size: M
+- [ ] **P4.M1.F05** Lessons that say why: A lesson shows what happened, what you could have played, which move was best and why. Pick the tone you like and get the same checked chess facts. · Depends on: P4.M1.F02 (required), P4.M1.F06 (helpful) · Size: M
+- [ ] **P4.M1.F06** A coach that names the reason for a mistake: Game Review says what made your move worse than the best move and plays the line that shows it. · Depends on: none · Size: L
 
 #### P4.M2 · Explanation surfaces
 
@@ -420,6 +421,7 @@ Automated checks that keep every screen and platform consistent.
 
 - [ ] **P7.M5.F01** Interface checks on the real window and in the build: Every screen is photographed and checked for contrast, keyboard access and layout in the build pipeline, and the desktop window can be driven by a test. · Depends on: none · Size: M
 - [ ] **P7.M5.F02** Test coverage and platform lanes: Test coverage is measured with a floor, and the full server test suite runs on all three operating systems. · Depends on: none · Size: S
+- [ ] **P7.M5.F03** Faster checks and a smaller download: Contributors wait less for checks and players get a smaller download without losing anything they use. · Depends on: none · Size: M
 
 #### P7.M6 · A clear path to the board
 
@@ -635,3 +637,4 @@ Version 1 of this roadmap used a different ID scheme. Earlier IDs are never reus
 | 4 | 2026-12-23 | One feature added, 94 in all: lessons that say why a move fails, in teaching text written by a person and filled with checked facts. It goes ahead of the other wave 3 work, so further tactical patterns move to wave 4 and the background analysis queue moves past it. The narrator benchmark also reports how often an explanation helps a player. |
 | 5 | 2026-12-25 | Added a module for reaching the board and understanding the last move with fewer steps. Clearer screen text and faster screens start in wave 1. First launch and navigation follow in wave 2 alongside lessons that say why. Some evidence and storage work moves beyond the four waves. |
 | 6 | 2026-12-26 | The path to the board is finished except for its sign-off, which joins wave 1. The diagnosis benchmark, the mastery map and the transfer probes return to wave 2, and checked wording, expected score and the evidence rules to wave 3. More tactical patterns, evidence retention and the licence rules are in wave 4. The background analysis queue stays beyond the four waves. |
+| 7 | 2026-12-26 | The mastery map is done. A coach that names why a move was a mistake comes first, followed by lessons with a choice of tone. The new coach stays off by default until it passes a blind test. Faster checks and a smaller download come later. |
