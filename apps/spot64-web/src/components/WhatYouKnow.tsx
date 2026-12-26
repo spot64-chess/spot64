@@ -17,19 +17,22 @@ const per100 = (rate: number) => rate > 0 && rate < 0.05 ? '<0.1' : rate.toFixed
 type GameLine = { link: ConceptDiagnosis; rate: MistakeRate };
 type Idea = { concept: ConceptResult; games: GameLine[]; sources: string[] };
 
-function Shared({ withIdeas }: { withIdeas: string[] }) {
-  return <>Shared with {withIdeas.join(', ')}. No separate figure.</>;
-}
+// Evidence that covers several ideas can't give any one of them a figure.
+const isShared = (part: Pick<ConceptPractice, 'type'>) => part.type === 'one_to_many';
+const sharedPractice = ({ source, counted, shared_with }: ConceptPractice) =>
+  `${counted} ${source.slice(0, counted === 1 ? -1 : undefined)} shared with ${shared_with.join(', ')}`;
+const sharedGames = ({ link, rate }: GameLine) =>
+  `${rate.occurrences} ${rate.occurrences === 1 ? 'mistake' : 'mistakes'} shared with ${link.shared_with.join(', ')}`;
 
 function PracticeResults({ lines, source, minimum }: {
   lines: ConceptPractice[]; source: keyof typeof SOURCES; minimum: number;
 }) {
   return <>
     <h4>{SOURCES[source]}</h4>
-    {lines.length === 0 ? <p>No results yet.</p> : lines.map(line =>
+    {lines.length === 0 ? <p>No results yet. A figure needs {minimum}.</p> : lines.map(line =>
       <p key={JSON.stringify([line.type, line.note, line.shared_with])}>
         {line.note ? <>{line.note}{' '}</> : null}
-        {line.type === 'one_to_many' ? <Shared withIdeas={line.shared_with} /> : <>
+        {isShared(line) ? `${sharedPractice(line)}. No separate figure.` : <>
           {line.solved} of {line.counted} solved at the first try.{' '}
           {line.share === null || line.interval_95 === null
             ? `A figure needs ${minimum} results.`
@@ -47,7 +50,7 @@ function GameResults({ games, rates }: { games: GameLine[]; rates: MistakeRates 
         : games.map(({ link, rate }) => <p key={link.code}>
           <strong>{mistakeName(rate.name, rate.provisional)}</strong>.{' '}
           {link.note ? <>{link.note}{' '}</> : null}
-          {link.type === 'one_to_many' ? <Shared withIdeas={link.shared_with} /> : <>
+          {isShared(link) ? `${sharedGames({ link, rate })}. No separate figure.` : <>
             {rate.per_100_moves === null || rate.interval_95_per_100 === null
               ? `A figure needs ${rates.minimum_games} games and ${rates.minimum_moves} moves.`
               : `${per100(rate.per_100_moves)} per 100 moves (${rate.interval_95_per_100.map(per100).join('–')} likely range).`}
@@ -88,19 +91,20 @@ function Evidence({ report, recurrence, onNavigate }: {
   const rates = recurrence.report?.mistake_rates;
   const byCode = new Map(rates?.rates.map(rate => [rate.code, rate]));
   const areas = new Map<string, Idea[]>();
-  const empty: ConceptResult[] = [];
+  const toPractise: { concept: ConceptResult; shared: string[] }[] = [];
   for (const concept of report.concepts) {
     const games = concept.diagnoses.flatMap(link => {
       const rate = link.eligible ? byCode.get(link.code) : undefined;
       return rate && rate.games > 0 ? [{ link, rate }] : [];
     });
     const sources = [];
-    if (games.length > 0) sources.push('Games');
-    if (concept.practice.some(line => line.source === 'lessons')) sources.push('Lessons');
-    if (concept.practice.some(line => line.source === 'puzzles')) sources.push('Puzzles');
+    const own = concept.practice.filter(line => !isShared(line));
+    if (games.some(({ link }) => !isShared(link))) sources.push('Games');
+    if (own.some(line => line.source === 'lessons')) sources.push('Lessons');
+    if (own.some(line => line.source === 'puzzles')) sources.push('Puzzles');
     if (concept.credits.length > 0) sources.push('Good moves');
     if (sources.length === 0) {
-      empty.push(concept);
+      toPractise.push({ concept, shared: [...games.map(sharedGames), ...concept.practice.map(sharedPractice)] });
     } else {
       const ideas = areas.get(concept.area);
       const idea = { concept, games, sources };
@@ -112,13 +116,16 @@ function Evidence({ report, recurrence, onNavigate }: {
     {recurrence.error ? <div role="alert"><p>Game results unavailable: {recurrence.error}</p>
       <Button onClick={recurrence.refresh}>Try again</Button></div>
       : !rates ? <LoadingLine>Loading game results…</LoadingLine> : null}
-    {rates && areas.size === 0 ? <p>No results yet. Analyse a game, try one of your lessons or finish a puzzle.</p> : null}
+    {rates && areas.size === 0 ? <p>{toPractise.some(idea => idea.shared.length > 0)
+      ? 'No idea has results of its own yet. Analyse a game, try one of your lessons or finish more puzzles.'
+      : 'No results yet. Analyse a game, try one of your lessons or finish a puzzle.'}</p> : null}
     {Array.from(areas, ([area, ideas]) => <section key={area} className="concept-area">
       <h3>{area}</h3>
       {ideas.map(idea => <IdeaDetails key={idea.concept.id} idea={idea} report={report} rates={rates} onNavigate={onNavigate} />)}
     </section>)}
-    {rates && empty.length > 0 ? <Rules title="Ideas to practise">
-      <ul>{empty.map(concept => <li key={concept.id}>{concept.name}</li>)}</ul>
+    {rates && toPractise.length > 0 ? <Rules title="Ideas to practise">
+      <ul>{toPractise.map(({ concept, shared }) =>
+        <li key={concept.id}>{concept.name}{shared.length > 0 ? `: ${shared.join('; ')}` : null}</li>)}</ul>
     </Rules> : null}
   </>;
 }
