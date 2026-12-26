@@ -1,0 +1,161 @@
+"""What a coach lesson says, and that the board shows it."""
+
+import re
+
+import chess
+import pytest
+
+from spot64.api.review_coach import lesson_read
+from spot64.explanations.motifs.lesson import JUDGEMENT, Line, Lines, explain_move
+from spot64.explanations.motifs.motif_rules import NAMES
+from spot64.explanations.motifs.telling import Telling, tell
+from spot64.explanations.motifs.wording import MOTIFS, fill, listed, motif
+from tests.unit.coach_mistakes import MISTAKES, explain, lesson_of
+
+VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+
+
+def _balance(board: chess.Board, player: chess.Color) -> int:
+    return sum(
+        value * (len(board.pieces(kind, player)) - len(board.pieces(kind, not player)))
+        for kind, value in VALUE.items()
+    )
+
+
+def test_every_sentence_plays_on_the_board() -> None:
+    for entry in MISTAKES:
+        told = tell(explain(entry))
+        assert told.happened.moves, entry["site"]
+        for sentence in told.sentences:
+            for line in (sentence.moves, *sentence.choices):
+                board = chess.Board(entry["fen"])
+                for move in line:
+                    assert move in board.legal_moves, (entry["site"], sentence.text)
+                    board.push(move)
+
+
+def test_the_moves_of_a_material_lesson_show_the_material() -> None:
+    seen = 0
+    for entry in MISTAKES:
+        lesson = explain(entry)
+        happened = tell(lesson).happened
+        if lesson.kind not in ("tactical", "missed tactic") or "mate" in happened.text:
+            continue
+        seen += 1
+        root = chess.Board(entry["fen"])
+        board = root.copy()
+        for move in happened.moves:
+            board.push(move)
+        change = _balance(board, root.turn) - _balance(root, root.turn)
+        lost = lesson.kind == "tactical"
+        assert change <= -1 if lost else change >= 1, (entry["site"], happened.text)
+    assert seen > 100
+
+
+@pytest.mark.parametrize(
+    ("game", "text"),
+    [
+        (
+            "hgu2kah6",
+            "After Ba4, Qh4+ wins a bishop. That is a fork: one piece attacks two at once. "
+            "Qe2+ was best: it avoids this.",
+        ),
+        (
+            "vaa06ch4",
+            "After Nd2, Black wins a pawn, starting with d4. Qh4 was best: it avoids this.",
+        ),
+        (
+            "r5urywfn",
+            "You missed a chance to win a knight for a pawn. "
+            "The piece had no safe square to go to. f3 was best.",
+        ),
+        (
+            "s7p8h6ko",
+            "You could have had a knight on d4 that no pawn can drive away. "
+            "A pawn protects it, so it can stay there. Nd4 was best: it gives you this.",
+        ),
+        (
+            "4op0p4eh",
+            "After b3, Black has a target: your pawn on c2 that was left behind. "
+            "The pawns next to it have moved on, and it can't follow safely. "
+            "c3 was best: it takes that away.",
+        ),
+        (
+            "fl7asfa0",
+            "After h3, Black still has more space on the kingside. "
+            "The pieces behind those pawns have more squares to choose from. "
+            "h4 was best: it takes that away.",
+        ),
+        (
+            "t2loui03",
+            "Kd7 gives up a net around White's knight on h8. "
+            "Every square it could go to is guarded. Nc6 was best: it keeps this.",
+        ),
+        ("evvfluof", "You missed a strong threat. Rxf6 was best: it threatens to win a pawn."),
+        ("wkc0hzao", "Rb2 is a good move. Rec1 is only a little better."),
+        ("4gx4mkad", "Bxf6 is the best move."),
+    ],
+)
+def test_the_kinds_of_lesson(game: str, text: str) -> None:
+    assert tell(lesson_of(game)).text == text
+
+
+def test_a_pawn_that_becomes_a_queen_is_not_called_a_lost_queen() -> None:
+    told = tell(lesson_of("r2cy55jh"))
+    assert told.happened.text == "After Nxb4, White gets a new queen, starting with Bxb5."
+
+
+def _mate(fen: str, played: str, best: Line, reply: Line) -> Telling:
+    lines = Lines(best, reply, None, None)
+    return tell(explain_move(chess.Board(fen), chess.Move.from_uci(played), lines))
+
+
+def _line(moves: str, *, cp: int | None = None, mate: int | None = None) -> Line:
+    return Line(tuple(chess.Move.from_uci(uci) for uci in moves.split()), cp=cp, mate=mate)
+
+
+def test_a_mate_is_told_from_both_sides() -> None:
+    """1.f3 e5 2.g4 Qh4#, before White's second move and before Black's."""
+    white = "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq e6 0 2"
+    told = _mate(white, "g2g4", _line("e2e4 g8f6", cp=-40), _line("d8h4", mate=1))
+    assert told.text == "After g4, Qh4# is mate. e4 was best: it stops the mate."
+    assert [move.uci() for move in told.happened.moves] == ["g2g4", "d8h4"]
+
+    black = "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2"
+    told = _mate(black, "d7d5", _line("d8h4", mate=1), _line("e2e3", cp=-150))
+    assert told.text == "You missed mate in one move. Qh4# was best: it forces mate."
+
+
+def test_a_lesson_offers_the_good_moves_and_plays_each_of_them() -> None:
+    board = chess.Board()
+    choices = (_line("e2e4 e7e5", cp=40), _line("d2d4 d7d5", cp=38), _line("g1f3", cp=35))
+    lines = Lines(choices[0], _line("e7e5", cp=60), None, None, choices)
+    lesson = explain_move(board, chess.Move.from_uci("a2a3"), lines)
+    offer = next(sentence for sentence in lesson_read(lesson).more if sentence.premises)
+    assert offer.text == "You could have played e4, d4 or Nf3."
+    assert [(move.text, move.moves) for move in offer.premises] == [
+        ("e4", ["e2e4", "e7e5"]),
+        ("d4", ["d2d4", "d7d5"]),
+        ("Nf3", ["g1f3"]),
+    ]
+
+
+def test_every_motif_that_can_be_a_reason_has_words_for_both_sides() -> None:
+    assert MOTIFS.keys() == NAMES.keys() - JUDGEMENT
+    board, nowhere = chess.Board(), chess.SquareSet()
+    for number in MOTIFS:
+        for holder in chess.COLORS:
+            for text in motif(number, board, nowhere, holder, chess.WHITE):
+                assert text and not re.search(r"[][{}]|  | [.,:]", text), (number, text)
+
+
+def test_a_missing_fact_makes_the_sentence_shorter() -> None:
+    assert fill("a knight[ on {N}] that stays", {"N": "d5"}) == "a knight on d5 that stays"
+    assert fill("a knight[ on {N}] that stays", {}) == "a knight that stays"
+    with pytest.raises(KeyError):
+        fill("a knight on {N}", {})
+    assert [listed(names) for names in (["a"], ["a", "b"], ["a", "b", "c"])] == [
+        "a",
+        "a and b",
+        "a, b and c",
+    ]

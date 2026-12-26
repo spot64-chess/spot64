@@ -19,6 +19,7 @@ import chess
 from benchmarks.coach_faults.stored import DEPTHS, lines_from, read
 from spot64.explanations.motifs.lesson import PLIES, Lesson, Motif, explain_move
 from spot64.explanations.motifs.motif_rules import View, names
+from spot64.explanations.motifs.telling import tell
 
 FOLDER = Path(__file__).parent
 
@@ -27,14 +28,10 @@ def _reason(lesson: Lesson) -> tuple[object, ...]:
     """What the lesson says, without the cost and the line."""
     if lesson.kind != "positional":
         return (lesson.kind,)
-    if _threat(lesson):
+    if lesson.threat:
         return lesson.kind, "threat"
     first = lesson.reasons[0] if lesson.reasons else None
     return lesson.kind, first and (first.number, first.yours)
-
-
-def _threat(lesson: Lesson) -> bool:
-    return bool(lesson.threat_best and not lesson.threat_played)
 
 
 def _on_board(board: chess.Board, side: chess.Color, motif: Motif) -> bool:
@@ -66,7 +63,7 @@ def count(entries: list[dict[str, Any]]) -> Counter[str]:
         found["changes at 1 million"] += _reason(lesson) != _reason(
             explain_move(root, played, deeper)
         )
-        if lesson.kind != "positional" or _threat(lesson) or not lesson.reasons:
+        if lesson.kind != "positional" or lesson.threat or not lesson.reasons:
             continue
         first = lesson.reasons[0]
         side = root.turn if first.yours else not root.turn
@@ -75,10 +72,11 @@ def count(entries: list[dict[str, Any]]) -> Counter[str]:
             line, other = other, line
         before = _on_board(root, side, first)
         found["reasons"] += 1
-        if " the opponent gets " in lesson.text:
+        happened = tell(lesson).happened.text
+        if not first.yours and " still has " not in happened:
             found["gets"] += 1
             found["gets: was there before"] += before
-        if f"{lesson.best} keeps " in lesson.text:
+        if " gives up " in happened:
             found["keeps"] += 1
             found["keeps: wasn't there before"] += not before
         found["gone two half-moves later"] += not _on_board(

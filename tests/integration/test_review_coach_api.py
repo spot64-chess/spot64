@@ -71,9 +71,9 @@ def test_the_same_mistake_gets_the_same_lesson_and_nothing_is_saved(
     assert first.status_code == 200, first.text
     assert first.json() == second.json()
     lesson = first.json()["lesson"]
-    assert lesson
-    for sentence in lesson:
-        assert sentence["origin_fen"] == FEN and sentence["detail"]
+    assert lesson["happened"]["moves"]
+    for sentence in (lesson["happened"], *lesson["more"]):
+        assert sentence["moves"] or sentence["kind"] == "advice"
         board = chess.Board(FEN)
         for uci in sentence["moves"]:
             board.push(board.parse_uci(uci))
