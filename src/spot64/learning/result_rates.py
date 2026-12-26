@@ -29,3 +29,17 @@ def wilson_bounds(proportion: float, trials: float) -> tuple[float, float]:
     centre = (proportion + offset / 2) / denominator
     half = Z_95 * math.sqrt((proportion * (1 - proportion) + offset / 4) / trials) / denominator
     return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def difference_bounds(first: tuple[int, int], second: tuple[int, int]) -> tuple[float, float]:
+    """95% bounds of how much the second rate differs from the first, each as (successes, trials).
+
+    Newcombe's method: it combines the Wilson bounds of the two independent rates.
+    """
+    before, after = first[0] / first[1], second[0] / second[1]
+    before_low, before_high = wilson_bounds(before, first[1])
+    after_low, after_high = wilson_bounds(after, second[1])
+    return (
+        after - before - math.hypot(after - after_low, before_high - before),
+        after - before + math.hypot(after_high - after, before - before_low),
+    )

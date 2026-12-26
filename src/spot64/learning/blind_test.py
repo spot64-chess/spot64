@@ -286,10 +286,10 @@ def offer(player_id: str, now: datetime, session: Session) -> Offer | None:
     tests = player_tests(player_id, session)
     if any(test.opened_at is not None and test.closed_at is None for test in tests):
         return None
-    left = unmet(player_id, probe_positions(), session)
     if not tests:
         probe = BlindTest(player_id=player_id, kind="first")
         ideas = ideas_to_show(probe, now, session)
+        left = unmet(player_id, probe_positions(), session)
         number = choose_set(player_id, (), ideas, left)
         return None if number is None else Offer("first", tuple(sorted(ideas)), test_set=number)
 
@@ -298,7 +298,7 @@ def offer(player_id: str, now: datetime, session: Session) -> Offer | None:
     if waiting is not None and waiting.rest_until is not None and now < as_utc(waiting.rest_until):
         return None
     # A second test is given once. A rest that was declined or stopped early doesn't use it up.
-    if any(test.closed_at is not None and not _only_rest_ended(test) for test in seconds):
+    if any(test.closed_at is not None and not only_rest_ended(test) for test in seconds):
         return None
     ideas = ideas_to_show(BlindTest(player_id=player_id, kind="second"), now, session)
     trained = last_trained(player_id, session)
@@ -310,6 +310,7 @@ def offer(player_id: str, now: datetime, session: Session) -> Offer | None:
     wanted = 1 if seconds else max(1, min(half, len(candidates)))
     if len(ideas & trained.keys()) >= wanted:
         used = {test.test_set for test in tests if test.test_set is not None}
+        left = unmet(player_id, probe_positions(), session)
         number = choose_set(player_id, used, ideas & trained.keys(), left)
         return None if number is None else Offer("second", tuple(sorted(ideas)), test_set=number)
     first_ended = [as_utc(test.closed_at) for test in tests if test.closed_at is not None]
@@ -319,7 +320,7 @@ def offer(player_id: str, now: datetime, session: Session) -> Offer | None:
     return Offer("rest", resting, until=trained[resting[-1]] + REST)
 
 
-def _only_rest_ended(test: BlindTest) -> bool:
+def only_rest_ended(test: BlindTest) -> bool:
     """Whether the player declined or stopped a rest; a declined test keeps no rest."""
     return test.opened_at is None and test.rest_until is not None
 

@@ -3,8 +3,9 @@
 What a response says is all a player may know before the last test: a board and how
 far the test is. During a test it never names an idea, a position's ID or set, or
 whether an answer passed. A rest names the ideas whose lessons pause. An answer is
-graded from the shipped file, without an engine. Nothing here updates a rating, a
-streak, a review schedule or a skill estimate.
+graded from the shipped file, without an engine. The result, with every answer, comes
+once the second test is over. Nothing here updates a rating, a streak, a review schedule
+or a skill estimate.
 """
 
 from __future__ import annotations
@@ -35,6 +36,8 @@ from spot64.learning.blind_test import (
     unmet,
 )
 from spot64.learning.blind_test_models import TEST_PARTS, BlindTest, BlindTestPosition
+from spot64.learning.blind_test_results import Comparison, Count, blind_test_result
+from spot64.learning.result_rates import wilson_bounds
 from spot64.lesson_packs.schema import Uci
 from spot64.persistence.database import get_session
 
@@ -52,6 +55,7 @@ class BlindPositionRead(BaseModel):
 
 class BlindTestRead(BaseModel):
     id: str
+    kind: Literal["first", "second"]
     part: int
     parts: int
     # In the current part: how many positions it has, and how many are answered.
@@ -85,6 +89,46 @@ class BlindTestStateRead(BaseModel):
     rest: BlindRestRead | None
     # The test under way, which resumes where it stopped.
     test: BlindTestRead | None
+
+
+class BlindCountRead(BaseModel):
+    right: int
+    answered: int
+    # The share of right answers that fits this count, from 0 to 1; null without answers.
+    interval_95: tuple[float, float] | None
+
+
+class BlindComparisonRead(BaseModel):
+    first: BlindCountRead
+    second: BlindCountRead
+    # Whether the second test has more or fewer right answers; null when the numbers can't tell.
+    change: Literal["more", "fewer"] | None
+
+
+class BlindIdeaRead(BlindComparisonRead):
+    code: str
+    name: str
+    # Trained between the two tests.
+    trained: bool
+
+
+class BlindAnswerRead(BaseModel):
+    fen: str
+    move: str
+    passed: bool
+    # The moves that pass; empty when a later version withdrew the position.
+    accepted: list[str]
+    # The idea measured; null where nothing special was needed.
+    idea: str | None
+
+
+class BlindTestResultRead(BaseModel):
+    trained: BlindComparisonRead
+    untrained: BlindComparisonRead
+    safe: BlindComparisonRead
+    ideas: list[BlindIdeaRead]
+    first: list[BlindAnswerRead]
+    second: list[BlindAnswerRead]
 
 
 class BlindAnswerCreate(BaseModel):
@@ -227,6 +271,7 @@ def _state(player_id: str, session: Session) -> BlindTestStateRead:
         rest=None,
         test=BlindTestRead(
             id=test.id,
+            kind="first" if test.kind == "first" else "second",
             part=part,
             parts=TEST_PARTS,
             positions=len(shown),
@@ -275,6 +320,59 @@ def read_blind_test(
     state = _state(player_id, session)
     session.commit()
     return state
+
+
+def _count(count: Count) -> BlindCountRead:
+    share = wilson_bounds(count.right / count.answered, count.answered) if count.answered else None
+    return BlindCountRead(right=count.right, answered=count.answered, interval_95=share)
+
+
+def _comparison(result: Comparison) -> BlindComparisonRead:
+    return BlindComparisonRead(
+        first=_count(result.first), second=_count(result.second), change=result.change
+    )
+
+
+def _given(rows: Sequence[BlindTestPosition]) -> list[BlindAnswerRead]:
+    given = []
+    for row in rows:
+        shipped = _shipped(row)
+        given.append(
+            BlindAnswerRead(
+                fen=row.fen,
+                move=row.move or "",
+                passed=row.passed is True,
+                accepted=[] if shipped is None else list(shipped.accepted_moves),
+                idea=None if row.idea is None else skill_name(row.idea),
+            )
+        )
+    return given
+
+
+@router.get("/result", response_model=BlindTestResultRead | None)
+def read_blind_test_result(
+    request: Request, session: Session = Depends(get_session)
+) -> BlindTestResultRead | None:
+    """The two tests side by side, and every answer; null until the second test is over."""
+    result = blind_test_result(require_authenticated_player(request, session), session)
+    if result is None:
+        return None
+    return BlindTestResultRead(
+        trained=_comparison(result.trained),
+        untrained=_comparison(result.untrained),
+        safe=_comparison(result.safe),
+        ideas=[
+            BlindIdeaRead(
+                code=one.idea,
+                name=skill_name(one.idea),
+                trained=one.trained,
+                **dict(_comparison(one.result)),
+            )
+            for one in result.ideas
+        ],
+        first=_given(result.first),
+        second=_given(result.second),
+    )
 
 
 @router.post("/tests", response_model=BlindTestStateRead, status_code=201)
