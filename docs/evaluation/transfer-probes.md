@@ -104,7 +104,7 @@ It asks again about the ideas the first test measured, with one of the two sets 
 - **At most half of your ideas rest,** counting those you have trained or have lessons on, and rounding down. The ones untouched the longest are chosen. With only one idea there is no rest, because all your lessons would stop.
 - **Until when:** 21 days after the last training on any of them, so the time they already rested counts.
 - **What pauses:** lessons on these ideas in **Train** and **Your mistakes**. Daily puzzles, game reviews and everything else go on, and reviews that fall due wait.
-- **If you train a resting idea anyway,** nothing stops you. That idea needs 21 days again.
+- **If you train a resting idea anyway,** nothing stops you. That idea needs 21 days again. The pause doesn't get longer, so the lessons can come back before the test opens.
 - **If you come back late,** the lessons stay paused for up to 14 more days, or until the test ends.
 
 You can decline a rest or stop it early. That doesn't use up the test: it is still offered once an idea happens to rest for 21 days.
