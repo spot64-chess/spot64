@@ -3,6 +3,7 @@ import { vi, describe, beforeEach, afterEach, it, expect } from 'vitest';
 import { DailyTrainingScreen } from './DailyTrainingScreen';
 import { ApiClient, LessonAttemptLimitError } from '../api/client';
 import type * as ApiModule from '../api/client';
+import { BlindTestApi } from '../api/blindTest';
 import type { LessonAttemptRead, LessonSpec, TrainingSessionRead } from '../api/types';
 
 vi.mock('../api/client', async importOriginal => ({
@@ -91,6 +92,7 @@ const mockLesson: LessonSpec = {
 
 describe('DailyTrainingScreen', () => {
   beforeEach(() => {
+    vi.spyOn(BlindTestApi, 'state').mockResolvedValue({ offer: null, rest: null, test: null });
     vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [], next_cursor: null });
     const mockSession = [
       mockLesson,
