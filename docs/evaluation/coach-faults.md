@@ -22,8 +22,10 @@ Both hold mistakes from rated games in the open database's files for January and
 
 | Set | Mistakes | From | Use |
 |---|---:|---|---|
-| Tuning | 228 | February games 1 to 142 that meet the rule, and 88 January games that the port of the coach was checked on | Trying things out, as often as needed |
-| Check | 198 | February games 201 to 403 that meet the rule | Once for each finished change. Never to choose between two versions |
+| Tuning | 228 | 140 of the February games 1 to 150 that meet the rule, and 88 January games that the port of the coach was checked on | Trying things out, as often as needed |
+| Check | 198 | 198 of the February games 201 to 415 that meet the rule | Once for each finished change. Never to choose between two versions |
+
+The other games in those ranges have no mistake that fits the rule (7), or were left out by a slip in the first recorder, which dropped every 17th game (20). Which game that is depends only on its place in the file. The recorder is corrected, and has recorded both sets once more from committed code: every game gave the same mistake, and all 426 mistakes the same lines.
 
 The sets were fixed before any change to how the coach picks its reason. No position from them may appear in the coach's blind test or among lessons that are checked by hand.
 
