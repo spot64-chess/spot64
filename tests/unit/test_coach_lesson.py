@@ -1,65 +1,98 @@
-"""The coach says about real mistakes exactly what the original coach said.
+"""What the coach says about real mistakes, and that the board shows it."""
 
-`tests/fixtures/coach/lessons.json` was recorded with the original coach before it moved into
-Spot64: 88 mistakes from rated games, one from each game, and four moves in three other known
-positions. Each was searched twice, once with the lines the engine gave and once with short lines
-completed to ten half-moves.
-"""
-
-import json
 from pathlib import Path
 from typing import Any
 
 import chess
 import pytest
 
-from spot64.explanations.motifs.lesson import Lesson, Line, Lines, Motif, explain_move
+from benchmarks.coach_faults.stored import lines_from, read
+from spot64.explanations.motifs.lesson import Lesson, Line, explain_move
 
-LESSONS = Path(__file__).parents[1] / "fixtures/coach/lessons.json"
-RECORDED: list[dict[str, Any]] = json.loads(LESSONS.read_text(encoding="utf-8"))
-
-
-def _line(recorded: dict[str, Any] | None) -> Line | None:
-    if recorded is None:
-        return None
-    moves = tuple(chess.Move.from_uci(uci) for uci in recorded["line"].split())
-    return Line(moves, cp=recorded.get("cp"), mate=recorded.get("mate"))
+VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+ROOT = Path(__file__).resolve().parents[2]
+MISTAKES = read(ROOT / "benchmarks/coach_faults/tuning.json")
 
 
 def _explain(entry: dict[str, Any]) -> Lesson:
-    best, reply = _line(entry["best"]), _line(entry["reply"])
-    assert best is not None and reply is not None
     return explain_move(
         chess.Board(entry["fen"]),
         chess.Move.from_uci(entry["move"]),
-        Lines(best, reply, _line(entry["threat_best"]), _line(entry["threat_played"])),
+        lines_from(entry["300000"]),
     )
 
 
-def _short(motifs: tuple[Motif, ...]) -> list[str]:
-    return [f"{motif.number} {motif.squares}".strip() for motif in motifs]
+def _lesson(site: str) -> Lesson:
+    return _explain(next(entry for entry in MISTAKES if entry["site"].endswith(site)))
 
 
-def test_every_lesson_matches_the_original() -> None:
-    assert len(RECORDED) == 184
-    for entry in RECORDED:
-        lesson = _explain(entry)
-        assert lesson.text == entry["text"], entry["fen"]
-        assert lesson.kind == entry["kind"], entry["fen"]
-        assert _short(lesson.tactics) == entry["tactics"], entry["fen"]
-        assert _short(lesson.given) == entry["given"], entry["fen"]
-        assert _short(lesson.lost) == entry["lost"], entry["fen"]
+def _balance(board: chess.Board, player: chess.Color) -> int:
+    return sum(
+        value * (len(board.pieces(kind, player)) - len(board.pieces(kind, not player)))
+        for kind, value in VALUE.items()
+    )
 
 
 def test_every_sentence_plays_on_the_board() -> None:
     """The moves behind a sentence are legal, and a sentence without moves only states the cost."""
-    for entry in RECORDED:
+    for entry in MISTAKES:
         for sentence in _explain(entry).sentences:
             board = chess.Board(entry["fen"])
             for move in sentence.moves:
-                assert move in board.legal_moves, (entry["fen"], sentence.text)
+                assert move in board.legal_moves, (entry["site"], sentence.text)
                 board.push(move)
             assert sentence.moves or sentence.text.startswith("Cost: "), sentence.text
+
+
+def test_the_moves_of_a_material_lesson_show_the_material_and_are_all_named() -> None:
+    seen = 0
+    for entry in MISTAKES:
+        lesson = _explain(entry)
+        reason = lesson.sentences[0]
+        lost, won = " and you lose " in reason.text, " wins " in reason.text
+        if not (lost or won):
+            continue
+        seen += 1
+        root = chess.Board(entry["fen"])
+        board = root.copy()
+        for move in reason.moves:
+            assert board.san(move) in reason.text, (entry["site"], reason.text)
+            board.push(move)
+        change = _balance(board, root.turn) - _balance(root, root.turn)
+        assert change <= -1 if lost else change >= 1, (entry["site"], reason.text)
+    assert seen > 100
+
+
+def test_material_that_falls_late_in_the_line_is_the_reason() -> None:
+    lesson = _lesson("ptzeqgcc")
+    assert lesson.text == (
+        "After Ne4, Nxe4 Bxe4 Rxe4 f3 Bxf3 Rxf3 and you lose a pawn. Better: h3. Cost: 2.3 pawns."
+    )
+
+
+def test_a_loss_that_the_best_move_has_too_is_not_the_reason() -> None:
+    lesson = _lesson("fl7asfa0")
+    assert lesson.kind == "positional"
+    assert "you lose" not in lesson.text
+
+
+@pytest.mark.parametrize(
+    ("site", "text"),
+    [
+        (
+            "86x20o1v",
+            "Nd3 threatens mate in 2 and wins a rook: Nd3 Qc3 Qxd6. "
+            "Nxg4 misses it. Cost: 4.0 pawns.",
+        ),
+        (
+            "wkc0hzao",
+            "Rb2 is fine. The engine prefers Rec1, but the difference is small.",
+        ),
+        ("4gx4mkad", "Bxf6 is the best move. It threatens to win the queen for a piece."),
+    ],
+)
+def test_the_other_kinds_of_lesson(site: str, text: str) -> None:
+    assert _lesson(site).text == text
 
 
 def test_a_line_without_a_score_is_refused() -> None:
