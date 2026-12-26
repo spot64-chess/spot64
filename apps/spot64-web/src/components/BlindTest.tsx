@@ -88,7 +88,7 @@ export function BlindTest({ initial, onTrain, onNavigate }: {
     <p>{second ? 'Play new positions again, and Spot64 shows what changed since the first test.'
       : 'Then Spot64 can show you later what changed while you trained.'}</p>
     <p>There are up to five parts. A part has up to 16 positions and takes about eight minutes. You can stop after any part.</p>
-    <p>You get this test once, so skipping it is final.</p>
+    <p>You get this test once, so skipping it is final.{second ? ' If you skip it, Your progress shows the answers to the first one.' : ''}</p>
     <Rules>
       <p>You have one try for each position, without hints. You don’t see whether your move was right.</p>
       <WhenAnswers kind={second ? 'second' : 'first'} />
