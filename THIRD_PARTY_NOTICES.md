@@ -334,6 +334,12 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **Usage**: `tests/fixtures/real_games/real_games.pgn`: first 40 error-free games in source order with both player ratings 600–1600 inclusive and at least 20 plies. No selection by detection or reference label. `benchmarks/narrator/positions.json` and `positions-caissa.json` hold positions from games of the same archive, and the records in `benchmarks/narrator/results/` cite those games. `benchmarks/narrator/lesson_games/` holds 12 more games of the archive, chosen because Spot64 finds a knight-fork lesson in them, with their recorded analysis. `tests/fixtures/coach/` holds positions from the first 120 games.
 - **Recorded analysis**: `tests/fixtures/real_games/recorded.json` contains engine identity, fixed node limits, legal principal variations and the selected-PGN checksum. The additional Spot64 reference amateur game is not included in real-game precision/support.
 
+## Lichess rated games of February 2013
+- **License**: CC0 (public-domain dedication).
+- **Source**: https://database.lichess.org/standard/lichess_db_standard_rated_2013-02.pgn.zst
+- **Published checksum**: `c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86`, from https://database.lichess.org/standard/sha256sums.txt; the downloaded file was verified against it.
+- **Usage**: `benchmarks/coach_faults/` holds one position from each of 338 games, with the address of the game and engine lines, but no player names.
+
 ## Lichess puzzle database
 - **License**: CC0-1.0 (public-domain dedication).
 - **Source**: https://database.lichess.org/#puzzles and https://database.lichess.org/lichess_db_puzzle.csv.zst.
