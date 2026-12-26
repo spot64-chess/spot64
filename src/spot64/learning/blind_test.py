@@ -200,6 +200,11 @@ def player_tests(player_id: str, session: Session) -> list[BlindTest]:
     return list(session.exec(select(BlindTest).where(BlindTest.player_id == player_id)).all())
 
 
+def pause_end(rest_until: datetime) -> datetime:
+    """When the lessons on resting ideas come back, unless the test ends before."""
+    return as_utc(rest_until) + GRACE
+
+
 def resting_ideas(player_id: str, now: datetime, session: Session) -> frozenset[str]:
     """The ideas whose lessons pause now, as the player agreed before the second test."""
     return frozenset(
@@ -207,7 +212,7 @@ def resting_ideas(player_id: str, now: datetime, session: Session) -> frozenset[
         for test in player_tests(player_id, session)
         if test.closed_at is None
         and test.rest_until is not None
-        and now < as_utc(test.rest_until) + GRACE
+        and now < pause_end(test.rest_until)
         for idea in test.rest_ideas
     )
 

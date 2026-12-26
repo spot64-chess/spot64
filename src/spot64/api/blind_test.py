@@ -29,6 +29,7 @@ from spot64.learning.blind_test import (
     last_trained,
     next_part,
     offer,
+    pause_end,
     player_tests,
     ready_from,
     unmet,
@@ -66,13 +67,16 @@ class RestingIdeaRead(BaseModel):
 
 
 class BlindRestRead(BaseModel):
-    """A rest before the second test: lessons on these ideas pause until then."""
+    """A rest before the second test: lessons on these ideas pause until the test ends."""
 
     # Agreed and running, or only proposed.
     agreed: bool
     ideas: list[RestingIdeaRead]
     # When the second test can open; later than agreed if the player trained since.
     until: datetime
+    # When the lessons come back although the test can't open yet; null while the pause
+    # lasts long enough. Training a resting idea moves the test, not the end of the pause.
+    lessons_return: datetime | None
 
 
 class BlindTestStateRead(BaseModel):
@@ -175,9 +179,11 @@ def _choices(player_id: str, session: Session) -> BlindTestStateRead:
     offered = offer(player_id, _now(), session)
     waiting = _waiting(player_id, session)
     ideas: Sequence[str] = ()
-    until = None
-    if waiting is not None:
+    until = lessons_return = None
+    if waiting is not None and waiting.rest_until is not None:
         ideas, until = waiting.rest_ideas, ready_from(waiting, session)
+        end = pause_end(waiting.rest_until)
+        lessons_return = end if until is not None and end < until else None
     elif offered is not None and offered.kind == "rest":
         ideas, until = offered.ideas, offered.until
     return BlindTestStateRead(
@@ -189,6 +195,7 @@ def _choices(player_id: str, session: Session) -> BlindTestStateRead:
                 agreed=waiting is not None,
                 ideas=[RestingIdeaRead(code=code, name=skill_name(code)) for code in ideas],
                 until=until,
+                lessons_return=lessons_return,
             )
         ),
         test=None,
