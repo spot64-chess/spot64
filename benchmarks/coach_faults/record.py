@@ -17,9 +17,11 @@ Each mistake is searched as the app does, for 300,000 and for 1 million position
 
 import argparse
 import asyncio
+import hashlib
 import io
 import json
 import random
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -29,13 +31,55 @@ import chess.pgn
 import zstandard
 
 from benchmarks.coach_faults.stored import DEPTHS, line_record, lines_from, write
+from benchmarks.factor_calibration.record_positions import config_sha256, engine_manifest
+from benchmarks.stored import refuse_stored
 from spot64.explanations.motifs.lesson import Lines, explain_move
 from spot64.explanations.motifs.search import fresh_search, search_lines
 from spot64.providers.engine.config import EngineConfig
 from spot64.providers.stockfish.pool import EnginePool
 
 SCAN_NODES = 10_000
-MATE = 10_000
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=REPO_ROOT, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def _file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def rule(skip: int, positional: int) -> dict[str, Any]:
+    """What decides which mistakes a set holds, apart from the code and the engine."""
+    return {
+        "ratings": [600, 1600],
+        "scan_nodes": SCAN_NODES,
+        "nodes": list(DEPTHS),
+        "skip": skip,
+        "positional": positional,
+    }
+
+
+def provenance(archive: Path, identity: dict[str, Any], chosen: dict[str, Any]) -> dict[str, Any]:
+    options = identity.get("options") or {}
+    return {
+        "commit": _git("rev-parse", "HEAD"),
+        "dirty": bool(_git("status", "--porcelain", "--", "src", "benchmarks")),
+        "script_sha256": _file_sha256(Path(__file__)),
+        "archive": {"name": archive.name, "sha256": _file_sha256(archive)},
+        "rule": chosen,
+        "rule_sha256": config_sha256(chosen),
+        "engine": {
+            "id_name": identity.get("engine_name"),
+            "threads": options.get("Threads"),
+            "hash_mb": options.get("Hash"),
+            **engine_manifest(identity),
+        },
+    }
 
 
 def games(archive: Path) -> Iterator[chess.pgn.Game]:
@@ -110,9 +154,13 @@ async def main() -> None:
     parser.add_argument("--jobs", type=int, default=8)
     parser.add_argument("--out", type=Path, required=True)
     options = parser.parse_args()
+    refuse_stored(options.out)
     pool = EnginePool(EngineConfig(binary_path=options.engine), options.jobs)
     entries: list[dict[str, Any]] = []
     try:
+        async with pool.acquire() as adapter:
+            identity = await adapter.analysis_identity()
+        header = provenance(options.archive, identity, rule(options.skip, options.positional))
         if options.first:
             first = json.loads(options.first.read_text(encoding="utf-8"))
             entries += await asyncio.gather(
@@ -136,7 +184,8 @@ async def main() -> None:
             print(f"{used} games, {len(entries)} mistakes, {wanted} positional to go", flush=True)
     finally:
         await pool.close()
-    write(options.out, entries)
+    header["games"] = [options.skip + 1, options.skip + used]
+    write(options.out, header, entries)
     print(f"{options.out}: qualifying games {options.skip + 1} to {options.skip + used}")
 
 

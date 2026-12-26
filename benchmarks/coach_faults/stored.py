@@ -6,6 +6,7 @@ from typing import Any
 
 import chess
 
+from benchmarks.stored import refuse_stored
 from spot64.explanations.motifs.lesson import Line, Lines
 
 # What the app searches, and the longer search that a lesson is compared with.
@@ -42,11 +43,13 @@ def lines_from(record: dict[str, Any]) -> Lines:
 
 
 def read(path: Path) -> list[dict[str, Any]]:
-    entries: list[dict[str, Any]] = json.loads(path.read_text(encoding="utf-8"))
+    entries: list[dict[str, Any]] = json.loads(path.read_text(encoding="utf-8"))["mistakes"]
     return entries
 
 
-def write(path: Path, entries: list[dict[str, Any]]) -> None:
+def write(path: Path, provenance: dict[str, Any], entries: list[dict[str, Any]]) -> None:
     """One mistake per line, so a change to the set is easy to see."""
+    refuse_stored(path)
     lines = ",\n".join(json.dumps(entry, separators=(",", ":")) for entry in entries)
-    path.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
+    head = json.dumps(provenance, indent=1)
+    path.write_text(f'{{"provenance": {head},\n"mistakes": [\n{lines}\n]}}\n', encoding="utf-8")

@@ -3,8 +3,10 @@
 import re
 from pathlib import Path
 
+import pytest
+
 from benchmarks.coach_faults.count import FAULTS, FOLDER, count, table
-from benchmarks.coach_faults.stored import read
+from benchmarks.coach_faults.stored import read, write
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -34,3 +36,8 @@ def test_the_two_sets_share_no_game() -> None:
     )
     assert len(tuning) == 228 and len(check) == 198
     assert not tuning & check
+
+
+def test_a_stored_set_is_never_written_over() -> None:
+    with pytest.raises(SystemExit, match="stored record"):
+        write(FOLDER / "check.json", {}, [])
