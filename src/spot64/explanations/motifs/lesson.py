@@ -10,7 +10,7 @@ Pure: the caller searches the lines (`search.py`) and this module starts no engi
 # The motif rules carry no type hints.
 # mypy: disable-error-code="no-untyped-call"
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -55,11 +55,26 @@ class Line:
 
 
 @dataclass(frozen=True)
+class Lines:
+    """What the engine says about one played move.
+
+    `best` starts on the board before the move and `reply` on the board after it. The threat lines
+    start on `threat_board` of the boards after the best move and after the played one.
+    """
+
+    best: Line
+    reply: Line
+    threat_best: Line | None
+    threat_played: Line | None
+
+
+@dataclass(frozen=True)
 class Motif:
     number: int
     name: str
     yours: bool
     squares: str
+    rank: int = 0  # the motif with the lowest rank gives the reason
 
 
 @dataclass(frozen=True)
@@ -228,47 +243,34 @@ def _threat(after: chess.Board, line: Line | None) -> str:
     return ""
 
 
-def explain_move(
-    root: chess.Board,
-    played: chess.Move,
-    *,
-    best: Line,
-    reply: Line,
-    threat_best: Line | None,
-    threat_played: Line | None,
-) -> Lesson:
-    """The lesson for `played` on `root`.
-
-    `best` starts on `root` and `reply` on the board after `played`. The threat lines start on
-    `threat_board` of the boards after the best move and after `played`.
-    """
-    player = root.turn
+def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
+    """The lesson for `played` on `root`."""
+    player, best, reply = root.turn, lines.best, lines.reply
     best_line, played_line = best.moves, (played, *reply.moves)
     is_best = best_line[0] == played
     score_best, score_played = best.score, -reply.score
     cost = 0 if is_best else score_best - score_played
     touched = {played.from_square, played.to_square, *(m.to_square for m in reply.moves[:1])}
 
-    def near(motif: Motif) -> int:
-        return -len(touched & {chess.parse_square(s) for s in motif.squares.split()})
+    def ranked(motifs: Iterable[Motif]) -> tuple[Motif, ...]:
+        """The motifs nearest to the moves first."""
+        near = (
+            replace(m, rank=-len(touched & {chess.parse_square(s) for s in m.squares.split()}))
+            for m in motifs
+        )
+        return tuple(sorted(near, key=lambda motif: motif.rank))
 
     after_played = _lasting(root, played_line, player)
     after_best = _lasting(root, best_line, player)
-    given = sorted(
-        (
-            after_played[key]
-            for key in after_played.keys() - after_best.keys()
-            if not after_played[key].yours and key[0] not in JUDGEMENT
-        ),
-        key=near,
+    given = ranked(
+        after_played[key]
+        for key in after_played.keys() - after_best.keys()
+        if not after_played[key].yours and key[0] not in JUDGEMENT
     )
-    lost = sorted(
-        (
-            after_best[key]
-            for key in after_best.keys() - after_played.keys()
-            if after_best[key].yours and key[0] not in JUDGEMENT
-        ),
-        key=near,
+    lost = ranked(
+        after_best[key]
+        for key in after_best.keys() - after_played.keys()
+        if after_best[key].yours and key[0] not in JUDGEMENT
     )
     gain_best = _gain(root, best_line, player)
     gain_played = _gain(root, played_line, player)
@@ -282,7 +284,7 @@ def explain_move(
         kind, tactics = "missed tactic", _tactics(root, best_line, player, decision=0)
     else:
         kind = "positional"
-    threat = _threat(_after(root, best_line[:1]), threat_best)
+    threat = _threat(_after(root, best_line[:1]), lines.threat_best)
     lesson = Lesson(
         kind=kind,
         played=root.san(played),
@@ -293,12 +295,12 @@ def explain_move(
         best_line=_san(root, best_line),
         played_line=_san(root, played_line),
         threat_best=threat,
-        threat_played=threat if is_best else _threat(_after(root, (played,)), threat_played),
+        threat_played=threat if is_best else _threat(_after(root, (played,)), lines.threat_played),
         words_best=_words(root, best_line, player),
         words_played=_words(root, played_line, not player),
         tactics=tactics,
-        given=tuple(given),
-        lost=tuple(lost),
+        given=given,
+        lost=lost,
     )
     return replace(lesson, sentences=_sentences(lesson, best_line, played_line))
 
