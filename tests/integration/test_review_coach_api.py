@@ -2,7 +2,9 @@
 
 import asyncio
 import threading
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -12,7 +14,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, func, select
 
 from spot64.api import review_coach
-from spot64.api.analysis_explanation import SUPERSEDED_DETAIL
+from spot64.api.analysis_explanation import SUPERSEDED_DETAIL, ExplanationCalls
 from spot64.api.app import app
 from spot64.api.models import Player, PlayerCredential, issue_player_token
 from spot64.chess.analysis.models import EngineAnalysis
@@ -126,7 +128,7 @@ def test_the_next_mistake_takes_the_engine_from_the_last_one(
 ) -> None:
     """The last request waits until the first has let go of the engine, so it isn't "busy"."""
     endpoint, headers = review
-    searching, stopping = threading.Event(), threading.Event()
+    searching, stopping, replaced_twice = threading.Event(), threading.Event(), threading.Event()
     calls = 0
 
     async def coach(manager: Any, fen: str, played: chess.Move) -> Any:
@@ -139,7 +141,7 @@ def test_the_next_mistake_takes_the_engine_from_the_last_one(
                     await asyncio.sleep(30)
                 finally:
                     stopping.set()
-                    await asyncio.sleep(0.5)
+                    await asyncio.to_thread(replaced_twice.wait, 10)
         best = Line((chess.Move.from_uci("f3d4"),), cp=130)
         return explain_move(
             chess.Board(fen),
@@ -150,6 +152,18 @@ def test_the_next_mistake_takes_the_engine_from_the_last_one(
             threat_played=None,
         )
 
+    claim, claims = ExplanationCalls.claim, 0
+
+    @contextmanager
+    def counted(self: ExplanationCalls, player_id: str) -> Iterator[object]:
+        nonlocal claims
+        with claim(self, player_id) as ticket:
+            claims += 1
+            if claims == 3:
+                replaced_twice.set()
+            yield ticket
+
+    monkeypatch.setattr(ExplanationCalls, "claim", counted)
     monkeypatch.setattr(review_coach, "coach_lesson", coach)
     with ThreadPoolExecutor(max_workers=2) as pool:
         first = pool.submit(client.post, endpoint, headers=headers, json=EXPERIMENTAL)
