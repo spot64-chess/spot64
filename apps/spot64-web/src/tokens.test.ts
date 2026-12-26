@@ -52,6 +52,10 @@ for (const [theme, tokens] of [['light', root], ['dark', { ...root, ...darkRoles
   });
 }
 
+// The player sets the notation size, so moves follow it instead.
+const textSize = String.raw`(?:var\(--type-(?:title|heading|body|note)\)|var\(--notation-size(?:, var\(--type-body\))?\))`;
+const allowedSize = new RegExp(String.raw`^(?:inherit|${textSize}|(?:\d{3} )?${textSize}/[\d.]+(?:px)? var\(--(?:heading|sans|mono)\))$`);
+
 describe('text sizes', () => {
   const size = (name: string) => Number.parseFloat(root[`--type-${name}`]);
 
@@ -62,12 +66,14 @@ describe('text sizes', () => {
     expect(size('body')).toBeGreaterThanOrEqual(size('note') * 1.2);
   });
 
-  // The player sets the notation size, so moves follow it instead.
-  const allowed = /var\(--(?:type-(?:title|heading|body|note)|notation-size)\)|^inherit$/;
   it.each(stylesheets)('%s sets no other', name => {
     const styles = contents(name).replace(/@font-face \{[^}]*\}/g, '');
-    const others = [...styles.matchAll(/(?<![-\w])font(?:-size)?:\s*([^;}]+)/g)].map(([, value]) => value.trim()).filter(value => !allowed.test(value));
+    const others = [...styles.matchAll(/(?<![-\w])font(?:-size)?:\s*([^;}]+)/g)].map(([, value]) => value.trim()).filter(value => !allowedSize.test(value));
     expect(others).toEqual([]);
+  });
+
+  it.each(['15px', '.95em', 'calc(var(--type-body) * .9)', '600 14px/1 var(--type-note)', 'var(--type-note, 14px)', 'max(var(--type-note), 15px)'])('%s is another size', value => {
+    expect(value).not.toMatch(allowedSize);
   });
 });
 
@@ -177,12 +183,13 @@ it.each(stylesheets)('%s keeps colour, materials, shadow and spacing in their ro
   expect(violations).toEqual([]);
 });
 
-/** What an element's inline styles set that the stylesheets may not. A computed spacing can't be checked, so it belongs in a stylesheet. */
+/** What an element's inline styles or an SVG text's size set that the stylesheets may not. A computed spacing can't be checked, so it belongs in a stylesheet. */
 function inlineViolations(source: string): string[] {
   const file = ts.createSourceFile('inline.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const violations: string[] = [];
   const visit = (node: ts.Node, styled: boolean): void => {
     const inside = styled || (ts.isJsxAttribute(node) && node.name.getText() === 'style');
+    if (ts.isJsxAttribute(node) && /^font-?size$/i.test(node.name.getText())) violations.push(node.getText());
     if (inside && ts.isPropertyAssignment(node)) {
       const property = node.name.getText();
       const { initializer } = node;
@@ -190,6 +197,7 @@ function inlineViolations(source: string): string[] {
       const text = initializer.getText().replace(/['"`]/g, ' ');
       if (/^(?:margin|padding|(?:row|column)?gap)/i.test(property)
         ? value === null || !spacingParts(value).every(allowedSpacing)
+        : /^font(?:Size)?$/.test(property) ? !allowedSize.test(value ?? '') && text !== ' var(${token}) '
         : colourLiteral.test(text) || /gradient\(/.test(text) || (value !== null && hasNamedColour(value))
           || (property === 'boxShadow' && !/^ (?:none|var\(--shadow\)|var\(\$\{token\}\)) $/.test(text))) violations.push(node.getText());
     }
@@ -199,13 +207,16 @@ function inlineViolations(source: string): string[] {
   return violations;
 }
 
-it.each(files.filter(name => name.endsWith('.tsx') && !name.includes('.test.')))('%s keeps colour, shadow and spacing in their roles in its inline styles', name => {
-  expect(inlineViolations(contents(name))).toEqual([]);
+/** An arrow's label is part of the board and grows with it, as the pieces do. */
+const boardLabels: Record<string, string[]> = { 'components/BoardVisualizations.tsx': ['fontSize="3.8"'] };
+it.each(files.filter(name => name.endsWith('.tsx') && !name.includes('.test.')))('%s keeps text size, colour, shadow and spacing in their roles in its inline styles', name => {
+  expect(inlineViolations(contents(name))).toEqual(boardLabels[name] ?? []);
 });
 
 it.each([
   "paddingInlineStart: `${depth * 0.75}rem`", "marginTop: 5", "gap: '5px'", "color: '#123456'", "color: 'red'", "background: 'linear-gradient(red, blue)'",
   "background: dark ? '#000' : 'var(--ground)'", "boxShadow: '0 1px 2px var(--line)'",
+  "fontSize: 15", "fontSize: '15px'", "fontSize: large ? 'var(--type-body)' : '14px'", "font: '600 14px/1 var(--sans)'",
 ])('an inline style with %s is rejected', property => {
   expect(inlineViolations(`export const Probe = () => <i style={{ ${property} }} />;`)).toEqual([property]);
 });
