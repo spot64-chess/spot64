@@ -104,13 +104,15 @@ class ExplanationCalls:
         finally:
             if self._latest.get(player_id) is ticket:
                 del self._latest[player_id]
-                self._stopping.pop(player_id, None)
 
     async def run[T](self, player_id: str, ticket: object, work: Coroutine[Any, Any, T]) -> T:
         """Run ``work`` as the player's call; 409 once a newer request claims."""
-        stopping = self._stopping.pop(player_id, None)
+        # It stays listed until it has stopped: a third request waits for it too.
+        stopping = self._stopping.get(player_id)
         if stopping is not None:
             await asyncio.wait({stopping})
+            if self._stopping.get(player_id) is stopping:
+                del self._stopping[player_id]
         if self._latest.get(player_id) is not ticket:
             work.close()
             raise _superseded()
