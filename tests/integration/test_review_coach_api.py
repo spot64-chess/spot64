@@ -1,0 +1,145 @@
+"""The experimental coach behind the review explanation endpoint, on the real engine pool."""
+
+import asyncio
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+from unittest.mock import AsyncMock
+
+import chess
+import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session, func, select
+
+from spot64.api import review_coach
+from spot64.api.analysis_explanation import SUPERSEDED_DETAIL
+from spot64.api.app import app
+from spot64.api.models import Player, PlayerCredential, issue_player_token
+from spot64.chess.analysis.models import EngineAnalysis
+from spot64.chess.games.models import Game
+from spot64.explanations.motifs import search
+from spot64.explanations.motifs.lesson import Line, explain_move
+from tests.integration.test_game_review import _stage
+
+PLAYER = "coach-player"
+FEN = "r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
+EXPERIMENTAL = {"coach": "experimental"}
+
+
+@pytest.fixture
+def review(client: TestClient, db_session: Session) -> tuple[str, dict[str, str]]:
+    """A reviewed mistake, 4.Nxe5, and its owner's headers."""
+    token, hashed = issue_player_token()
+    db_session.add(Player(id=PLAYER))
+    db_session.add(PlayerCredential(player_id=PLAYER, token_hash=hashed))
+    db_session.commit()
+    game = Game(
+        pgn="", headers={"FEN": FEN}, moves=["f3e5"], owner_color="white", owner_player_id=PLAYER
+    )
+    before = EngineAnalysis(raw_result=[{"score_cp": 130, "pv": ["f3d4", "e5d4"]}])
+    after = EngineAnalysis(raw_result=[{"score_cp": 40, "pv": ["d8g5"]}])
+    _stage(db_session, game, [before, after])
+    return f"/v1/games/{game.id}/review/1/explanation", {"Authorization": f"Bearer {token}"}
+
+
+def test_only_a_request_for_it_gets_the_experimental_coach(
+    client: TestClient, review: tuple[str, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    endpoint, headers = review
+    coach = AsyncMock(side_effect=AssertionError("the standard coach starts no search"))
+    monkeypatch.setattr(review_coach, "coach_lesson", coach)
+    plain = client.post(endpoint, headers=headers)
+    standard = client.post(endpoint, headers=headers, json={"coach": "standard"})
+    assert plain.status_code == standard.status_code == 200
+    assert plain.json() == standard.json()
+    assert plain.json()["lesson"] is None
+    assert client.post(endpoint, headers=headers, json={"coach": "other"}).status_code == 422
+
+
+def test_the_same_mistake_gets_the_same_lesson_and_nothing_is_saved(
+    client: TestClient,
+    db_session: Session,
+    review: tuple[str, dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    endpoint, headers = review
+    monkeypatch.setattr(search, "NODES", 20_000)
+    monkeypatch.setattr(search, "THREAT_NODES", 10_000)
+    saved = db_session.exec(select(func.count()).select_from(EngineAnalysis)).one()
+    first, second = (client.post(endpoint, headers=headers, json=EXPERIMENTAL) for _ in range(2))
+    assert first.status_code == 200, first.text
+    assert first.json() == second.json()
+    lesson = first.json()["lesson"]
+    assert lesson
+    for sentence in lesson:
+        assert sentence["origin_fen"] == FEN and sentence["detail"]
+        board = chess.Board(FEN)
+        for uci in sentence["moves"]:
+            board.push(board.parse_uci(uci))
+    # The plain description of both lines comes with it.
+    assert "takes the pawn on e5" in first.json()["played"]["explanation"]
+    assert "takes the knight on d4" in first.json()["preferred"]["explanation"]
+    assert db_session.exec(select(func.count()).select_from(EngineAnalysis)).one() == saved
+
+
+@pytest.mark.parametrize(
+    ("error", "detail"),
+    [
+        (TimeoutError(), "Analysis capacity is busy; try again shortly"),
+        (
+            ValueError("The engine gave no move"),
+            "The analysis engine could not analyze this position; try again shortly",
+        ),
+    ],
+)
+def test_a_busy_or_failing_engine_can_be_tried_again(
+    client: TestClient,
+    review: tuple[str, dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+    detail: str,
+) -> None:
+    endpoint, headers = review
+    monkeypatch.setattr(review_coach, "coach_lesson", AsyncMock(side_effect=error))
+    response = client.post(endpoint, headers=headers, json=EXPERIMENTAL)
+    assert (response.status_code, response.json()["detail"]) == (503, detail)
+
+
+def test_the_next_mistake_takes_the_engine_from_the_last_one(
+    client: TestClient, review: tuple[str, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second request waits until the first has let go of the engine, so it isn't "busy"."""
+    endpoint, headers = review
+    searching = threading.Event()
+    calls = 0
+
+    async def coach(manager: Any, fen: str, played: chess.Move) -> Any:
+        nonlocal calls
+        calls += 1
+        async with manager.on_demand_engine(asyncio.get_running_loop().time() + 30):
+            if calls == 1:
+                searching.set()
+                try:
+                    await asyncio.sleep(30)
+                finally:
+                    await asyncio.sleep(0.2)
+        best = Line((chess.Move.from_uci("f3d4"),), cp=130)
+        return explain_move(
+            chess.Board(fen),
+            played,
+            best=best,
+            reply=Line((chess.Move.from_uci("d8g5"),), cp=-38),
+            threat_best=None,
+            threat_played=None,
+        )
+
+    monkeypatch.setattr(review_coach, "coach_lesson", coach)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(client.post, endpoint, headers=headers, json=EXPERIMENTAL)
+        assert searching.wait(10)
+        second = client.post(endpoint, headers=headers, json=EXPERIMENTAL)
+        replaced = first.result(10)
+    assert (replaced.status_code, replaced.json()["detail"]) == (409, SUPERSEDED_DETAIL)
+    assert second.status_code == 200, second.text
+    assert calls == 2
+    assert not app.state.coach_lesson_calls.running(PLAYER)
