@@ -90,6 +90,11 @@ def test_the_replay_rejects_exactly_the_labelled_claims() -> None:
     # Every newly accepted claim is the unit after an evaluation slot: "{eval_diff} pawns".
     assert set(result.newly_accepted) == {"chess_token_outside_slot"}
     assert all(" pawn" in text for *_, text in result.accepted_examples)
+    # The issue example and its wrong-side version must follow the material.
+    for text in (ISSUE_EXAMPLE, WRONG_SIDE):
+        mine = [p for p in result.probes if p[1] == text]
+        assert mine and any(expected for _, _, expected, _ in mine)
+        assert all(expected == rejected for _, _, expected, rejected in mine)
 
 
 def test_frame_replay_pins_the_menus_proofs_preservation_and_rejections() -> None:
@@ -132,11 +137,3 @@ def test_a_ported_digest_does_not_hide_an_exact_match(
     (tmp_path / run.name).write_text("\n".join([json.dumps(fields), *rest]), encoding="utf-8")
     monkeypatch.setitem(replay_grounding.PORTED_SETS, actual.hexdigest(), "0" * 64)
     assert replay(tmp_path).runs_files == [run.name]
-
-
-def test_the_issue_example_and_its_wrong_side_follow_the_material() -> None:
-    probes = replay().probes
-    for text in (ISSUE_EXAMPLE, WRONG_SIDE):
-        mine = [p for p in probes if p[1] == text]
-        assert mine and any(expected for _, _, expected, _ in mine)
-        assert all(expected == rejected for _, _, expected, rejected in mine)
