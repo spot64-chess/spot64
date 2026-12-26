@@ -187,6 +187,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Removed
 
+- For contributors, `apps/spot64-web/pnpm-lock.yaml` is gone. The workspace has always installed from the `pnpm-lock.yaml` at the top of the repository.
 - The piece sets **California**, **Maestro** and **Staunty** are gone, because their licence forbids commercial use, so they can't be part of free software that anyone may sell. If you had chosen one, your boards now show **Satin Wood Staunton** and keep their colours; the other fourteen sets are in **Settings → Chessboard** ([user guide](docs/user-guide.md#board-appearance), [licence manifest](docs/licence-manifest.md)).
 
 ### Fixed
