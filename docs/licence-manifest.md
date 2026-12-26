@@ -19,6 +19,16 @@ The bundled engines, fonts, artwork and data are in the desktop installers and t
 | Rust crates in the desktop app, from `Cargo.lock` | The licence of each crate | Keep `notices/rust-licenses.html`, which the desktop build writes | [Notices](../THIRD_PARTY_NOTICES.md#other-software-in-the-macos-apple-silicon-app) |
 | Debian packages in the Docker image | The licence of each package | Keep `/usr/share/doc/<package>/copyright` | [Notices](../THIRD_PARTY_NOTICES.md#other-software-in-the-local-docker-image) |
 
+## System libraries in the installers
+
+These files come from the operating system's makers, not from this repository. The component list on each release page (`spot64-<version>-<platform>.cdx.json`) names every one with its version.
+
+| Installer | Asset | Licence | What you must do | Full text |
+|---|---|---|---|---|
+| Linux AppImage | Libraries from Ubuntu 22.04 packages, among them GTK, WebKitGTK, GStreamer and GLib | The licence of each package: about half are under the LGPL, most others under MIT, BSD or similar licences | Keep `usr/share/doc/<package>/copyright` in the AppImage. For LGPL and GPL packages, also pass on the licence and the package's source, or say where to get that exact version. Don't stop anyone from replacing an LGPL library | [Notices](../THIRD_PARTY_NOTICES.md#system-libraries-in-the-linux-installers) |
+| Linux AppImage and Debian package | GCC's runtime libraries, `libgcc-s1` and `libstdc++6` | GPL-3.0-or-later with the GCC Runtime Library Exception | Pass on the licence with its exception, and the source or where to get it | [Notices](../THIRD_PARTY_NOTICES.md#system-libraries-in-the-linux-installers) |
+| Windows installer | Microsoft's Universal C Runtime and Visual C++ runtime | Microsoft's terms for distributable code, not a free software licence | Pass them on unchanged, only as part of Spot64 and only for Windows. Keep Microsoft's notices, and pass them on under terms that protect these files at least as much as Microsoft's | [Notices](../THIRD_PARTY_NOTICES.md#microsoft-runtimes-in-the-windows-installer) |
+
 ## Engines
 
 Each engine is a separate program that Spot64 starts. Its source archive and licence sit beside it in the installers and the Docker image; keep them together.
