@@ -1,21 +1,26 @@
-// A switch kept in localStorage, with a session value when storage is refused.
-export function preference(key: string, fallback: boolean): { read: () => boolean; save: (enabled: boolean) => boolean } {
-  let session: boolean | undefined;
+/** One of a few options kept in localStorage, with a session value when storage is refused. */
+export function choice<T extends string>(key: string, options: readonly T[], fallback: T): { read: () => T; save: (value: T) => boolean } {
+  let session: T | undefined;
   return {
     read: () => {
       if (session !== undefined) return session;
       try {
         const stored = localStorage.getItem(key);
-        if (stored === 'true' || stored === 'false') return stored === 'true';
-      } catch { /* Restricted storage still permits a session preference. */ }
-      return fallback;
+        return options.find(option => option === stored) ?? fallback;
+      } catch { return fallback; } // Restricted storage still permits a session choice.
     },
-    save: (enabled: boolean) => {
-      session = enabled;
+    save: (value: T) => {
+      session = value;
       try {
-        localStorage.setItem(key, String(enabled));
+        localStorage.setItem(key, value);
         return true;
       } catch { return false; }
     },
   };
+}
+
+/** A switch, kept the same way. */
+export function preference(key: string, fallback: boolean): { read: () => boolean; save: (enabled: boolean) => boolean } {
+  const kept = choice(key, ['true', 'false'], fallback ? 'true' : 'false');
+  return { read: () => kept.read() === 'true', save: enabled => kept.save(enabled ? 'true' : 'false') };
 }
