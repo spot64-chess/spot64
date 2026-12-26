@@ -140,14 +140,17 @@ def uncovered(components: list[dict[str, Any]], root: Path = ROOT) -> list[str]:
     listed = {path for pattern in patterns for path in root.glob(pattern)}
     missing = []
     for component in components:
-        identity = str(component.get("purl") or component["name"]).split("?")[0]
+        purl = component.get("purl")
+        identity = str(purl).split("?")[0] if purl else str(component["name"])
         if any(fnmatchcase(identity, entry) for entry in entries):
             continue
-        shipped = [
-            {path for path in (root / FILE_ROOTS[item["name"]]).glob(item["value"])}
-            for item in component.get("properties", [])
-            if item["name"] in FILE_ROOTS
-        ]
+        shipped = []
+        if component.get("type") == "file" and not purl:
+            for item in component.get("properties", []):
+                if item["name"] in FILE_ROOTS:
+                    if {"..", "**"}.intersection(Path(item["value"]).parts):
+                        raise ValueError(f"Unsafe file pattern of {identity}: {item['value']}")
+                    shipped.append(set((root / FILE_ROOTS[item["name"]]).glob(item["value"])))
         if not shipped or not all(paths and paths <= listed for paths in shipped):
             missing.append(identity)
     return missing
@@ -156,7 +159,7 @@ def uncovered(components: list[dict[str, Any]], root: Path = ROOT) -> list[str]:
 def verify_components(path: Path, version: str, platform: str) -> None:
     """A platform's component list names this release and platform, lists packages of every
     kind, gives each top-level component a licence and non-file component a version, and
-    carries each engine with its digest. The licence manifest covers every component."""
+    carries each engine with its digest. The licence manifest covers every top-level component."""
     if path.name != list_name(version, platform):
         raise ValueError(f"Expected component list {list_name(version, platform)}: {path.name}")
     document = json.loads(path.read_text(encoding="utf-8"))

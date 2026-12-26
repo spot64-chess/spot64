@@ -318,6 +318,18 @@ def test_component_list_rejects_every_mismatch(tmp_path: Path, damage: str) -> N
             "New font",
         ),
         ({"type": "file", "name": "Syzygy KQvK.rtbw"}, "Syzygy KQvK.rtbw"),
+        # Naming a covered file doesn't cover a library, and neither does the start of its name.
+        (
+            {
+                "type": "library",
+                "name": "OpenBLAS",
+                "properties": [
+                    {"name": "spot64:server-path", "value": "content/tablebases/KQvK.rtbw"}
+                ],
+            },
+            "OpenBLAS",
+        ),
+        ({"type": "library", "name": "Fathom?other"}, "Fathom?other"),
     ],
 )
 def test_a_component_without_a_manifest_row_is_refused(
@@ -333,6 +345,17 @@ def test_a_component_without_a_manifest_row_is_refused(
         verify.verify_components(path, "0.7.0", "linux-x86_64")
 
 
+@pytest.mark.parametrize("value", ["../../*", "**", "fonts/**/*"])
+def test_a_file_pattern_stays_inside_its_folder(value: str) -> None:
+    font = {
+        "type": "file",
+        "name": "Font",
+        "properties": [{"name": "spot64:web-path", "value": value}],
+    }
+    with pytest.raises(ValueError, match="Unsafe file pattern of Font"):
+        verify.uncovered([font])
+
+
 def test_every_file_of_an_asset_needs_a_row(tmp_path: Path) -> None:
     for name in ("one.woff2", "two.woff2"):
         font = tmp_path / "apps/spot64-web/public/fonts" / name
@@ -340,7 +363,11 @@ def test_every_file_of_an_asset_needs_a_row(tmp_path: Path) -> None:
         font.write_bytes(b"font")
     manifest = tmp_path / "docs/licence-manifest.md"
     manifest.parent.mkdir()
-    fonts = {"name": "Font", "properties": [{"name": "spot64:web-path", "value": "fonts/*"}]}
+    fonts = {
+        "type": "file",
+        "name": "Font",
+        "properties": [{"name": "spot64:web-path", "value": "fonts/*"}],
+    }
     for files, missing in (("one.woff2", ["Font"]), ("*.woff2", [])):
         manifest.write_text(
             f"| Files | Asset |\n|---|---|\n| `apps/spot64-web/public/fonts/{files}` | Font |\n"
