@@ -12,7 +12,8 @@ code in its module archive), its interpreter with the libraries built into it, t
 of the desktop shell's licence inventory, the web client's bundled packages, service worker
 code and assets, the engines with their networks and pinned sources, and on Linux the
 distribution's libraries the installers bundle (from the AppImage's AppDir and the package
-database). It reads files only; it never executes anything from the build. The same inputs
+database), each with its copyright file, a link to its source and the licence texts it names.
+It reads files only; it never executes anything from the build. The same inputs
 give the same bytes.
 """
 
@@ -44,6 +45,9 @@ APPIMAGE = SHELL / "target" / "release" / "bundle" / "appimage"
 # The Linux build runner's package database, for the system libraries an installer bundles.
 DPKG = Path("/var/lib/dpkg")
 DOCS = Path("/usr/share/doc")
+# The full texts of common licences, which the packages' copyright files name by path.
+COMMON_LICENCES = Path("/usr/share/common-licenses")
+COMMON_LICENCE = re.compile(r"/usr/share/common-licenses/([\w.+-]*\w)")
 OS_RELEASE = Path("/etc/os-release")
 THIRTY_TWO_BIT = re.compile(r"/(lib32|libx32|i386-linux-gnu)/")
 PLATFORMS = {"darwin-aarch64": "", "windows-x86_64": ".exe", "linux-x86_64": ""}
@@ -616,6 +620,9 @@ def server_data(server: Path) -> list[dict[str, Any]]:
                 "type": "file",
                 "name": f"Syzygy {path.name}",
                 "hashes": [{"alg": "SHA-256", "content": digest}],
+                "properties": [
+                    {"name": "spot64:server-path", "value": f"content/tablebases/{path.name}"}
+                ],
                 "licenses": [
                     {
                         "license": {
@@ -779,20 +786,48 @@ def installed_packages() -> tuple[dict[str, set[tuple[str, str]]], dict[str, tup
     return owners, versions
 
 
-def debian_licences(package: str, distribution: str) -> list[str]:
-    """The licences a package's machine-readable copyright file names, or a pointer to it."""
+def text_licence(name: str, text: str) -> dict[str, Any]:
+    return {"license": {"name": name, "text": {"contentType": "text/plain", "content": text}}}
+
+
+def debian_licences(package: str, distribution: str) -> tuple[list[dict[str, Any]], str]:
+    """The licences a package's machine-readable copyright file names, then that file, whose
+    text is also returned. A package without the file can't be passed on."""
     copyright_file = DOCS / package / "copyright"
-    if copyright_file.is_file():
-        text = copyright_file.read_text(encoding="utf-8", errors="replace")
-        if text.startswith("Format:"):
-            names: list[str] = []
-            for line in text.splitlines():
-                value = line.removeprefix("License:").strip()
-                if line.startswith("License:") and value and value not in names:
-                    names.append(value)
-            if names:
-                return names
-    return [f"See {copyright_file} in {distribution}"]
+    if not copyright_file.is_file():
+        raise ValueError(f"{package} has no copyright file: {copyright_file}")
+    text = copyright_file.read_text(encoding="utf-8", errors="replace")
+    names: list[str] = []
+    if text.startswith("Format:"):
+        for line in text.splitlines():
+            value = line.removeprefix("License:").strip()
+            if line.startswith("License:") and value and value not in names:
+                names.append(value)
+    return [
+        *licenses(None, *names),
+        text_licence(f"{copyright_file} in {distribution}", text),
+    ], text
+
+
+def common_licences(texts: Iterable[str]) -> list[dict[str, Any]]:
+    """The full text of each common licence that these copyright files name by path."""
+    named = {name for text in texts for name in COMMON_LICENCE.findall(text)}
+    # Some packages write GPL-2.0 for Ubuntu's file GPL-2.
+    names = {
+        name if (COMMON_LICENCES / name).is_file() else name.removesuffix(".0") for name in named
+    }
+    missing = sorted(name for name in names if not (COMMON_LICENCES / name).is_file())
+    if missing:
+        raise ValueError(f"No text in {COMMON_LICENCES} for: {', '.join(missing)}")
+    return [
+        {
+            "type": "file",
+            "name": f"/usr/share/common-licenses/{name}",
+            "hashes": hashes(path := COMMON_LICENCES / name),
+            "licenses": [text_licence(name, path.read_text(encoding="utf-8", errors="replace"))],
+        }
+        for name in sorted(names)
+    ]
 
 
 def is_elf(path: Path) -> bool:
@@ -847,6 +882,7 @@ def system_libraries(appimage: Path, server: Path) -> list[dict[str, Any]]:
         if "=" in line
     )
     distro, release = fields["ID"].strip('"'), fields["VERSION_ID"].strip('"')
+    archive = f"https://launchpad.net/{distro}/{fields['VERSION_CODENAME']}"
     owners, versions = installed_packages()
     appimage_only: dict[str, bool] = {}
     for path, in_appimage in shipped:
@@ -854,20 +890,30 @@ def system_libraries(appimage: Path, server: Path) -> list[dict[str, Any]]:
         package = owning_package(owners, PurePosixPath(path.relative_to(base).as_posix()))
         appimage_only[package] = appimage_only.get(package, True) and in_appimage
     components = []
+    texts = []
     for package, only in sorted(appimage_only.items()):
         version, architecture = versions[package]
+        package_licences, text = debian_licences(package, f"{distro} {release}")
+        texts.append(text)
         component: dict[str, Any] = {
             "type": "library",
             "name": package,
             "version": version,
             "purl": f"pkg:deb/{distro}/{quote(package, safe='')}@{quote(version, safe='')}"
             f"?arch={architecture}&distro={distro}-{release}",
-            "licenses": licenses(None, *debian_licences(package, f"{distro} {release}")),
+            "licenses": package_licences,
+            "externalReferences": [
+                {
+                    "type": "distribution",
+                    "url": f"{archive}/{architecture}/{package}/{quote(version, safe=':+~')}",
+                    "comment": "The package, with a link to its exact source",
+                }
+            ],
         }
         if only:
             component["properties"] = [{"name": "spot64:installer", "value": "AppImage"}]
         components.append(component)
-    return components
+    return [*components, *common_licences(texts)]
 
 
 def component_list(root: Path, platform: str) -> dict[str, Any]:

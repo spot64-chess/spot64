@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -87,6 +88,9 @@ def listing(version: str, platform: str) -> dict[str, Any]:
             {
                 "type": "file",
                 "name": "Syzygy KQvK.rtbw",
+                "properties": [
+                    {"name": "spot64:server-path", "value": "content/tablebases/KQvK.rtbw"}
+                ],
                 "hashes": digest,
                 "licenses": [{"license": {"name": "Freely redistributable tablebase data"}}],
             },
@@ -295,6 +299,86 @@ def test_component_list_rejects_every_mismatch(tmp_path: Path, damage: str) -> N
     path.write_text(json.dumps(document))
     with pytest.raises(ValueError):
         verify.verify_components(path, "0.7.0", "linux-x86_64")
+
+
+@pytest.mark.parametrize(
+    ("component", "named"),
+    [
+        ({"type": "library", "name": "OpenBLAS"}, "OpenBLAS"),
+        (
+            {"type": "library", "name": "libc6", "purl": "pkg:deb/debian/libc6@2?arch=amd64"},
+            "pkg:deb/debian/libc6@2",
+        ),
+        (
+            {
+                "type": "file",
+                "name": "New font",
+                "properties": [{"name": "spot64:web-path", "value": "fonts/new-*"}],
+            },
+            "New font",
+        ),
+        ({"type": "file", "name": "Syzygy KQvK.rtbw"}, "Syzygy KQvK.rtbw"),
+        # Naming a covered file doesn't cover a library, and neither does the start of its name.
+        (
+            {
+                "type": "library",
+                "name": "OpenBLAS",
+                "properties": [
+                    {"name": "spot64:server-path", "value": "content/tablebases/KQvK.rtbw"}
+                ],
+            },
+            "OpenBLAS",
+        ),
+        ({"type": "library", "name": "Fathom?other"}, "Fathom?other"),
+    ],
+)
+def test_a_component_without_a_manifest_row_is_refused(
+    tmp_path: Path, component: dict[str, Any], named: str
+) -> None:
+    document = listing("0.7.0", "linux-x86_64")
+    licence = [{"expression": "MIT"}]
+    document["components"].append({"version": "1", "licenses": licence, **component})
+    path = tmp_path / "spot64-0.7.0-linux-x86_64.cdx.json"
+    path.write_text(json.dumps(document))
+    message = f"without a row in docs/licence-manifest.md: {named}"
+    with pytest.raises(ValueError, match=re.escape(message) + "$"):
+        verify.verify_components(path, "0.7.0", "linux-x86_64")
+
+
+@pytest.mark.parametrize("value", ["../../*", "**", "fonts/**/*"])
+def test_a_file_pattern_stays_inside_its_folder(value: str) -> None:
+    font = {
+        "type": "file",
+        "name": "Font",
+        "properties": [{"name": "spot64:web-path", "value": value}],
+    }
+    with pytest.raises(ValueError, match="Unsafe file pattern of Font"):
+        verify.uncovered([font])
+
+
+def test_every_file_of_an_asset_needs_a_row(tmp_path: Path) -> None:
+    for name in ("one.woff2", "two.woff2"):
+        font = tmp_path / "apps/spot64-web/public/fonts" / name
+        font.parent.mkdir(parents=True, exist_ok=True)
+        font.write_bytes(b"font")
+    manifest = tmp_path / "docs/licence-manifest.md"
+    manifest.parent.mkdir()
+    fonts = {
+        "type": "file",
+        "name": "Font",
+        "properties": [{"name": "spot64:web-path", "value": "fonts/*"}],
+    }
+    for files, missing in (("one.woff2", ["Font"]), ("*.woff2", [])):
+        manifest.write_text(
+            f"| Files | Asset |\n|---|---|\n| `apps/spot64-web/public/fonts/{files}` | Font |\n"
+        )
+        assert verify.uncovered([fonts], tmp_path) == missing
+
+
+def test_the_manifest_names_the_entries_of_each_kind() -> None:
+    entries, _ = verify.manifest_rows(verify.ROOT)
+    assert {"pkg:pypi/*", "pkg:deb/ubuntu/*", "Microsoft Universal C Runtime"} <= set(entries)
+    assert set(verify.ENGINES) <= set(entries)
 
 
 @pytest.mark.parametrize("version", [None, "", " ", 1])
