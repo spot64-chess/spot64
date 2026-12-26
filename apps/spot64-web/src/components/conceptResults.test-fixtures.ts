@@ -11,7 +11,7 @@ export const conceptResultsFixture: ConceptResultsReport = {
     practice: [
       { source: 'lessons', type: 'partial', note: 'Knight forks only.', shared_with: [], counted: 4, solved: 2, share: null, interval_95: null },
       { source: 'puzzles', type: 'exact', note: null, shared_with: [], counted: 8, solved: 6, share: 0.75, interval_95: [0.45, 0.91] },
-      { source: 'puzzles', type: 'one_to_many', note: null, shared_with: ['Double attack'], counted: null, solved: null, share: null, interval_95: null },
+      { source: 'puzzles', type: 'one_to_many', note: null, shared_with: ['Double attack'], counted: 3, solved: null, share: null, interval_95: null },
     ],
     credits: [{ type: 'partial', note: 'Forking checks only.', shared_with: [], count: 1, latest: [{ game_id: 'review-game', ply: 14, move_number: 7, colour: 'black', san: 'Nxd2+', opponent: 'Fixture White' }] }],
   }, {

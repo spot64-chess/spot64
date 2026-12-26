@@ -2676,10 +2676,13 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** ConceptPractice */
+        /**
+         * ConceptPractice
+         * @description First tries from one source. Evidence shared with other ideas only has a count.
+         */
         ConceptPractice: {
             /** Counted */
-            counted: number | null;
+            counted: number;
             /** Interval 95 */
             interval_95: [
                 number,

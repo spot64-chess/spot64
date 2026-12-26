@@ -63,7 +63,7 @@ Open **More progress → Your skills** for mistake rates per 100 of your moves. 
 
 <a id="what-you-know"></a>
 
-Open **What you know** for results by chess idea. See mistakes in your games, first tries at your lessons and first tries at new puzzles separately. Parts of an idea can have their own lines. A result shared by several ideas appears without a figure. Open **Good moves** to see the moves in Review. **Ideas to practise** lists ideas without results yet.
+Open **What you know** for results by chess idea. See mistakes in your games, first tries at your lessons and first tries at new puzzles separately. Parts of an idea can have their own lines. Some puzzles cover two ideas at once. You see how many there are, but they give neither idea a figure. Open **Good moves** to see the moves in Review. **Ideas to practise** lists ideas without results of their own yet.
 
 ### Patterns and practice
 

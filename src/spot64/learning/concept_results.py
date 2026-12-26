@@ -51,8 +51,10 @@ class ConceptDiagnosis(ConceptPart):
 
 
 class ConceptPractice(ConceptPart):
+    """First tries from one source. Evidence shared with other ideas only has a count."""
+
     source: Source
-    counted: int | None
+    counted: int
     solved: int | None
     share: float | None
     interval_95: tuple[float, float] | None
@@ -112,10 +114,9 @@ class _Part:
 def _practice_line(
     source: Source, part: _Part, samples: list[tuple[datetime, int, int]]
 ) -> ConceptPractice:
-    share = interval = None
-    counted = solved = None
+    share = interval = solved = None
+    counted = len(samples)
     if part.type != "one_to_many":
-        counted = len(samples)
         solved = sum(found for _, _, found in samples)
         if counted >= MINIMUM_RESULTS:
             share, effective = weighted_proportion(samples)
@@ -186,7 +187,7 @@ def _first_answers(
         solved = answer.success and run.wrong_attempts == 0 and not answer.hint_assisted
         sample = (utc_time(answer.completed_at), 1, int(solved))
         # One figure per idea from a puzzle: prefer a whole-idea link, then the graph's
-        # first matching part. A shared tag can still be named without adding a result.
+        # first matching part. A shared tag only counts the puzzles it comes from.
         tagged = sorted(
             {tag for tag in tags if isinstance(tag, str) and tag in theme_order},
             key=theme_order.__getitem__,
@@ -195,7 +196,7 @@ def _first_answers(
         for tag in tagged:
             for part in themes[tag]:
                 if part.type == "one_to_many":
-                    samples.setdefault(("puzzles", part), [])
+                    samples["puzzles", part].append(sample)
                 elif part.type == "exact" or part.concept not in counted:
                     counted[part.concept] = part
         for part in counted.values():

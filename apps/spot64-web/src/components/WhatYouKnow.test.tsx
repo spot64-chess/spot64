@@ -46,12 +46,32 @@ it('keeps rates, practice, shared parts and the link to a good move separate', a
   expect(screen.queryByText('Legacy fork')).not.toBeInTheDocument();
   expect(screen.getByText(/2 of 4 solved at the first try. A figure needs 5 results./)).toBeVisible();
   expect(screen.getByText(/6 of 8 solved at the first try. 75% \(45%–91% likely range\)/)).toBeVisible();
-  expect(screen.getByText('Shared with Double attack. No separate figure.')).toBeVisible();
+  expect(screen.getByText('3 puzzles shared with Double attack. No separate figure.')).toBeVisible();
   expect(screen.getByText('Forking checks only. 1 checked move.')).toBeVisible();
   const link = screen.getByRole('link', { name: 'Move 7 as Black, Nxd2+, against Fixture White' });
   expect(link).toHaveAttribute('href', '/games/review-game/analysis?ply=14');
   fireEvent.click(link);
   expect(onNavigate).toHaveBeenCalledWith('/games/review-game/analysis?ply=14');
+});
+
+it('lists an idea with only shared evidence as one to practise, with the number of puzzles', async () => {
+  const shared = { source: 'puzzles', type: 'one_to_many', note: null, solved: null, share: null, interval_95: null } as const;
+  const [fork, outpost] = conceptResultsFixture.concepts;
+  const passedPawn = { ...outpost!, id: 'passed_pawn', name: 'Passed pawn', practice: [{ ...shared, shared_with: ['Pawn promotion'], counted: 6 }] };
+  const kingSafety = { ...outpost!, id: 'king_safety', name: 'King safety', practice: [{ ...shared, shared_with: ['King attack'], counted: 1 }] };
+  vi.spyOn(ApiClient, 'getPlayerConcepts')
+    .mockResolvedValueOnce({ ...conceptResultsFixture, concepts: [fork!, passedPawn, kingSafety] })
+    .mockResolvedValueOnce({ ...conceptResultsFixture, concepts: [passedPawn] });
+  const { unmount } = render(<WhatYouKnow playerId="profile-player" recurrence={recurrence} />);
+  fireEvent.click(await screen.findByText('Ideas to practise'));
+  expect(screen.getByText('Passed pawn: 6 puzzles shared with Pawn promotion')).toBeVisible();
+  expect(screen.getByText('King safety: 1 puzzle shared with King attack')).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Piece placement' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/^No (idea|results yet\. Analyse)/)).not.toBeInTheDocument();
+  unmount();
+
+  render(<WhatYouKnow playerId="profile-player" recurrence={recurrence} />);
+  expect(await screen.findByText(/^No idea has results of its own yet/)).toBeVisible();
 });
 
 it('shows known practice when game results are unavailable without guessing which ideas have no evidence', async () => {

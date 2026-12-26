@@ -184,6 +184,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **What you know** lists an idea with results only when it has results of its own. Puzzles that cover two ideas at once, such as Passed pawn and Pawn promotion, show how many there are and give neither idea a figure ([user guide](docs/user-guide.md#what-you-know)).
 - Review, Analysis, blunder guard, **Check moves** and the search in **Your games** show the thin bar while you wait, instead of a sentence such as "Checking your moves…".
 - The bar that shows Spot64 is waiting moves calmly, closing the dialog after you restore an archive opens the restored player, **Your students** opens without loading the app again, a game on a phone starts with the board in view instead of open **Tools**, a puzzle move and its reply both make their sound, a hint says what to look for in a full sentence, and the move field says how to type a move in plain words.
 - For contributors, the Foundations test of the focus after going back from a unit waits for the focus, so it no longer fails at random on a busy machine.
