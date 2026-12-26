@@ -98,8 +98,8 @@ class Lesson:
     played_line: tuple[str, ...]
     threat_best: str
     threat_played: str
-    words_best: str
-    words_played: str
+    words_best: str  # what the best line wins: "wins a pawn"
+    words_played: str  # what the played line loses: "you lose a pawn"
     tactics: tuple[Motif, ...]
     given: tuple[Motif, ...]  # what the opponent gets after the played move
     lost: tuple[Motif, ...]  # what the best move keeps and the played move gives up
@@ -216,6 +216,13 @@ def _words(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) 
     return say(won) + (f" for {say(lost)}" if lost else "")
 
 
+def _new_queen(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> bool:
+    """Whether the line leaves the player a queen more because a pawn became one."""
+    end = _after(root, moves[: _quiet(root, moves, player)[-1].moves])
+    promoted = end.promoted & end.queens & end.occupied_co[player]
+    return bool(promoted) and _change(root, moves, player)[chess.QUEEN] > 0
+
+
 def _san(root: chess.Board, moves: Sequence[chess.Move]) -> tuple[str, ...]:
     board, out = root.copy(), []
     for move in moves[:COUNTED]:
@@ -269,6 +276,8 @@ def _threat(after: chess.Board, line: Line | None) -> str:
         n = MATE - line.score
         return passed.san(line.moves[0]) if n == 1 else f"mate in {n}"
     if _gain(passed, line.moves, passed.turn) >= 1:
+        if _new_queen(passed, line.moves, passed.turn):
+            return "to make a queen"
         return f"to win {_words(passed, line.moves, passed.turn)}"
     return ""
 
@@ -331,8 +340,12 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
         played_line=_san(root, played_line),
         threat_best=threat,
         threat_played=threat if is_best else _threat(_after(root, (played,)), lines.threat_played),
-        words_best=_words(root, best_line, player),
-        words_played=_words(root, played_line, not player),
+        words_best="makes a queen"
+        if _new_queen(root, best_line, player)
+        else f"wins {_words(root, best_line, player)}",
+        words_played="your opponent makes a queen"
+        if _new_queen(root, played_line, not player)
+        else f"you lose {_words(root, played_line, not player)}",
         tactics=tactics,
         given=given,
         lost=lost,
@@ -373,14 +386,14 @@ def _sentences(
             )
         threat = lesson.threat_best
         mate = threat if threat.startswith("mate") or "#" in threat else ""
-        wins = f"{best} threatens {mate} and wins" if mate else f"{best} wins"
+        start = f"{best} threatens {mate} and" if mate else best
         miss = Sentence(f"{played} misses it.", to_played)
         if mate and not lesson.threat_played and len(lesson.played_line) > 1:
             miss = Sentence(
                 f"{played} lets it go: {' '.join(lesson.played_line[:2])}.", played_line[:2]
             )
         line = " ".join(lesson.best_line[: len(won)])
-        return (Sentence(f"{wins} {lesson.words_best}: {line}.", won), miss, cost)
+        return (Sentence(f"{start} {lesson.words_best}: {line}.", won), miss, cost)
     if lesson.kind == "tactical":
         better = Sentence(f"Better: {best}.", to_best)
         if lesson.score_played <= -FORCED_MATE:
@@ -388,7 +401,7 @@ def _sentences(
             text = f"After {played}, {line} and you are mated."
             return Sentence(text, played_line[:4]), better
         line = " ".join(lesson.played_line[1 : len(lost)])
-        loss = Sentence(f"After {played}, {line} and you lose {lesson.words_played}.", lost)
+        loss = Sentence(f"After {played}, {line} and {lesson.words_played}.", lost)
         return loss, better, cost
     says = []
     if lesson.threat_best and not lesson.threat_played:

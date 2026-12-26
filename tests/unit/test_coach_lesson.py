@@ -49,7 +49,8 @@ def test_the_moves_of_a_material_lesson_show_the_material_and_are_all_named() ->
     for entry in MISTAKES:
         lesson = _explain(entry)
         reason = lesson.sentences[0]
-        lost, won = " and you lose " in reason.text, " wins " in reason.text
+        lost = " and you lose " in reason.text or " and your opponent makes " in reason.text
+        won = " wins " in reason.text or " makes a queen: " in reason.text
         if not (lost or won):
             continue
         seen += 1
@@ -67,6 +68,12 @@ def test_material_that_falls_late_in_the_line_is_the_reason() -> None:
     lesson = _lesson("ptzeqgcc")
     assert lesson.text == (
         "After Ne4, Nxe4 Bxe4 Rxe4 f3 Bxf3 Rxf3 and you lose a pawn. Better: h3. Cost: 2.3 pawns."
+    )
+
+
+def test_a_pawn_that_becomes_a_queen_is_not_called_a_lost_queen() -> None:
+    assert _lesson("r2cy55jh").text.startswith(
+        "After Nxb4, Bxb5 Nd5 a6 e5 a7 exd4 a8=Q and your opponent makes a queen. "
     )
 
 
