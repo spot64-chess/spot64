@@ -1991,17 +1991,11 @@
         "type": "object"
       },
       "ConceptPractice": {
+        "description": "First tries from one source. Evidence shared with other ideas only has a count.",
         "properties": {
           "counted": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Counted"
+            "title": "Counted",
+            "type": "integer"
           },
           "interval_95": {
             "anyOf": [

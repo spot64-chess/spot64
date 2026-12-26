@@ -163,11 +163,13 @@ def test_first_finished_puzzles_count_by_idea_and_part(
             shared.type,
             shared.shared_with,
             shared.counted,
+            shared.solved,
             shared.share,
             shared.interval_95,
         ) == (
             "one_to_many",
             (other,),
+            5,
             None,
             None,
             None,
