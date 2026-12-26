@@ -13,7 +13,7 @@ from spot64.explanations.motifs.lesson import (
     Motif,
     material,
 )
-from spot64.explanations.motifs.wording import LESSON, TACTICS, fill, listed, motif
+from spot64.explanations.motifs.wording import LESSON, TACTICS, Tone, fill, listed, motif
 
 AT_ONCE = 4  # half-moves within which the reply itself wins the material
 
@@ -55,7 +55,9 @@ def _reason(lesson: Lesson, reason: Motif) -> tuple[str, str]:
     return motif(reason.number, board, squares, you if reason.yours else not you, you)
 
 
-def tell(lesson: Lesson) -> Telling:
+def tell(lesson: Lesson, tone: Tone = "serious") -> Telling:
+    """The lesson in one tone. The tone chooses the words and never a fact."""
+    words = LESSON[tone]
     root, you = lesson.root, lesson.root.turn
     best_line, played_line = lesson.best_line, lesson.played_line
     after = root.copy()
@@ -70,7 +72,7 @@ def tell(lesson: Lesson) -> Telling:
         facts["reply"] = after.san(played_line[1])
 
     def say(key: str, moves: Sequence[chess.Move], **more: str) -> Sentence:
-        return Sentence(fill(LESSON[key], facts | more), tuple(moves))
+        return Sentence(fill(words[key], facts | more), tuple(moves))
 
     if lesson.kind == "fine":
         key = "best move" if lesson.played == lesson.best else "good move"
@@ -127,5 +129,5 @@ def tell(lesson: Lesson) -> Telling:
     if lesson.others:
         choices = (best_line, *lesson.others)
         moves = listed([root.san(line[0]) for line in choices], "or")
-        why.append(Sentence(fill(LESSON["could"], {"moves": moves}), best_line, choices))
+        why.append(Sentence(fill(words["could"], {"moves": moves}), best_line, choices))
     return Telling(happened, (*why, best))

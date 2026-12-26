@@ -11211,6 +11211,11 @@
             ],
             "title": "Coach",
             "type": "string"
+          },
+          "tone": {
+            "$ref": "#/components/schemas/Tone",
+            "default": "serious",
+            "description": "How the experimental coach speaks. It changes the words and never a fact."
           }
         },
         "title": "ReviewExplanationRequest",
@@ -12351,6 +12356,15 @@
         ],
         "title": "TimePressureFigure",
         "type": "object"
+      },
+      "Tone": {
+        "enum": [
+          "serious",
+          "cheerful",
+          "child",
+          "drama"
+        ],
+        "type": "string"
       },
       "TrainingRecord": {
         "additionalProperties": false,

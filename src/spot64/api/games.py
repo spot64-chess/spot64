@@ -75,6 +75,7 @@ from spot64.chess.variants import (
 from spot64.content.models import StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.explanations.assembly import ExplanationOutcome
+from spot64.explanations.motifs.wording import Tone
 from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.explanations.settings import (
     local_explanation_owner_generation,
@@ -817,6 +818,10 @@ class ReviewExplanationRequest(BaseModel):
         default="standard",
         description="`experimental` adds a lesson from a new search, which takes a few seconds.",
     )
+    tone: Tone = Field(
+        default="serious",
+        description="How the experimental coach speaks. It changes the words and never a fact.",
+    )
 
 
 @router.post("/v1/games/{game_id}/review/{ply:int}/explanation")
@@ -839,7 +844,9 @@ async def explain_review_move(
         session.close()
         calls = explanation_calls(request, "coach_lesson_calls")
         with calls.claim(player_id) as ticket:
-            return await calls.run(player_id, ticket, coach_review_comparison(comparison, manager))
+            return await calls.run(
+                player_id, ticket, coach_review_comparison(comparison, manager, body.tone)
+            )
     calls = explanation_calls(request)
     with calls.claim(player_id) as ticket:
         generation = session.exec(select(local_explanation_owner_generation(player_id))).one()

@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from spot64.explanations.motifs.lesson import Lesson
 from spot64.explanations.motifs.search import LessonTooSlowError, coach_lesson
 from spot64.explanations.motifs.telling import Sentence, tell
+from spot64.explanations.motifs.wording import Tone
 from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.providers.stockfish.pool import EnginePoolManager
 
@@ -25,12 +26,12 @@ def _evidence(root: chess.Board, sentence: Sentence) -> SentenceEvidence:
     return line(sentence.text, sentence.moves).model_copy(update={"premises": offered})
 
 
-def lesson_evidence(lesson: Lesson) -> list[SentenceEvidence]:
-    return [_evidence(lesson.root, sentence) for sentence in tell(lesson).sentences]
+def lesson_evidence(lesson: Lesson, tone: Tone) -> list[SentenceEvidence]:
+    return [_evidence(lesson.root, sentence) for sentence in tell(lesson, tone).sentences]
 
 
 async def read_coach_lesson(
-    manager: EnginePoolManager, fen: str, played: str
+    manager: EnginePoolManager, fen: str, played: str, tone: Tone
 ) -> list[SentenceEvidence]:
     try:
         lesson = await coach_lesson(manager, fen, chess.Move.from_uci(played))
@@ -48,4 +49,4 @@ async def read_coach_lesson(
             status_code=503,
             detail="The analysis engine could not analyze this position; try again shortly",
         ) from None
-    return lesson_evidence(lesson)
+    return lesson_evidence(lesson, tone)

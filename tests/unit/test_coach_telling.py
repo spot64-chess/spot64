@@ -9,7 +9,7 @@ from spot64.api.review_coach import lesson_evidence
 from spot64.explanations.motifs.lesson import JUDGEMENT, Line, Lines, explain_move
 from spot64.explanations.motifs.motif_rules import NAMES
 from spot64.explanations.motifs.telling import Telling, tell
-from spot64.explanations.motifs.wording import MOTIFS, fill, listed, motif
+from spot64.explanations.motifs.wording import LESSON, MOTIFS, TONES, fill, listed, motif
 from tests.unit.coach_mistakes import MISTAKES, explain, lesson_of
 
 VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
@@ -131,13 +131,37 @@ def test_a_lesson_offers_the_good_moves_and_plays_each_of_them() -> None:
     choices = (_line("e2e4 e7e5", cp=40), _line("d2d4 d7d5", cp=38), _line("g1f3", cp=35))
     lines = Lines(choices[0], _line("e7e5", cp=60), None, None, choices)
     lesson = explain_move(board, chess.Move.from_uci("a2a3"), lines)
-    offer = next(sentence for sentence in lesson_evidence(lesson) if sentence.premises)
+    offer = next(sentence for sentence in lesson_evidence(lesson, "serious") if sentence.premises)
     assert offer.text == "You could have played e4, d4 or Nf3."
     assert [(move.text, move.moves) for move in offer.premises] == [
         ("e4", ["e2e4", "e7e5"]),
         ("d4", ["d2d4", "d7d5"]),
         ("Nf3", ["g1f3"]),
     ]
+
+
+def test_a_tone_changes_the_words_and_never_a_fact() -> None:
+    """Every tone has every sentence, with the same facts, moves and squares."""
+
+    def facts(template: str) -> set[str]:
+        return set(re.findall(r"\{[^}]+\}", template)) - {"{played}", "{Foe}"}
+
+    for tone in TONES:
+        assert LESSON[tone].keys() == LESSON["serious"].keys()
+        for key, template in LESSON[tone].items():
+            assert facts(template) == facts(LESSON["serious"][key]), (tone, key)
+    for entry in MISTAKES:
+        lesson = explain(entry)
+        serious = tell(lesson)
+        for tone in TONES[1:]:
+            told = tell(lesson, tone)
+            assert told.text != serious.text
+            assert not re.search(r"[][{}]", told.text), told.text
+            for ours, theirs in zip(told.sentences, serious.sentences, strict=True):
+                assert (ours.moves, ours.choices) == (theirs.moves, theirs.choices)
+                assert set(re.findall(r"\b[a-h][1-8]\b", ours.text)) == set(
+                    re.findall(r"\b[a-h][1-8]\b", theirs.text)
+                ), (ours.text, theirs.text)
 
 
 def test_every_motif_that_can_be_a_reason_has_words_for_both_sides() -> None:

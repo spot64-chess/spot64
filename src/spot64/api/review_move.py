@@ -25,6 +25,7 @@ from spot64.explanations.assembly import (
 )
 from spot64.explanations.board_lines import ScoredLine, stored_legal_lines
 from spot64.explanations.group_lines import MoveIdea
+from spot64.explanations.motifs.wording import Tone
 from spot64.explanations.reviewed_theme import assess_reviewed_position, idea_for_assessed_line
 from spot64.explanations.reviewed_voice import generate_reviewed_claim, reviewed_claim
 from spot64.explanations.sentence_evidence import (
@@ -289,10 +290,10 @@ async def explain_review_comparison(
 
 
 async def coach_review_comparison(
-    comparison: ReviewComparison, manager: EnginePoolManager
+    comparison: ReviewComparison, manager: EnginePoolManager, tone: Tone
 ) -> ReviewComparisonRead:
     """The plain description of both lines, and the experimental coach's lesson."""
-    lesson = await read_coach_lesson(manager, comparison.fen, comparison.played.moves[0])
+    lesson = await read_coach_lesson(manager, comparison.fen, comparison.played.moves[0], tone)
     return _comparison_read(comparison, {}, lesson)
 
 

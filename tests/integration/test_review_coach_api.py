@@ -81,6 +81,11 @@ def test_the_same_mistake_gets_the_same_lesson_and_nothing_is_saved(
         board = chess.Board(FEN)
         for uci in sentence["moves"]:
             board.push(board.parse_uci(uci))
+    # The tone changes the words and not the moves.
+    dramatic = client.post(endpoint, headers=headers, json={**EXPERIMENTAL, "tone": "drama"})
+    told = dramatic.json()["lesson"]
+    assert told[0]["text"] != lesson[0]["text"]
+    assert told[0]["moves"] == lesson[0]["moves"]
     # The plain description of both lines comes with it.
     assert "takes the pawn on e5" in first.json()["played"]["explanation"]
     assert "takes the knight on d4" in first.json()["preferred"]["explanation"]
