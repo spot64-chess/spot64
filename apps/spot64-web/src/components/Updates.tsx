@@ -1,7 +1,7 @@
 import { ErrorNotice } from './ErrorNotice';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { browserUpdateStatus, cancelUpdateDownload, checkUpdates, downloadUpdate, isDesktop, openReleaseUrl, restartToUpdate, retryUpdate, setCheckAutomatically, setPreviewUpdates, subscribeUpdateStatus, type UpdateStatus } from '../platform';
-import { Button, SettingRow, StatusLine } from './Primitives';
+import { Button, LoadingLine, SettingRow, StatusLine } from './Primitives';
 
 interface Updater {
   status: UpdateStatus | null;
@@ -68,7 +68,7 @@ export function useUpdateAvailable() {
 function statusText(status: UpdateStatus): string {
   switch (status.state) {
     case 'idle': return 'Ready to check for updates.';
-    case 'checking': return '';
+    case 'checking': return 'Checking for updates…';
     case 'upToDate': return status.reason ?? 'Spot64 is up to date.';
     case 'available': return `Version ${status.availableVersion} is ready to download.`;
     case 'downloading': return status.percent === null ? 'Downloading the update…' : `Downloading the update · ${Math.round(status.percent)}%`;
@@ -95,17 +95,22 @@ function UpdateAction({ updater }: { updater: Updater }) {
   }
 }
 
+function UpdateProgress({ status, error }: Pick<Updater, 'status' | 'error'>) {
+  if (error) return <StatusLine kind="error"><ErrorNotice error={error.failure} action={error.action} compact /></StatusLine>;
+  if (!status) return <LoadingLine>Loading your update settings…</LoadingLine>;
+  // The desktop update test reads data-state.
+  if (status.state === 'checking') return <LoadingLine data-state={status.state}>{statusText(status)}</LoadingLine>;
+  return <StatusLine kind={status.state === 'failed' ? 'error' : 'status'} data-state={status.state}>{statusText(status)}</StatusLine>;
+}
+
 function UpdatesPanelContent({ updater }: { updater: Updater }) {
   const { status, busy, error, act, command } = updater;
   if (!isDesktop()) return <SettingRow id="app-updates" title="Updates" note="Update the copy of Spot64 you use in your browser." />;
   const unavailable = status?.state === 'unavailable';
   const pending = !status || ['checking', 'downloading', 'installing'].includes(status.state);
   return <>
-    <SettingRow id="app-updates" title="Updates" className="settings-download" note={
-      <StatusLine kind={error || status?.state === 'failed' ? 'error' : 'status'} data-state={status?.state}>
-        {error ? <ErrorNotice error={error.failure} action={error.action} compact /> : status && statusText(status)}
-      </StatusLine>
-    } control={<div className="settings-download-action"><UpdateAction updater={updater} /></div>} />
+    <SettingRow id="app-updates" title="Updates" className="settings-download" note={<UpdateProgress status={status} error={error} />}
+      control={<div className="settings-download-action"><UpdateAction updater={updater} /></div>} />
     <SettingRow title="Automatically check for updates" note={<span id="automatic-updates-description">Looks for updates. You choose when to download.</span>} control={
       <input type="checkbox" aria-label="Automatically check for updates" aria-describedby="automatic-updates-description" checked={status?.checkAutomatically ?? false} disabled={!status || unavailable} onChange={event => {
         const enabled = event.target.checked;

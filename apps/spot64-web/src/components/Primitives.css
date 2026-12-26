@@ -352,6 +352,8 @@ p.ui-status[role='alert'] {
 /* A wait inside something already on screen moves nothing. */
 :is(.analysis-header, .player-setup) { position: relative; }
 :is(.analysis-header, .player-setup) > .ui-loading { position: absolute; inset-block-end: 2px; padding: 0; }
+/* In a row of settings the bar is as tall as the line of text it stands in for. */
+.ui-setting-row__note > .ui-loading { display: grid; align-items: center; block-size: 1.35em; padding: 0; }
 
 .ui-loading::before,
 .play-strip[data-thinking]::after {
