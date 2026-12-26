@@ -4,7 +4,7 @@ import App from '../App';
 import { initializeDesktop, refreshDesktopConnection, restartDesktopServer, showServerLog } from '../platform';
 import { startupDetails, startupFailure, startupWords, type StartupFailure } from '../errorWords';
 import { BrandMark } from './BrandMark';
-import { Button, Panel, StatusLine } from './Primitives';
+import { Button, LoadingLine, Panel, StatusLine } from './Primitives';
 import { FeedbackPanel } from './FeedbackPanel';
 import { ErrorNotice } from './ErrorNotice';
 
@@ -92,7 +92,7 @@ export function DesktopHost() {
           <Button onClick={() => { setReporting(true); }}>Report a problem</Button>
           <Button onClick={() => { void perform('copy start-up details', async () => { await navigator.clipboard.writeText(startupDetails(error)); setNotice('Start-up details copied.'); }); }}>Copy start-up details</Button>
         </div>
-        {restarting && <p role="status">Opening Spot64…</p>}
+        {restarting && <LoadingLine>Opening Spot64…</LoadingLine>}
         {notice && <StatusLine kind={typeof notice === 'string' ? 'status' : 'error'}>{notice}</StatusLine>}
         {reporting && <FeedbackPanel key={error.kind} initialSummary="Spot64 couldn't start" initialDetails={words.sentence} />}
       </Panel>

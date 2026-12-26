@@ -331,7 +331,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         aria-busy={evaluation.state === 'loading'}>
         <h3>Engine evaluation</h3>
         <p className="visually-hidden">White perspective: positive favours White.</p>
-        {evaluation.state === 'loading' && <p role="status">Analysing this position…</p>}
+        {evaluation.state === 'loading' && <LoadingLine>Analysing this position…</LoadingLine>}
         {evaluation.state === 'error' && <>
           <p role="alert">{evaluation.message}</p>
           <Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>

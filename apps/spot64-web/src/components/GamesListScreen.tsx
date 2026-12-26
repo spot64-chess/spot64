@@ -235,7 +235,7 @@ export function GamesListScreen({ onOpenGame, onAnalysePosition, onImportGames, 
             <tbody role="rowgroup" ref={body} onKeyDown={move}>{visible.map(row =>
               <Row key={row.game.id} row={row} variants={manyVariants} selected={selected.has(row.game.id)} onSelect={() => toggle(row.game.id)} onOpen={() => onOpenGame(row.game.id)} />)}</tbody>
           </table>
-          {shown.length === 0 ? <p className="games-sheet__none">{loading ? 'Searching all games…' : 'No game matches these filters.'}</p> : null}
+          {shown.length > 0 ? null : loading ? <LoadingLine>Searching all games…</LoadingLine> : <p className="games-sheet__none">No game matches these filters.</p>}
         </div>
         {shown.length > limit ? <Button onClick={() => setLimit(value => value + CHUNK)}>Show {Math.min(CHUNK, shown.length - limit)} more of {shown.length}</Button>
           : nextCursor && !needsAll ? <Button disabled={loading} onClick={() => { setLimit(value => value + CHUNK); void loadGames(nextCursor); }}>Load more games</Button> : null}

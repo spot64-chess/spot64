@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react';
 import { isDesktop } from '../platform';
 import type { PlayAssistanceMode, PlayAssistanceRead } from '../api/types';
-import { Button, Dialog } from './Primitives';
+import { Button, Dialog, LoadingLine } from './Primitives';
 import { Rules } from './Study';
 
 export interface AssistanceSource {
@@ -64,9 +64,7 @@ export function PlayMoveChecks({ guardToggle, guardEnabled, setGuardEnabled, mov
       onClick={() => { clearAssistance(); setCandidateMoves([]); }}>
       {assistance?.pending ? 'Cancel check' : 'Clear moves'}
     </Button> : null}
-    {assistance?.pending && assistance.mode === 'candidates' ? <p role="status" aria-live="polite">
-      Checking your moves…
-    </p> : null}
+    {assistance?.pending && assistance.mode === 'candidates' ? <LoadingLine>Checking your moves…</LoadingLine> : null}
     {assistanceError ? <p role="alert">{assistanceError}</p> : null}
     {assistance && !assistance.pending && assistance.mode === 'candidates' ? <ul aria-label="Checked moves">
       {assistance.result.grades.map(grade => <li key={grade.move}>

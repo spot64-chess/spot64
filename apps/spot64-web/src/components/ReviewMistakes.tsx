@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import type { GameReviewRead, ReviewBand } from '../api/types';
 import { numberedMove, reviewGrade } from '../labels';
+import { LoadingLine } from './Primitives';
 import { mistakeName } from './provisional';
 
 type Move = GameReviewRead['moves'][number];
@@ -39,7 +40,7 @@ export function ReviewMistakes({ entries, move, band, moment, good, pending, ans
             <span>{label}</span>
           </label>;
         })}
-      </fieldset> : <p>Checking your moves…</p>}
+      </fieldset> : <LoadingLine>Checking your moves…</LoadingLine>}
     </div></>}
     {opened && <div className="review-mistakes__detail">
       {detail ?? (move && <div className="review-detail">
