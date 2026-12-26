@@ -16,7 +16,9 @@ import sys
 import tempfile
 import tomllib
 from datetime import UTC, datetime
+from fnmatch import fnmatchcase
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 from components import list_name
@@ -34,6 +36,8 @@ LAYOUT = {
 # Every component list must carry these engines with the SHA-256 of their shipped executable.
 ENGINES = ("Arasan", "Caissa", "Stockfish", "Stockfish 11")
 PACKAGE_KINDS = ("pkg:pypi/", "pkg:cargo/", "pkg:npm/")
+# Where the files are that a component names in one of these properties (components.py).
+FILE_ROOTS = {"spot64:web-path": "apps/spot64-web/public", "spot64:server-path": "src/spot64"}
 SHA256 = re.compile(r"[0-9a-f]{64}")
 # actions/attest takes a CycloneDX document only if it has a serial number.
 SERIAL = re.compile(r"urn:uuid:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -112,10 +116,47 @@ def artifact_inventory(
     return selected, platforms, lists
 
 
+def manifest_rows(root: Path) -> tuple[list[str], list[str]]:
+    """What the rows of docs/licence-manifest.md cover: entries of a component list, by their
+    package URL or name, and files of the repository. Both are patterns in backticks."""
+    entries: list[str] = []
+    files: list[str] = []
+    text = (root / "docs" / "licence-manifest.md").read_text(encoding="utf-8")
+    for table in re.findall(r"(?:^\|.*\n)+", text, re.MULTILINE):
+        header, _, *rows = (
+            [cell.strip() for cell in line.strip("|").split("|")] for line in table.splitlines()
+        )
+        for row in rows:
+            cells = dict(zip(header, row, strict=True))
+            entries += re.findall(r"`([^`]+)`", cells.get("In the component list", ""))
+            files += re.findall(r"`([^`]+)`", cells.get("Files", ""))
+    return entries, files
+
+
+def uncovered(components: list[dict[str, Any]], root: Path = ROOT) -> list[str]:
+    """The components that no row of the licence manifest covers. A web asset or data file
+    needs a row for each of its files."""
+    entries, patterns = manifest_rows(root)
+    listed = {path for pattern in patterns for path in root.glob(pattern)}
+    missing = []
+    for component in components:
+        identity = str(component.get("purl") or component["name"]).split("?")[0]
+        if any(fnmatchcase(identity, entry) for entry in entries):
+            continue
+        shipped = [
+            {path for path in (root / FILE_ROOTS[item["name"]]).glob(item["value"])}
+            for item in component.get("properties", [])
+            if item["name"] in FILE_ROOTS
+        ]
+        if not shipped or not all(paths and paths <= listed for paths in shipped):
+            missing.append(identity)
+    return missing
+
+
 def verify_components(path: Path, version: str, platform: str) -> None:
     """A platform's component list names this release and platform, lists packages of every
     kind, gives each top-level component a licence and non-file component a version, and
-    carries each engine with its digest."""
+    carries each engine with its digest. The licence manifest covers every component."""
     if path.name != list_name(version, platform):
         raise ValueError(f"Expected component list {list_name(version, platform)}: {path.name}")
     document = json.loads(path.read_text(encoding="utf-8"))
@@ -153,6 +194,12 @@ def verify_components(path: Path, version: str, platform: str) -> None:
     )
     if unversioned:
         raise ValueError(f"{path.name} names no version for: {', '.join(unversioned)}")
+    missing = uncovered(parts)
+    if missing:
+        raise ValueError(
+            f"{path.name} names components without a row in docs/licence-manifest.md: "
+            f"{', '.join(missing)}"
+        )
 
 
 def verify_signature(asset: Path, public_key: str, version: str) -> str:
