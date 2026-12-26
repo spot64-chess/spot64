@@ -197,7 +197,7 @@ Choose the better of two moves without moving a piece. You see the game and move
 
 ### Test what changed
 
-Before your first lesson, **Train** asks if you want to play some new positions first. Choose **Start the test** or **Skip the test**. You get it once, so skipping is final. The test has up to five parts, and a part takes about eight minutes. Find a good move in each position. You have one try, and Spot64 doesn't say whether it was right. You can leave and go on later. Lessons wait until you finish or stop the test.
+Before your first lesson, **Train** asks if you want to play some new positions first. Choose **Start the test** or **Skip the test**. You get it once, so skipping is final. The test has up to five parts, and a part takes about eight minutes. Find a good move in each position. You have one try, and Spot64 doesn't say whether it was right. You can leave and go on later. **Your lessons** and **Safe or blunder** wait until you finish or stop the test. Practise nothing else in between: an idea you practise during the test drops out of it.
 
 About three weeks later, Spot64 can ask to **rest** some ideas you trained. Their lessons pause until the date shown, and your other lessons go on. **Your mistakes** in Puzzles leaves them out too. Open **Resting ideas** beside a lesson to see them or to choose **End the rest**. Then **Train** offers the second test, with new positions.
 
