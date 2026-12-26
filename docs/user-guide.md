@@ -154,7 +154,7 @@ Choose **Retry** to play the position before your mistake. It counts as helped. 
 
 Open **Review tools** (⋯) for the position you are looking at:
 
-- **Explain my move** compares **You played** with **Better move**, if there is one. Open **Show moves on the board** to choose moves to replay. Choose **Before your move** for the starting position or **Return to game** to go back.
+- **Explain my move** compares **You played** with **Better move**, if there is one. Open **Show moves on the board** to choose moves to replay. Choose **Before your move** for the starting position or **Return to game** to go back. With **Settings → Board → Experimental coach** on, you also see what a new coach says about the move.
 - **Check missing moves** fills scores in an older review.
 - **Play from here** opens a new game at this position. **Copy position (FEN)** copies the position. **Download game (PGN)** saves the moves.
 - **Practise this win** starts practice from a checked winning position without changing the game. Choose a **Bot level** and **Start practice**. Reopen it at the same position for your result or **Continue win practice**.
@@ -266,6 +266,10 @@ Open **Community lesson packs → Add a lesson pack file**. Open the pack to see
 Use **Colour scheme** to choose **System**, **Light** or **Dark**. Choose the current **Piece set** or **Board palette** to see pictures of the choices. Your choice applies straight away. Without a saved choice, you see Classic Staunton on Walnut and maple.
 
 Use **Pieces in notation** for **Figurines** or **Letters** and **Notation size** for text size. **Move list layout** offers **Notation** or a side-by-side **Score sheet**. Use **Move sounds** for live moves and **Slide pieces** for motion. **Position health panel** controls the meters in Review and Analysis, not in Play.
+
+<a id="experimental-coach"></a>
+
+**Experimental coach** is off until you turn it on. **Explain my move** then also shows a lesson from a new coach: what the move costs, what to play instead and why. It looks at the position longer than the review did, so the lesson can take a few seconds. The same move always gets the same lesson. The coach finds a lost piece or a mate well, but it often names the wrong reason for a mistake that loses neither, so compare it with the lines below it.
 
 ### Downloads
 
