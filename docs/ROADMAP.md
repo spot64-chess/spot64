@@ -1,6 +1,6 @@
 # Spot64 roadmap
 
-Roadmap version 4 · 2026-12-23 · baseline Spot64 0.2.0
+Roadmap version 6 · 2026-12-26 · baseline Spot64 0.2.0
 
 This roadmap describes how Spot64 is expected to grow. It is a growth plan, not a release schedule: waves order the work by dependency and carry no dates. Each item is written so that one person can pick it up, study the code involved, plan the work and take it to completion. A visual version with a filterable feature explorer is in [roadmap.html](roadmap.html); GitHub shows that file as source, so open it from a checkout or from the project's pages site.
 
@@ -120,10 +120,10 @@ Waves order the work by dependency and by how much can be done at once: no featu
 
 | Wave | Theme | When it is complete | Items |
 |---:|---|---|---|
-| 1 | Reproducible measurement and verifiable builds | Evaluation results sit beside their methods, independent coaches have reviewed the diagnoses blind, releases publish attestations and a component list, every screen is checked in the build, and the full server test suite runs on all three operating systems. | P3.M1.F03, P3.M1.F04, P7.M1.F01, P7.M5.F01, P7.M5.F02 |
+| 1 | Reproducible measurement and verifiable builds | Evaluation results sit beside their methods, independent coaches have reviewed the diagnoses blind, releases publish attestations and a component list, every screen is checked in the build and signed off after a first-time reader has gone through it, and the full server test suite runs on all three operating systems. | P3.M1.F03, P3.M1.F04, P7.M1.F01, P7.M5.F01, P7.M5.F02, P7.M6.F16 |
 | 2 | An honest picture of the player, and lessons that say why | Anyone can re-run the diagnosis benchmark, players see what they know of each chess idea with games, lessons and new puzzles kept apart, unseen positions test whether training carries over, and lessons say in plain words why a move fails. | P3.M1.F01, P3.M4.F01, P4.M1.F05, P5.M6.F01 |
-| 3 | More patterns, on checked evidence | More tactical patterns become lessons once measured, every chess statement in generated wording is checked, losses are expressed as expected score, and stored analysis is held to written invariants. | P1.M1.F03, P1.M3.F01, P3.M2.F01, P4.M1.F01 |
-| 4 | Background analysis, bounded storage and documented rules | Large game libraries are analysed in the background, stored engine output follows a retention policy, the Windows installer carries a publisher signature, and licences, project marks and specification changes have documented rules. | P1.M2.F01, P1.M2.F02, P6.M4.F01, P7.M1.F04 |
+| 3 | Chess statements on checked evidence | Every chess statement in generated wording is checked, losses are expressed as expected score, and stored analysis is held to written invariants. | P1.M1.F03, P1.M3.F01, P4.M1.F01 |
+| 4 | More patterns, bounded storage and documented rules | More tactical patterns become lessons once measured, diagnosis names and coverage are clear, stored engine output follows a retention policy, the Windows installer carries a publisher signature, and licences, project marks and specification changes have documented rules. | P1.M2.F01, P3.M2.F01, P3.M2.F04, P6.M4.F01, P7.M1.F04 |
 | Later | Not yet placed in a wave | Ordered by dependency only | 61 items |
 
 ### The longest dependency chain
@@ -148,12 +148,12 @@ flowchart LR
 | P1.M1.F02 Line provenance and replay | 6 | 17 | Done |
 | P1.M2.F02 Background analysis queue | 4 | 14 | Ready |
 | P1.M1.F03 Expected score as the common unit | 5 | 12 | Ready |
+| P7.M6.F01 Four text sizes | 6 | 12 | Done |
 | P4.M1.F02 Fact sheets | 7 | 11 | Done |
 | P3.M1.F04 Independent blind review of diagnoses | 2 | 10 | Ready |
 | P6.M1.F05 Concept ontology | 4 | 9 | Done |
+| P7.M6.F02 Words about the next move | 4 | 9 | Done |
 | P3.M1.F01 Public diagnosis benchmark | 6 | 8 | Ready |
-| P4.M1.F01 Grounded claim text | 4 | 8 | Ready |
-| P1.M2.F01 Evidence retention and compaction | 1 | 6 | Ready |
 
 ## 6. Feature checklist
 
@@ -379,7 +379,7 @@ Licences, marks and the openness of shipped models and data.
 
 ### P7 · Platform and delivery
 
-Releases, performance, devices, languages and the quality gates behind them.
+The player interface, releases, performance, devices, languages and the quality gates behind them.
 
 #### P7.M1 · Releases and distribution
 
@@ -420,6 +420,27 @@ Automated checks that keep every screen and platform consistent.
 
 - [ ] **P7.M5.F01** Interface checks on the real window and in the build: Every screen is photographed and checked for contrast, keyboard access and layout in the build pipeline, and the desktop window can be driven by a test. · Depends on: none · Size: M
 - [ ] **P7.M5.F02** Test coverage and platform lanes: Test coverage is measured with a floor, and the full server test suite runs on all three operating systems. · Depends on: none · Size: S
+
+#### P7.M6 · A clear path to the board
+
+A player on their own machine can get straight to the board, play a move or learn from the last one.
+
+- [x] **P7.M6.F01** Four text sizes: A move, verdict or action stands out from a note, with the same four sizes on every screen. · Depends on: none · Size: S
+- [x] **P7.M6.F02** Words about the next move: The player sees pieces, squares, moves and actions instead of internal records or repeated rules. · Depends on: none · Size: M
+- [x] **P7.M6.F03** First launch on the board: One player can start a game on the first launch without choosing a name or level first. · Depends on: P7.M6.F01 (required), P7.M6.F02 (required) · Size: M
+- [x] **P7.M6.F04** One level of navigation: At most six places in one list tell the player where they are and where to go next. · Depends on: P7.M6.F01 (required), P7.M6.F02 (required) · Size: S
+- [x] **P7.M6.F05** Game review on one screen: The player sees the board, moves, graph and first mistake together and tries the position on the same board. · Depends on: P7.M6.F04 (required) · Size: M
+- [x] **P7.M6.F06** Play with the board and clock: Play opens on the move, clock and three main actions, with assistance only when the player asks. · Depends on: P7.M6.F04 (required), P7.M6.F03 (required) · Size: M
+- [x] **P7.M6.F07** A board and a task in Puzzles and Train: The player sees whose move it is or what to find and can act without reading a page of rules. · Depends on: P7.M6.F04 (required) · Size: M
+- [x] **P7.M6.F08** One landing page: The latest game, today's lesson, today's puzzle and progress each have one place and a direct action. · Depends on: P7.M6.F04 (required), P7.M6.F03 (required) · Size: M
+- [x] **P7.M6.F09** Short settings with links to documents: Each setting is a control with at most one note, and standards and licences are available from one About link. · Depends on: P7.M6.F01 (required), P7.M6.F02 (required) · Size: M
+- [x] **P7.M6.F10** Classic pieces and a wooden board by default: A player without saved choices sees classic Staunton pieces on wood on every board; existing choices stay put. · Depends on: P7.M6.F01 (required) · Size: S
+- [x] **P7.M6.F11** A board that feels like a real set: A piece follows the hand, the board shows what happened and familiar controls work the same way everywhere. · Depends on: P7.M6.F10 (required) · Size: M
+- [x] **P7.M6.F12** Fast launch, screen changes and review: The board, bot and review respond without waiting text or content jumping into place late. · Depends on: none · Size: M
+- [x] **P7.M6.F13** A rich board on a quiet table: The pieces and moves draw the eye; the surrounding screens share the same quiet controls in light and dark. · Depends on: P7.M6.F01 (required) · Size: M
+- [x] **P7.M6.F14** Show the mistake on the board: The player sees the move played and the better move, plays the proving line and retries on the same board. · Depends on: P7.M6.F05 (required), P7.M6.F11 (required) · Size: M
+- [x] **P7.M6.F15** A desktop app that behaves like one: The window comes back where the player left it, and updates and optional content stay out of the way. · Depends on: P7.M6.F12 (required) · Size: M
+- [ ] **P7.M6.F16** Sign off every screen and state: A new player can reach a move, review and lesson without a hurdle, and the result is visible in before and after evidence. · Depends on: P7.M6.F01 (required), P7.M6.F02 (required), P7.M6.F03 (required), P7.M6.F04 (required), P7.M6.F05 (required), P7.M6.F06 (required), P7.M6.F07 (required), P7.M6.F08 (required), P7.M6.F09 (required), P7.M6.F10 (required), P7.M6.F11 (required), P7.M6.F12 (required), P7.M6.F13 (required), P7.M6.F14 (required), P7.M6.F15 (required) · Size: S
 
 ## 7. How to pick up an item
 
@@ -612,3 +633,5 @@ Version 1 of this roadmap used a different ID scheme. Earlier IDs are never reus
 | 2 | 2026-12-05 | Regrouped into 7 pillars, 28 modules and 89 features with new IDs; 133 earlier items merged into them and 23 set aside. Each feature gained scope, acceptance criteria, risk and a place in the dependency graph. Baseline Spot64 0.2.0. |
 | 3 | 2026-12-22 | Revised after an outside review. Error rates in real games, the mastery map and transfer probes move forward; bulk import, external plugins and the stable local API move back. Four features added, 93 in all: an independent blind review of diagnoses, clearer diagnosis names and coverage, exact endgame mistakes, and a signed Windows installer. The benchmark gains a stricter gate and results per analysis engine and rating band. |
 | 4 | 2026-12-23 | One feature added, 94 in all: lessons that say why a move fails, in teaching text written by a person and filled with checked facts. It goes ahead of the other wave 3 work, so further tactical patterns move to wave 4 and the background analysis queue moves past it. The narrator benchmark also reports how often an explanation helps a player. |
+| 5 | 2026-12-25 | Added a module for reaching the board and understanding the last move with fewer steps. Clearer screen text and faster screens start in wave 1. First launch and navigation follow in wave 2 alongside lessons that say why. Some evidence and storage work moves beyond the four waves. |
+| 6 | 2026-12-26 | The path to the board is finished except for its sign-off, which joins wave 1. The diagnosis benchmark, the mastery map and the transfer probes return to wave 2, and checked wording, expected score and the evidence rules to wave 3. More tactical patterns, evidence retention and the licence rules are in wave 4. The background analysis queue stays beyond the four waves. |
