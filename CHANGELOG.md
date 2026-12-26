@@ -91,6 +91,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- The [roadmap](docs/ROADMAP.md) is now version 6. It adds the work that brings you to the board in fewer steps, with fifteen of its sixteen features done; a final check of every screen is left. The diagnosis benchmark, the mastery map and blind transfer tests stay next in line, and more tactical patterns come later.
 - The README and the guides show the current Play, Review and Analysis boards, how to import a game and where to find the position meters.
 - The [player guide](docs/user-guide.md) follows the app from your first game to saving your record; the details move to [How Spot64 works](docs/how-it-works.md).
 - Review, Train, Puzzles, coach questions and imported lessons compare your move with a better one and play the line on the same board.
