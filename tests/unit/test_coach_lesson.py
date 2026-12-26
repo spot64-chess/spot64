@@ -83,6 +83,19 @@ def test_a_loss_that_the_best_move_has_too_is_not_the_reason() -> None:
     assert "you lose" not in lesson.text
 
 
+def test_what_was_on_the_board_before_is_not_something_new() -> None:
+    assert _lesson("fl7asfa0").text == (
+        "After h3, the opponent still has more space on the kingside (h4 g5 f7). "
+        "h4 takes that away. Cost: 1.1 pawns."
+    )
+
+
+def test_what_the_better_move_brings_is_not_something_kept() -> None:
+    assert _lesson("8tay8u2x").text == (
+        "Bxf3 gets you their freeing pawn break stopped (d3); Bh5 misses it. Cost: 1.5 pawns."
+    )
+
+
 @pytest.mark.parametrize(
     ("site", "text"),
     [
