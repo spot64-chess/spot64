@@ -244,7 +244,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     write(
         system / "doc" / "libwebkit2gtk-4.1-0" / "copyright",
         "Free-form copyright text, see /usr/share/common-licenses/LGPL-2.\n"
-        "Also /usr/share/common-licenses/LGPL-2 and /usr/share/common-licenses/Gone-1.0.\n",
+        "Also /usr/share/common-licenses/LGPL-2 and /usr/share/common-licenses/LGPL-2.0.\n",
     )
     write(system / "common-licenses" / "LGPL-2", "GNU LIBRARY GENERAL PUBLIC LICENSE\n")
     write(system / "common-licenses" / "BSD", "Named by no package\n")
@@ -514,7 +514,7 @@ def test_linux_lists_the_system_libraries_each_installer_bundles(root: Path) -> 
         f"{components.DOCS}/libwebkit2gtk-4.1-0/copyright in ubuntu 22.04"
     )
     assert free_form["license"]["text"]["content"].startswith("Free-form copyright text")
-    # The common licence it names comes along once; one that nobody names doesn't.
+    # The common licence comes along once, also under its other name; one that nobody names doesn't.
     common = [item for item in document["components"] if "common-licenses" in item["name"]]
     assert [item["name"] for item in common] == ["/usr/share/common-licenses/LGPL-2"]
     assert common[0]["licenses"][0]["license"]["text"] == {
@@ -531,6 +531,12 @@ def test_linux_lists_the_system_libraries_each_installer_bundles(root: Path) -> 
 def test_linux_refuses_a_library_without_its_copyright_file(root: Path) -> None:
     (components.DOCS / "libstdc++6" / "copyright").unlink()
     with pytest.raises(ValueError, match=r"libstdc\+\+6 has no copyright file"):
+        components.component_list(root, "linux-x86_64")
+
+
+def test_linux_refuses_a_licence_text_that_is_missing(root: Path) -> None:
+    (components.COMMON_LICENCES / "LGPL-2").unlink()
+    with pytest.raises(ValueError, match=r"No text in .*common-licenses for: LGPL-2$"):
         components.component_list(root, "linux-x86_64")
 
 

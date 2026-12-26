@@ -811,16 +811,22 @@ def debian_licences(package: str, distribution: str) -> tuple[list[dict[str, Any
 
 def common_licences(texts: Iterable[str]) -> list[dict[str, Any]]:
     """The full text of each common licence that these copyright files name by path."""
-    names = {name for text in texts for name in COMMON_LICENCE.findall(text)}
+    named = {name for text in texts for name in COMMON_LICENCE.findall(text)}
+    # Some packages write GPL-2.0 for Ubuntu's file GPL-2.
+    names = {
+        name if (COMMON_LICENCES / name).is_file() else name.removesuffix(".0") for name in named
+    }
+    missing = sorted(name for name in names if not (COMMON_LICENCES / name).is_file())
+    if missing:
+        raise ValueError(f"No text in {COMMON_LICENCES} for: {', '.join(missing)}")
     return [
         {
             "type": "file",
             "name": f"/usr/share/common-licenses/{name}",
-            "hashes": hashes(path),
+            "hashes": hashes(path := COMMON_LICENCES / name),
             "licenses": [text_licence(name, path.read_text(encoding="utf-8", errors="replace"))],
         }
         for name in sorted(names)
-        if (path := COMMON_LICENCES / name).is_file()
     ]
 
 
