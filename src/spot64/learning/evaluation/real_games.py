@@ -328,6 +328,14 @@ async def measure(path: Path = CORPUS) -> dict[str, Score]:
         != "Next 80 qualifying games after original40 and fresh80; ordinal 121..200."
     ):
         raise ValueError("trust holdout must contain exactly preregistered ordinals 121..200")
+    return await _score_corpus(
+        corpus, is_motif_holdout=is_motif_holdout, is_trust_holdout=is_trust_holdout
+    )
+
+
+async def _score_corpus(
+    corpus: dict[str, Any], *, is_motif_holdout: bool, is_trust_holdout: bool
+) -> dict[str, Score]:
     registry = detector_registry()
     scores = {
         code: Score() for code in SEED_CODES if is_motif_holdout or code not in MOTIF_HOLDOUT_CODES
