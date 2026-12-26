@@ -4,11 +4,18 @@ from typing import get_args
 
 import chess
 import pytest
-from chess_lesson_spec import AnimateLineCommand, Diagnosis, Explanation, check_lesson
+from chess_lesson_spec import (
+    AnimateLineCommand,
+    Diagnosis,
+    Explanation,
+    Hint,
+    LessonSpec,
+    check_lesson,
+)
 
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.learning.exercises.exact_replay import generate_exact_replay_exercise
-from spot64.learning.exercises.hints import fill_lesson_hints
+from spot64.learning.exercises.hints import fill_lesson_hints, reword_old_hints
 from spot64.learning.insights import IDEAS, Motif, insight_step, position_insight
 from spot64.learning.principles import PrincipleKind
 from spot64.learning.verification.verifier import verify_lesson
@@ -88,6 +95,25 @@ def test_every_idea_is_a_sentence_about_a_piece():
     board = chess.Board("7k/8/8/8/8/8/8/K7 w - - 0 1")
     insight = position_insight(board, EngineAnalysis(raw_result=[{"pv": ["a1b1"], "score_cp": 0}]))
     assert insight_step(board, insight, 2).text == "Look for a good move with your king."
+
+
+def test_every_old_idea_is_reworded_and_other_hints_stay():
+    old = [
+        *(f"Look for {kind.replace('_', ' ')} with your rook." for kind in IDEAS),
+        "Look for king safety with your king.",
+        "Look for engine preference with your pawn.",
+    ]
+    today = [
+        *(text.format(piece="rook") for text in IDEAS.values()),
+        "Look for a safer place for your king.",
+        "Look for a good move with your pawn.",
+    ]
+    other = ["Look for trouble with your rook.", "Compare engine preference: two moves."]
+    lesson = LessonSpec.model_construct(
+        hints=[Hint(level=2, kind="idea", text=text) for text in [*old, *today, *other]]
+    )
+    reword_old_hints(lesson)
+    assert [hint.text for hint in lesson.hints] == [*today, *today, *other]
 
 
 def test_quiet_pawn_nudge_does_not_identify_the_only_candidate_piece():

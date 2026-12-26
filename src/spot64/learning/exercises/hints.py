@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import chess
 from chess_lesson_spec import (
     AnimateLineCommand,
@@ -13,7 +15,27 @@ from chess_lesson_spec import (
 
 from spot64.chess.analysis.exact_lesson_moves import exact_lesson_moves
 from spot64.chess.analysis.models import EngineAnalysis
-from spot64.learning.insights import insight_step, position_insight
+from spot64.learning.insights import GOOD_MOVE, IDEAS, insight_step, position_insight
+
+NO_REASON = "one of the best moves here"
+# Lessons made before 0.3.18 keep these two forms: "Look for <idea> with your <piece>."
+# and, in the list of moves, "1. Nf3: engine preference".
+_OLD_IDEA = re.compile(r"Look for ([a-z ]+) with your ([a-z]+)\.")
+_OLD_NO_REASON = re.compile(r": engine preference$", re.MULTILINE)
+_OLD_IDEAS = {kind.replace("_", " "): text for kind, text in IDEAS.items()} | {
+    "king safety": IDEAS["castling"],
+    "engine preference": GOOD_MOVE,
+}
+
+
+def reword_old_hints(spec: LessonSpec) -> None:
+    """Say a saved lesson's hints in today's words. Only for a copy that is shown, never saved."""
+    for hint in spec.hints:
+        old = _OLD_IDEA.fullmatch(hint.text)
+        if old is not None and old[1] in _OLD_IDEAS:
+            hint.text = _OLD_IDEAS[old[1]].format(piece=old[2])
+        else:
+            hint.text = _OLD_NO_REASON.sub(f": {NO_REASON}", hint.text)
 
 
 def fill_lesson_hints(spec: LessonSpec, analysis: EngineAnalysis) -> None:
@@ -65,7 +87,7 @@ def fill_lesson_hints(spec: LessonSpec, analysis: EngineAnalysis) -> None:
                         f"{reason.description}"
                         for reason in candidate.reasons
                     )
-                    or "one of the best moves here"
+                    or NO_REASON
                 )
                 for candidate in insight.candidates
             )

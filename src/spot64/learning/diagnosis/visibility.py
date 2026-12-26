@@ -18,6 +18,7 @@ from spot64.learning.diagnosis.trust import TRUSTED_CODES, is_provisional
 from spot64.learning.evidence.composer import hanging_piece_proof, is_compensated_recapture
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.evidence.support import supports_saved_diagnosis
+from spot64.learning.exercises.hints import reword_old_hints
 from spot64.learning.verification.verifier import (
     ExactProofUnavailable,
     LessonVerificationError,
@@ -170,5 +171,6 @@ def visible_game_lesson(
 
     # Parse made a detached copy: old rows and evidence remain unchanged.
     spec.diagnosis.secondary = []
+    reword_old_hints(spec)
     check_saved_replays(spec, opportunity, proof_evidence, session, sentences=sentences)
     return spec

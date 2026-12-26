@@ -40,6 +40,8 @@ IDEAS: dict[ReasonKind, str] = {
     "king_escape": "Look for a {piece} move that gives your king a way out.",
     "passed_pawn": "Look for a {piece} that can run to promote.",
 }
+# The idea hint when no reason is known.
+GOOD_MOVE = "Look for a good move with your {piece}."
 VALUES = {
     chess.PAWN: 1,
     chess.KNIGHT: 3,
@@ -178,14 +180,14 @@ def insight_step(
     # Project the move class, not the first reason, and omit its tactical targets.
     if board.is_castling(move):
         motif = "king safety"
-        text = "Look for a safer place for your king."
+        text = IDEAS["castling"].format(piece="king")
         targets = []
     elif reason is not None:
         motif = reason.kind.replace("_", " ")
         text = IDEAS[reason.kind].format(piece=piece)
     else:
         motif = "engine preference"
-        text = f"Look for a good move with your {piece}."
+        text = GOOD_MOVE.format(piece=piece)
     return IdeaInsight(
         text=text,
         motif=motif,
