@@ -269,7 +269,7 @@ Use **Pieces in notation** for **Figurines** or **Letters** and **Notation size*
 
 <a id="experimental-coach"></a>
 
-**Experimental coach** is off until you turn it on. **Explain my move** then also shows a lesson from a new coach: what the move costs, what to play instead and why. It looks at the position longer than the review did, so the lesson can take a few seconds. The same move gets the same lesson each time, unless you gave the engine more than one thread. The coach finds a lost piece or a mate well, but it often names the wrong reason for a mistake that loses neither, so compare it with the lines below it.
+**Experimental coach** is off until you turn it on. **Explain my move** then also shows a lesson from a new coach. One sentence says what happened, and **Show on the board** plays it. Open **Why, and what was better** for the reason, the moves you could have played and the best one. It looks at the position longer than the review did, so the lesson can take a few seconds. The same move gets the same lesson each time, unless you gave the engine more than one thread. The coach finds a lost piece or a mate well, but it often names the wrong reason for a mistake that loses neither, so compare it with the lines below it.
 
 ### Downloads
 
