@@ -528,6 +528,36 @@ class EnginePoolManager:
         """Discard rejected output for this exact replay, not just its final FEN."""
         self._hint_cache.pop(self._hint_cache_key(board, nodes, depth), None)
 
+    @asynccontextmanager
+    async def on_demand_engine(
+        self, deadline: float
+    ) -> AsyncGenerator[PooledStockfishAdapter, None]:
+        """One engine for a player's request until ``deadline`` (``loop.time()``).
+
+        One request at a time, so an interactive engine stays free for opponent moves. No queue:
+        ``TimeoutError`` when a request is running, when there is only one interactive engine,
+        when no engine is free within 250 ms, and at the deadline.
+        """
+        if self.interactive_pool.concurrency < 2 or self._hint_in_progress:
+            raise TimeoutError("Hint capacity is busy")
+        self._hint_in_progress = True
+        try:
+            async with asyncio.timeout_at(deadline):
+                await self.interactive_pool.initialize()
+                lease = self.interactive_pool.acquire()
+                async with asyncio.timeout(0.25):
+                    adapter = await lease.__aenter__()
+                try:
+                    yield adapter
+                except chess.engine.EngineTerminatedError:
+                    # As in ``EnginePool.acquire``: later checkouts get a live engine.
+                    adapter.discard()
+                    raise
+                finally:
+                    await lease.__aexit__(None, None, None)
+        finally:
+            self._hint_in_progress = False
+
     async def analyze_hint(
         self, board: chess.Board, *, nodes: int | None = None, depth: int | None = None
     ) -> EngineAnalysis:
@@ -549,40 +579,26 @@ class EnginePoolManager:
         if cached is not None:
             self._hint_cache.move_to_end(key)
             return cached.model_copy(deep=True)
-        if self.interactive_pool.concurrency < 2 or self._hint_in_progress:
-            raise TimeoutError("Hint capacity is busy")
-        self._hint_in_progress = True
-        try:
-            async with asyncio.timeout(HINT_DEADLINE_S):
-                await self.interactive_pool.initialize()
-                lease = self.interactive_pool.acquire()
-                async with asyncio.timeout(0.25):
-                    adapter = await lease.__aenter__()
-                try:
-                    search_nodes, time_ms, multipv, search_depth = self._narrowed_hint_limits(
-                        nodes, depth
-                    )
-                    # Depth is sent only when requested: the default hint search is unchanged.
-                    if search_depth is None:
-                        analysis = await adapter.analyze_position(
-                            board, nodes=search_nodes, time_ms=time_ms, multipv=multipv
-                        )
-                    else:
-                        analysis = await adapter.analyze_position(
-                            board,
-                            nodes=search_nodes,
-                            depth=search_depth,
-                            time_ms=time_ms,
-                            multipv=multipv,
-                        )
-                    self._hint_cache[key] = analysis.model_copy(deep=True)
-                    if len(self._hint_cache) > HINT_CACHE_SIZE:
-                        self._hint_cache.popitem(last=False)
-                    return analysis
-                finally:
-                    await lease.__aexit__(None, None, None)
-        finally:
-            self._hint_in_progress = False
+        deadline = asyncio.get_running_loop().time() + HINT_DEADLINE_S
+        async with self.on_demand_engine(deadline) as adapter:
+            search_nodes, time_ms, multipv, search_depth = self._narrowed_hint_limits(nodes, depth)
+            # Depth is sent only when requested: the default hint search is unchanged.
+            if search_depth is None:
+                analysis = await adapter.analyze_position(
+                    board, nodes=search_nodes, time_ms=time_ms, multipv=multipv
+                )
+            else:
+                analysis = await adapter.analyze_position(
+                    board,
+                    nodes=search_nodes,
+                    depth=search_depth,
+                    time_ms=time_ms,
+                    multipv=multipv,
+                )
+            self._hint_cache[key] = analysis.model_copy(deep=True)
+            if len(self._hint_cache) > HINT_CACHE_SIZE:
+                self._hint_cache.popitem(last=False)
+            return analysis
 
     async def analyze_hint_positions(
         self, boards: Sequence[chess.Board], *, deadline: float, nodes: int = LINE_NODES
@@ -607,42 +623,30 @@ class EnginePoolManager:
             or deadline <= loop.time()
         ):
             return results
-        self._hint_in_progress = True
         try:
-            async with asyncio.timeout_at(deadline):
-                await self.interactive_pool.initialize()
-                lease = self.interactive_pool.acquire()
-                async with asyncio.timeout(0.25):
-                    adapter = await lease.__aenter__()
-                try:
-                    identity = json.dumps(
-                        await adapter.analysis_identity(), sort_keys=True, default=str
+            async with self.on_demand_engine(deadline) as adapter:
+                identity = json.dumps(
+                    await adapter.analysis_identity(), sort_keys=True, default=str
+                )
+                for index, board in enumerate(boards):
+                    key: LineCacheKey = (
+                        # The same FEN is another position under another variant.
+                        type(board).uci_variant,
+                        board.root().fen(en_passant="fen"),
+                        tuple(move.uci() for move in board.move_stack),
+                        board.chess960,
+                        identity,
+                        nodes,
                     )
-                    for index, board in enumerate(boards):
-                        key: LineCacheKey = (
-                            # The same FEN is another position under another variant.
-                            type(board).uci_variant,
-                            board.root().fen(en_passant="fen"),
-                            tuple(move.uci() for move in board.move_stack),
-                            board.chess960,
-                            identity,
-                            nodes,
-                        )
-                        cached = self._line_cache.get(key)
-                        if cached is None:
-                            cached = await adapter.analyze_position(board.copy(), nodes=nodes)
-                            self._line_cache[key] = cached
-                            if len(self._line_cache) > LINE_CACHE_SIZE:
-                                self._line_cache.popitem(last=False)
-                        else:
-                            self._line_cache.move_to_end(key)
-                        results[index] = cached.model_copy(deep=True)
-                except chess.engine.EngineTerminatedError:
-                    # As in ``EnginePool.acquire``: later checkouts get a live engine.
-                    adapter.discard()
-                    raise
-                finally:
-                    await lease.__aexit__(None, None, None)
+                    cached = self._line_cache.get(key)
+                    if cached is None:
+                        cached = await adapter.analyze_position(board.copy(), nodes=nodes)
+                        self._line_cache[key] = cached
+                        if len(self._line_cache) > LINE_CACHE_SIZE:
+                            self._line_cache.popitem(last=False)
+                    else:
+                        self._line_cache.move_to_end(key)
+                    results[index] = cached.model_copy(deep=True)
         except SEARCH_FAILURES as error:
             # Best effort: unscored positions stay unknown in the facts.
             reason = search_failure_reason(error)
@@ -654,8 +658,6 @@ class EnginePoolManager:
                 len(boards),
                 reason,
             )
-        finally:
-            self._hint_in_progress = False
         return results
 
 
