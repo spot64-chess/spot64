@@ -1,6 +1,6 @@
 {"provenance": {
- "commit": "a0d47c9725dec5b6a687abfdaf6f72d6ce34b4ba",
- "dirty": true,
+ "commit": "8efb16b3cb630b2027140f046f0a58be20df4073",
+ "script_sha256": "f8d12a039fd503ee06e204881780dea2a28d3dd45ef8291581ffbc0a11350884",
  "archive": {
   "name": "lichess_db_standard_rated_2013-02.pgn.zst",
   "sha256": "c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86"
@@ -16,9 +16,9 @@
    1000000
   ],
   "skip": 0,
-  "positional": 110
+  "positional": null
  },
- "rule_sha256": "c18d68c314a8f436b859165ccc5a75d6385d9d68a875ab316f662627daa8609c",
+ "rule_sha256": "93ce48eddc4d5b0d8e0e4013695e301f36f54cbc86e227859e7b49abf219a419",
  "engine": {
   "id_name": "Stockfish 18",
   "threads": 1,
@@ -35,11 +35,20 @@
    }
   }
  },
- "games": [
-  1,
-  142
- ],
- "recorded": "Added on 2026-12-26, after the run on the same day. The recorder wasn't committed yet, so `commit` is the one it ran on. Six mistakes of the set, spread over it, were searched again with this engine and gave the same lines."
+ "again": {
+  "name": "tuning_old.json",
+  "sha256": "2685eff340893583560320f02e89d26b2dea70b057a70d67e627ecc2660c8618"
+ },
+ "drawn_again": 140,
+ "not_drawn": {
+  "mistakes": 88,
+  "from": "tests/fixtures/coach/lessons.json at the same commit",
+  "sha256": "98a016ec6001038b43f193ffc1333b4abb633af1d349d5f5a0c37cd8c28ea69a",
+  "archive": {
+   "name": "lichess_db_standard_rated_2013-01.pgn.zst",
+   "sha256": "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635"
+  }
+ }
 },
 "mistakes": [
 {"site":"https://lichess.org/l0fxtsy0","fen":"r1b2rk1/pp1p1ppp/1qn1pn2/8/1bP1P3/2N3QN/PP3PPP/R1B1KB1R w KQ - 7 9","move":"c1e3","300000":{"best":{"cp":-39,"line":"f1d3 d7d5 e4d5 e6d5 e1g1 d5c4 d3c4 b6c5 c4b3 c6d4 h3f4 c8f5 c1e3 b4c3 b2c3 c5c3 a1c1 c3b2 e3d4 b2d4 c1d1 d4b6 f4d5 f6d5 d1d5 b6f6 h2h3"},"reply":{"cp":253,"line":"b6a5 e3d2 d7d5 f2f3 d5d4 c3b1 e6e5 f1d3 c8h3 g3h3 a5b6 e1e2 b4d2 b1d2"},"threat_best":{"cp":65,"line":"e1g1 d7d6 c1h6 f6e8 h6e3 b6d8 a1d1 b4c3 b2c3 d8a5 f2f4 f7f5 c4c5 a5c3 h3g5 h7h6 e4f5 e6f5"},"threat_played":{"cp":475,"line":"e3b6 f6e4 g3e3 d7d5 f1d3 a7b6 d3e4 d5e4 e3e4 e6e5 h3g5 f7f5 e4d5 g8h8 g5f7 f8f7 d5f7"}},"1000000":{"best":{"cp":-49,"line":"f1d3 f6h5 g3g5 b6d4 e1e2 b4c3 c1e3 d4e5 b2c3 h5f6"},"reply":{"cp":258,"line":"b6a5 e3d2 d7d5 f1d3 d5e4 d3b1 f8d8 h3g5 d8d2 e1d2 f6h5 g3e3 b4c5 e3e4 a5d8 d2e1 d8g5 e4h7 g8f8 b1c2 g5e5 e1f1 h5f6 h7h8 f8e7 h8g7"},"threat_best":{"cp":66,"line":"e1g1 b4e7 h3g5 d7d6 g1h1 h7h6 g5f3 e6e5 f3h4 g8h8 h2h3 c8e6 h4f5 e6f5 e4f5 c6b4 a2a3 b4d3 g3d3 a8c8"},"threat_played":{"cp":487,"line":"e3b6 d7d5 b6c7 f6e4 g3f3 a7a5 f1e2 f8e8 a2a3 c6d4 a3b4 a5b4 a1a8 b4c3 b2c3"}}},

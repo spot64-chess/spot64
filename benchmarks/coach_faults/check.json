@@ -1,6 +1,6 @@
 {"provenance": {
- "commit": "a0d47c9725dec5b6a687abfdaf6f72d6ce34b4ba",
- "dirty": true,
+ "commit": "8efb16b3cb630b2027140f046f0a58be20df4073",
+ "script_sha256": "f8d12a039fd503ee06e204881780dea2a28d3dd45ef8291581ffbc0a11350884",
  "archive": {
   "name": "lichess_db_standard_rated_2013-02.pgn.zst",
   "sha256": "c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86"
@@ -15,10 +15,10 @@
    300000,
    1000000
   ],
-  "skip": 200,
-  "positional": 110
+  "skip": 0,
+  "positional": null
  },
- "rule_sha256": "83314a00f5b410aa8f028030e8f512e2a4ec1a550c0c87ed5fc7318398226eda",
+ "rule_sha256": "93ce48eddc4d5b0d8e0e4013695e301f36f54cbc86e227859e7b49abf219a419",
  "engine": {
   "id_name": "Stockfish 18",
   "threads": 1,
@@ -35,11 +35,11 @@
    }
   }
  },
- "games": [
-  201,
-  403
- ],
- "recorded": "Added on 2026-12-26, after the run on the same day. The recorder wasn't committed yet, so `commit` is the one it ran on. Six mistakes of the set, spread over it, were searched again with this engine and gave the same lines."
+ "again": {
+  "name": "check_old.json",
+  "sha256": "5af5cc5e912c7e153c8ebcaada1226ff7aa674299362085439ddbcdcff962440"
+ },
+ "drawn_again": 198
 },
 "mistakes": [
 {"site":"https://lichess.org/2neoplnh","fen":"2r2k1r/2p2p1p/Q2pb3/2b5/4P3/4qPN1/PPP1B2P/R3K2R b - - 0 20","move":"f8e7","300000":{"best":{"cp":137,"line":"e3f2 e1d2 c8b8 a6d3 b8b2 h1b1 c5b4 d2c1 b2b1 a1b1 f8e7 g3f5 e6f5 e4f5 h8e8 b1b3 e7f8 f5f6 b4c5 e2d1 f2h4 d3d2 h4f6 c1b1"},"reply":{"cp":-36,"line":"a6d3 e3f4 c2c3 c8d8 g3f5 e6f5 e4f5 d6d5 e1d1 c5e3 d1c2"},"threat_best":null,"threat_played":{"cp":234,"line":"c8b8 a6d3 e3f2 e1d1 b8b2 a2a4 h8g8 g3f5 e7f8 h1f1 g8g1 f1g1 f2g1 e2f1 e6f5 e4f5"}},"1000000":{"best":{"cp":168,"line":"e3f2 e1d2 c5e3 d2d1 c8b8 a6d3 e3f4 g3h5 f4e5 a1b1 e6a2 b1a1 a2e6 h1f1 f2c5 d3a3 c5d4 d1e1 b8b2 a1d1 d4c3 a3c3 e5c3 e1f2 b2c2 f2e3 c2a2 f3f4 c3a5"},"reply":{"cp":-24,"line":"a6d3 e3f4 e1d1 c8b8 d3d2 c5e3 d2a5 h8d8 g3f5 e6f5"},"threat_best":null,"threat_played":{"cp":230,"line":"c8b8 a6d3 e3f2 e1d1 b8b2 h1f1 f2h2 g3f5 e6f5 e4f5 h8e8 d3d2 e7f8 e2d3 h2h4 a2a4 e8b8 a1c1 b2b1 f1e1 d6d5 d2c3"}}},
