@@ -1160,6 +1160,66 @@ def test_exact_alternative_stays_verified_and_its_credit_survives_archive_restor
     assert [move.san for move in saved.interaction.accepted_moves] == ["Rc6", "Rg6"]
 
 
+def test_old_hint_wording_is_only_replaced_in_what_the_player_sees(
+    client: TestClient, db_session: Session
+) -> None:
+    headers = _register(client)
+    opportunity, _ = _rook_endgame_lesson(db_session, ARCHIVE_PLAYER, "Rc6")
+    old_hints = [
+        {"level": 1, "kind": "nudge", "text": "What can you notice around the highlighted square?"},
+        {"level": 2, "kind": "idea", "text": "Look for engine preference with your rook."},
+        {"level": 3, "kind": "moves", "text": "1. Rc6: engine preference\n2. Rg6: Tactical: check"},
+    ]
+    opportunity.lesson_spec = {**opportunity.lesson_spec, "hints": old_hints}
+    db_session.add(opportunity)
+    study = create_study_session(db_session, ARCHIVE_PLAYER)
+    lesson_id, game_id = str(opportunity.id), opportunity.game_id
+
+    def shown() -> list[list[str]]:
+        paths = (
+            f"/v1/learning/session?player_id={ARCHIVE_PLAYER}",
+            f"/v1/games/{game_id}/learning-opportunities?player_id={ARCHIVE_PLAYER}",
+        )
+        return [
+            [hint["text"] for hint in lesson["hints"]]
+            for path in paths
+            for lesson in client.get(path, headers=headers).json()["lessons"]
+        ]
+
+    new_words = [
+        "What can you notice around the highlighted square?",
+        "Look for a good move with your rook.",
+        "1. Rc6: one of the best moves here\n2. Rg6: Tactical: check",
+    ]
+    assert shown() == [new_words, new_words]
+    attempt = client.post(
+        "/v1/learning/lesson-attempts",
+        headers=headers,
+        json={
+            "session_id": study.id,
+            "lesson_id": lesson_id,
+            "source_kind": "persisted_opportunity",
+            "submitted_move": "b6g6",
+            "elapsed_ms": 1500,
+            "hints_used": 2,
+        },
+    )
+    assert attempt.status_code == 200, attempt.text
+    db_session.refresh(opportunity)
+    assert [hint["text"] for hint in opportunity.lesson_spec["hints"]] == [
+        hint["text"] for hint in old_hints
+    ]
+
+    archive = _export(client, headers)
+    _delete(client, headers)
+    restored = client.post("/v1/imports", json=archive, headers=headers)
+    assert restored.status_code == 200, restored.text
+    assert shown() == [new_words, new_words]
+    again = _export(client, headers)
+    for section in ("lesson_opportunities", "lesson_attempts", "review_schedules"):
+        assert again[section] == archive[section] != []
+
+
 @pytest.mark.parametrize(("accepted_move", "scored"), [("e4", False), ("e4", True), ("d4", True)])
 def test_legacy_single_move_lesson_verifies_on_read(
     client: TestClient, db_session: Session, accepted_move: str, scored: bool
