@@ -379,9 +379,9 @@ Bot results count finished games from the normal starting position, without coac
 
 Open **Your progress → More progress → Your skills** to see how often each mistake happens in 100 of your own moves, with a likely range and the number of moves and games counted. **Where … showed up** opens the game at that move. Skills you have practised or seen in older games appear below the counts without a number.
 
-In **Your progress → More progress → What you know**, open an idea to see its results: mistakes per 100 moves in your games, first tries at lessons from your games, and first tries at new puzzles. Part of an idea has its own line. Evidence shared by several ideas is named without a figure.
+In **Your progress → More progress → What you know**, open an idea to see its results: mistakes per 100 moves in your games, first tries at lessons from your games, and first tries at new puzzles. Part of an idea has its own line. Evidence shared by several ideas shows how many puzzles it comes from, without a figure.
 
-**Good moves** shows checked moves from your games and opens them in Review. **Ideas to practise** lists ideas with no results yet.
+**Good moves** shows checked moves from your games and opens them in Review. **Ideas to practise** lists ideas with no results of their own yet, also when they share some with another idea.
 
 See [System design](system-design.md) for how these figures use saved searches and verified results.
 
