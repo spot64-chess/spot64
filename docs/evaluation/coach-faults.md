@@ -8,8 +8,8 @@ Fewer faults here doesn't prove that the reasons are right. It removes reasons t
 
 | Fault | What it means |
 |---|---|
-| gets: was there before | The lesson says that the opponent "gets" something they already had before the move |
-| keeps: wasn't there before | The lesson says that the better move "keeps" something that wasn't there before the move |
+| gets: was there before | The lesson says that the opponent now "has" something (at first: "gets"), and they already had it before the move |
+| keeps: wasn't there before | The lesson says that the move "gives up" something (at first: the better move "keeps" it), and it wasn't there before the move |
 | gone two half-moves later | What the lesson names is gone after the next two half-moves of the same line |
 | there after the other move too | What the lesson names is on the board after the other move and its reply as well, so it's no difference between the two moves |
 | first place was a tie | Another motif was ranked as high, and the order of an internal list decided |
