@@ -126,6 +126,7 @@ export type ReviewBand = NonNullable<Schemas['ReviewMoveRead']['band']>;
 export type ReviewBranchRead = Schemas['ReviewBranchRead'];
 
 export type ReviewComparisonRead = Schemas['ReviewComparisonRead'];
+export type CoachTone = NonNullable<Schemas['ReviewExplanationRequest']['tone']>;
 
 export type GameMoveReviewRead = Schemas['ReviewMoveRead'];
 

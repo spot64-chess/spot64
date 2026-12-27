@@ -5866,6 +5866,11 @@ export interface components {
              * @enum {string}
              */
             coach?: "standard" | "experimental";
+            /**
+             * @description How the experimental coach speaks. It changes the words and never a fact.
+             * @default serious
+             */
+            tone?: components["schemas"]["Tone"];
         };
         /** ReviewGoodMomentRead */
         ReviewGoodMomentRead: {
@@ -6260,6 +6265,8 @@ export interface components {
             /** Valid Clock Moves */
             valid_clock_moves: number;
         };
+        /** @enum {string} */
+        Tone: "serious" | "cheerful" | "child" | "drama";
         /** TrainingRecord */
         TrainingRecord: {
             /** Content Attempts */
