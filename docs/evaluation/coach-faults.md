@@ -38,23 +38,23 @@ Run `uv run python -m benchmarks.coach_faults.count tuning`. It starts no engine
 
 | Fault | At the start | Material over the whole line | What the boards show | The better move's own squares | One reason, in a stated order | Threats that go on winning | Threats on a protected piece |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| gets: was there before | 41 of 98 | 32 of 81 | 0 of 51 | 0 of 51 | 0 of 35 | 0 of 32 | 0 of 30 |
+| gets: was there before | 41 of 98 | 32 of 81 | 0 of 51 | 0 of 51 | 0 of 35 | 0 of 32 | 0 of 31 |
 | keeps: wasn't there before | 42 of 80 | 35 of 68 | 0 of 18 | 0 of 13 | 0 of 1 | 0 of 1 | 0 of 1 |
-| gone two half-moves later | 10 of 178 | 10 of 149 | 0 of 128 | 0 of 128 | 0 of 76 | 0 of 71 | 0 of 69 |
-| there after the other move too | 41 of 178 | 33 of 149 | 0 of 128 | 0 of 128 | 0 of 76 | 0 of 71 | 0 of 69 |
-| first place was a tie | 95 of 178 | 78 of 149 | 60 of 128 | 58 of 128 | 0 of 76 | 0 of 71 | 0 of 69 |
+| gone two half-moves later | 10 of 178 | 10 of 149 | 0 of 128 | 0 of 128 | 0 of 76 | 0 of 71 | 0 of 66 |
+| there after the other move too | 41 of 178 | 33 of 149 | 0 of 128 | 0 of 128 | 0 of 76 | 0 of 71 | 0 of 66 |
+| first place was a tie | 95 of 178 | 78 of 149 | 60 of 128 | 58 of 128 | 0 of 76 | 0 of 71 | 0 of 66 |
 | changes at 1 million | 64 of 228 | 59 of 228 | 54 of 228 | 53 of 228 | 43 of 228 | 41 of 228 | 43 of 228 |
 
 ### Check
 
 | Fault | At the start | Material over the whole line | What the boards show | The better move's own squares | One reason, in a stated order | Threats that go on winning | Threats on a protected piece |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| gets: was there before | 36 of 93 | 29 of 68 | 0 of 40 | 0 of 40 | 0 of 28 | 0 of 26 | 0 of 20 |
+| gets: was there before | 36 of 93 | 29 of 68 | 0 of 40 | 0 of 40 | 0 of 28 | 0 of 26 | 0 of 21 |
 | keeps: wasn't there before | 42 of 90 | 33 of 65 | 0 of 22 | 0 of 17 | 0 of 3 | 0 of 3 | 0 of 3 |
-| gone two half-moves later | 11 of 183 | 7 of 133 | 0 of 113 | 0 of 113 | 0 of 65 | 0 of 63 | 0 of 55 |
-| there after the other move too | 39 of 183 | 29 of 133 | 0 of 113 | 0 of 113 | 0 of 65 | 0 of 63 | 0 of 55 |
-| first place was a tie | 97 of 183 | 67 of 133 | 51 of 113 | 46 of 113 | 0 of 65 | 0 of 63 | 0 of 55 |
-| changes at 1 million | 52 of 198 | 52 of 198 | 51 of 198 | 53 of 198 | 45 of 198 | 44 of 198 | 44 of 198 |
+| gone two half-moves later | 11 of 183 | 7 of 133 | 0 of 113 | 0 of 113 | 0 of 65 | 0 of 63 | 0 of 57 |
+| there after the other move too | 39 of 183 | 29 of 133 | 0 of 113 | 0 of 113 | 0 of 65 | 0 of 63 | 0 of 57 |
+| first place was a tie | 97 of 183 | 67 of 133 | 51 of 113 | 46 of 113 | 0 of 65 | 0 of 63 | 0 of 57 |
+| changes at 1 million | 52 of 198 | 52 of 198 | 51 of 198 | 53 of 198 | 45 of 198 | 44 of 198 | 43 of 198 |
 
 | | Tuning | Check |
 |---|---:|---:|
@@ -84,4 +84,6 @@ The order was chosen for what it means: most of the other orders tried on the tu
 
 **Threats that go on winning.** The coach left out a threat that wins a piece at once if the same line wins more later. It now names what the next move wins, as long as the line gives nothing back. On these sets it found eight more threats and lost none.
 
-**Threats on a protected piece.** The coach left out a threat when the capture is taken back at once, so it never named a pawn that attacks a protected knight. It now counts the capture and the answer to it: a knight for a pawn is a threat, an even trade is not. This came from three lessons that were checked by hand; in all three the better move attacked a protected piece. A move that makes such a threat of its own no longer gets a lesson that says it missed one.
+**Threats on a protected piece.** The coach left out a threat when the capture is taken back at once, so it never named a pawn that attacks a protected knight. It now counts until the trades stop: a knight for a pawn is a threat, an even trade is not. This came from three lessons that were checked by hand; in all three the better move attacked a protected piece. A move that makes such a threat of its own no longer gets a lesson that says it missed one.
+
+The check set was counted twice for this change. A review found that the first version stopped after the answer to the capture, so a trade in between looked like a loss.
