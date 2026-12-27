@@ -57,6 +57,20 @@ describe('Settings', () => {
     expect(boardAnimation().enabled).toBe(false);
   });
 
+  it('offers the tone of the coach only while the coach is on, and keeps the choice', () => {
+    const view = render(<SettingsScreen />);
+    expect(screen.queryByRole('combobox', { name: 'Tone of the coach' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Experimental coach' }));
+    const tone = screen.getByRole('combobox', { name: 'Tone of the coach' });
+    expect(tone).toHaveValue('serious');
+    fireEvent.change(tone, { target: { value: 'child' } });
+    view.unmount();
+    render(<SettingsScreen />);
+    expect(screen.getByRole('combobox', { name: 'Tone of the coach' })).toHaveValue('child');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Experimental coach' }));
+    expect(screen.queryByRole('combobox', { name: 'Tone of the coach' })).not.toBeInTheDocument();
+  });
+
   it('keeps a session mute and explains when storage cannot save it', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage blocked'); });
     render(<SettingsScreen />);
