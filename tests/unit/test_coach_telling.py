@@ -126,6 +126,26 @@ def test_a_mate_is_told_from_both_sides() -> None:
     assert told.text == "You missed mate in one move. Qh4# was best: it forces mate."
 
 
+def test_a_move_in_a_decided_game_is_not_called_good() -> None:
+    board, a3 = chess.Board(), chess.Move.from_uci("a2a3")
+
+    def text(best: int, played: int) -> str:
+        lines = Lines(_line("e2e4", cp=best), _line("e7e5", cp=-played), None, None)
+        return tell(explain_move(board, a3, lines)).text
+
+    assert text(-900, -1100) == "a3 changed little: Black was winning already."
+    assert text(1100, 900) == "a3 changed little: you are still winning."
+    assert text(40, 30) == "a3 is a good move. e4 is only a little better."
+
+
+def test_a_move_that_mates_is_the_best_move() -> None:
+    """The engine names the other mate in one."""
+    board = chess.Board("6k1/5ppp/8/8/8/8/5PPP/1Q2R1K1 w - - 0 1")
+    lines = Lines(_line("e1e8", mate=1), Line((), mate=0), None, None)
+    told = tell(explain_move(board, chess.Move.from_uci("b1b8"), lines))
+    assert told.text == "Qb8# is the best move."
+
+
 def test_a_lesson_offers_the_good_moves_and_plays_each_of_them() -> None:
     board = chess.Board()
     choices = (_line("e2e4 e7e5", cp=40), _line("d2d4 d7d5", cp=38), _line("g1f3", cp=35))
