@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
-- A lesson of the experimental coach shows one sentence first. **Why, and what was better** opens the reason, up to three moves you could have played and the best one, and every move plays on the board. The words are new, and a lesson names a fork, a pin or a skewer when it wins the piece.
+- A lesson of the experimental coach shows one sentence first. **Why, and what was better** opens the reason, up to three moves you could have played and the best one, and every move plays on the board. The words are new, and a lesson names a fork, a pin or a skewer when it wins the piece. It also finds more of the threats you missed.
 - The experimental coach gives one reason instead of up to three, and prefers what the move changed to what was there already.
 - The experimental coach chooses what the better move brings by that move's own squares, so a rook move is explained by where the rook goes and not by something across the board.
 - The experimental coach says that a move "gets" or "keeps" something only when the board shows it. Otherwise it says that the opponent "still has" it, or that the better move "gets you" it. It no longer names something that both moves lead to.
