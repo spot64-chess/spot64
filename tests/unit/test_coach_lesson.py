@@ -99,18 +99,28 @@ def test_what_the_better_move_brings_is_not_something_kept() -> None:
 def test_what_both_moves_lead_to_is_not_a_reason() -> None:
     # d4 doesn't take the opponent's control of e4 and d5 away.
     lesson = _lesson("qgh2jlf1")
-    assert "Control of key central squares" not in {m.name for m in (*lesson.given, *lesson.lost)}
-    assert lesson.text == (
-        "After a3, the opponent still has more room to manoeuvre. "
-        "d4 takes that away. Cost: 1.6 pawns."
-    )
+    assert "Control of key central squares" not in {motif.name for motif in lesson.reasons}
 
 
 def test_the_better_move_is_explained_by_what_it_does_itself() -> None:
-    assert (
-        "Rd7 gets you a rook on the seventh rank (d7): "
-        "it attacks the pawns and ties the king to the back rank; Bd6 misses it."
-    ) in _lesson("v3f84qmd").text
+    assert _lesson("s7p8h6ko").text == (
+        "Nd4 gets you a knight outpost (d4): no enemy pawn can ever drive the knight away; "
+        "Rb3 misses it. Cost: 2.2 pawns."
+    )
+
+
+def test_what_was_there_before_is_the_reason_only_if_nothing_changed() -> None:
+    old = [lesson for entry in MISTAKES if (lesson := _explain(entry)).reasons[:1]]
+    old = [lesson for lesson in old if lesson.reasons[0].before]
+    assert old
+    for lesson in old:
+        assert all(motif.before for motif in lesson.reasons), lesson.text
+
+
+def test_a_threat_is_something_that_the_next_move_wins() -> None:
+    """After Nb4, Nxc2+ would win the queen two moves later. A lesson doesn't call that a threat."""
+    assert _lesson("v1qe2gmv").threat_best == ""
+    assert _lesson("evvfluof").text.startswith("Rxf6 threatens to win a pawn; h3 lets it go.")
 
 
 @pytest.mark.parametrize(
@@ -125,7 +135,7 @@ def test_the_better_move_is_explained_by_what_it_does_itself() -> None:
             "wkc0hzao",
             "Rb2 is fine. The engine prefers Rec1, but the difference is small.",
         ),
-        ("4gx4mkad", "Bxf6 is the best move. It threatens to win the queen for a piece."),
+        ("4gx4mkad", "Bxf6 is the best move."),
     ],
 )
 def test_the_other_kinds_of_lesson(site: str, text: str) -> None:

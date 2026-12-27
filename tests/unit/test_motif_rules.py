@@ -9,6 +9,7 @@ the tactical motifs in the moves played next. A deliberate change to a rule upda
 
 import hashlib
 import json
+from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ import chess
 import pytest
 
 from spot64.explanations.motifs import motif_rules, tactic_rules
+from spot64.explanations.motifs.commonness import SIDES_WITH_MOTIF
 
 FINDINGS = Path(__file__).parents[1] / "fixtures/coach/findings.json"
 
@@ -30,6 +32,16 @@ def _board(entry: dict[str, Any]) -> chess.Board:
     for uci in entry["before"].split():
         board.push_uci(uci)
     return board
+
+
+def test_the_table_of_common_motifs_matches_the_recorded_positions() -> None:
+    entries: list[dict[str, Any]] = json.loads(FINDINGS.read_text(encoding="utf-8"))
+    sides = Counter(
+        int(side[:-1])
+        for entry in entries
+        for side in {motif.split()[0] for motif in entry["motifs"]}
+    )
+    assert SIDES_WITH_MOTIF == sides
 
 
 def _side(white: bool) -> str:

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- The experimental coach gives one reason instead of up to three, and prefers what the move changed to what was there already.
 - The experimental coach chooses what the better move brings by that move's own squares, so a rook move is explained by where the rook goes and not by something across the board.
 - The experimental coach says that a move "gets" or "keeps" something only when the board shows it. Otherwise it says that the opponent "still has" it, or that the better move "gets you" it. It no longer names something that both moves lead to.
 - The experimental coach reads ten half-moves of a line for won or lost material instead of six, plays all of them on the board, and says when a pawn becomes a queen.

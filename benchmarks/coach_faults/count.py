@@ -27,8 +27,14 @@ def _reason(lesson: Lesson) -> tuple[object, ...]:
     """What the lesson says, without the cost and the line."""
     if lesson.kind != "positional":
         return (lesson.kind,)
-    first = [motifs[0].number if motifs else 0 for motifs in (lesson.given, lesson.lost)]
-    return lesson.kind, *first
+    if _threat(lesson):
+        return lesson.kind, "threat"
+    first = lesson.reasons[0] if lesson.reasons else None
+    return lesson.kind, first and (first.number, first.yours)
+
+
+def _threat(lesson: Lesson) -> bool:
+    return bool(lesson.threat_best and not lesson.threat_played)
 
 
 def _on_board(board: chess.Board, side: chess.Color, motif: Motif) -> bool:
@@ -60,31 +66,30 @@ def count(entries: list[dict[str, Any]]) -> Counter[str]:
         found["changes at 1 million"] += _reason(lesson) != _reason(
             explain_move(root, played, deeper)
         )
-        if lesson.kind != "positional":
+        if lesson.kind != "positional" or _threat(lesson) or not lesson.reasons:
             continue
-        halves = (
-            ("gets", lesson.given, not root.turn, (played, *lines.reply.moves), lines.best.moves),
-            ("keeps", lesson.lost, root.turn, lines.best.moves, (played, *lines.reply.moves)),
+        first = lesson.reasons[0]
+        side = root.turn if first.yours else not root.turn
+        line, other = lines.best.moves, (played, *lines.reply.moves)
+        if not first.yours:
+            line, other = other, line
+        before = _on_board(root, side, first)
+        found["reasons"] += 1
+        if " the opponent gets " in lesson.text:
+            found["gets"] += 1
+            found["gets: was there before"] += before
+        if f"{lesson.best} keeps " in lesson.text:
+            found["keeps"] += 1
+            found["keeps: wasn't there before"] += not before
+        found["gone two half-moves later"] += not _on_board(
+            _after(root, line[: PLIES + 2]), side, first
         )
-        for half, motifs, side, moves, other in halves:
-            if not motifs:
-                continue
-            first = motifs[0]
-            before = _on_board(root, side, first)
-            found["reasons"] += 1
-            if half == "gets" and " the opponent gets " in lesson.text:
-                found["gets"] += 1
-                found["gets: was there before"] += before
-            if half == "keeps" and f"{lesson.best} keeps " in lesson.text:
-                found["keeps"] += 1
-                found["keeps: wasn't there before"] += not before
-            found["gone two half-moves later"] += not _on_board(
-                _after(root, moves[: PLIES + 2]), side, first
-            )
-            found["there after the other move too"] += _on_board(
-                _after(root, other[:PLIES]), side, first
-            )
-            found["first place was a tie"] += len(motifs) > 1 and motifs[1].rank == first.rank
+        found["there after the other move too"] += _on_board(
+            _after(root, other[:PLIES]), side, first
+        )
+        found["first place was a tie"] += any(
+            motif.rank == first.rank for motif in lesson.reasons[1:]
+        )
     return found
 
 
