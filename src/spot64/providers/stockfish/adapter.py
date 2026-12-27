@@ -17,6 +17,7 @@ from spot64.providers.engine.uci import (
     AnalysisLineLimitError,
     Engine,
     EngineCapabilityError,
+    SingleLineEngineError,
     declares,
     is_xboard,
     lines_from_result,
@@ -97,7 +98,7 @@ async def search(
     require_variant(engine, board)
     if is_xboard(engine):
         if multipv > 1:
-            raise EngineCapabilityError(
+            raise SingleLineEngineError(
                 f"{multipv} analysis lines need MultiPV, which "
                 f"{engine.id.get('name', 'the configured engine')} cannot provide over XBoard"
             )
@@ -106,7 +107,7 @@ async def search(
     if multipv > 1:
         name = engine.id.get("name", "the configured engine")
         if not declares(engine, "MultiPV"):
-            raise EngineCapabilityError(
+            raise SingleLineEngineError(
                 f"{multipv} analysis lines need the UCI option MultiPV, "
                 f"which {name} does not declare"
             )

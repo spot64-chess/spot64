@@ -14,7 +14,7 @@ import chess
 
 from spot64.chess.analysis.models import EngineLine
 from spot64.explanations.motifs.lesson import Lesson, Line, Lines, explain_move, threat_board
-from spot64.providers.engine.uci import AnalysisLineLimitError, EngineCapabilityError
+from spot64.providers.engine.uci import AnalysisLineLimitError, SingleLineEngineError
 from spot64.providers.stockfish.pool import EnginePoolManager, PooledStockfishAdapter
 
 NODES = 300_000  # before and after the move; a threat gets a third of it
@@ -106,7 +106,7 @@ def fresh_choices(engine: PooledStockfishAdapter) -> Choices:
             return await several(board, nodes, CHOICES)
         except AnalysisLineLimitError as limit:
             return await several(board, nodes, limit.maximum) if limit.maximum > 1 else ()
-        except EngineCapabilityError:
+        except SingleLineEngineError:
             return ()
 
     return choices
