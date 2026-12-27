@@ -67,7 +67,8 @@ class ReviewComparisonRead(BaseModel):
     review_id: UUID
     played: ReviewBranchRead
     preferred: ReviewBranchRead | None
-    # The experimental coach's lesson; only a request that names that coach gets one.
+    # The experimental coach's lesson; only a request that names that coach gets one. The first
+    # sentence says what happened, the others why, what else was good and which move was best.
     lesson: list[SentenceEvidence] | None = None
 
 

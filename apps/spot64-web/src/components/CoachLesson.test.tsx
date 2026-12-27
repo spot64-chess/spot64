@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, ApiRequestError } from '../api/client';
-import type { ReviewComparisonRead } from '../api/types';
+import type { ReviewComparisonRead, SentenceEvidence } from '../api/types';
 import { saveExperimentalCoach } from '../experimentalCoach';
 import { AnalysisScreen } from './AnalysisScreen';
 import { makeGameReview, reviewComparison } from './review.test-fixtures';
@@ -17,9 +17,13 @@ async function reviewTool(name: string) {
 const busy = () => new ApiRequestError('Analysis capacity is busy; try again shortly', 503);
 
 function withLesson(source_fen: string): ReviewComparisonRead {
+  const line = (text: string, moves: string[], detail: string, premises: SentenceEvidence[] = []): SentenceEvidence =>
+    ({ kind: 'line', text, detail, origin_fen: source_fen, moves, squares: [], premises });
   return { ...reviewComparison(source_fen), lesson: [
-    { kind: 'line', text: 'After Bc4, the opponent gets a knight in the centre (c6).', detail: 'Bc4 Nc6', origin_fen: source_fen, moves: ['f1c4', 'b8c6'], squares: [], premises: [] },
-    { kind: 'fact', text: 'Cost: 0.8 pawns.', detail: 'Nf3 +0.5, Bc4 -0.3; 300,000 positions searched for each', origin_fen: source_fen, moves: [], squares: [], premises: [] },
+    line('After Bc4, Black has a knight in the centre on c6.', ['f1c4', 'b8c6'], 'Bc4 Nc6'),
+    { kind: 'advice', text: 'From there it reaches both sides of the board.', detail: null, origin_fen: null, moves: [], squares: [], premises: [] },
+    line('You could have played Nf3 or d4.', ['g1f3'], 'Nf3', [line('Nf3', ['g1f3'], 'Nf3'), line('d4', ['d2d4'], 'd4')]),
+    line('Nf3 was best: it takes that away.', ['g1f3'], 'Nf3'),
   ] };
 }
 
@@ -60,16 +64,23 @@ describe('the experimental coach in a game review', () => {
     expect(coach.getByRole('status')).toHaveTextContent('Looking for the reason…');
 
     await act(async () => answer(lesson));
-    expect(coach.getByText('After Bc4, the opponent gets a knight in the centre (c6).')).toBeVisible();
+    expect(coach.getByText('After Bc4, Black has a knight in the centre on c6.')).toBeVisible();
     expect(screen.getByText('The bishop aims at f7.')).toBeVisible();
     // The moves behind the sentence show on the review board.
     fireEvent.click(coach.getAllByRole('button', { name: 'Show on the board' })[0]);
     expect(coach.getByText('Bc4 Nc6')).toBeVisible();
     expect(coach.getByRole('group', { name: 'Example: Evidence: Experimental coach' })).toBeVisible();
+    // The rest is one click away, and every move it offers plays on the board.
+    expect(coach.getByText('You could have played Nf3 or d4.')).not.toBeVisible();
+    fireEvent.click(coach.getByText('Why, and what was better'));
+    expect(coach.getByText('From there it reaches both sides of the board.')).toBeVisible();
+    fireEvent.click(coach.getAllByRole('button', { name: 'Show on the board' })[0]);
+    fireEvent.click(coach.getByRole('button', { name: 'd4' }));
+    expect(coach.getByRole('button', { name: 'd4' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('leaves the plain lines when it has nothing to add', async () => {
-    answers(() => Promise.resolve({ ...lesson, lesson: [] }));
+    answers(() => Promise.resolve({ ...lesson, lesson: null }));
     render(<AnalysisScreen gameId="game-1" initialPly={3} />);
     await reviewTool('Explain my move');
     expect(await screen.findByRole('group', { name: 'You played' })).toBeVisible();
@@ -87,7 +98,7 @@ describe('the experimental coach in a game review', () => {
     const again = await coach.findByRole('button', { name: 'Try again' });
     expect(explain.mock.calls.filter(call => call[2])).toHaveLength(1 + BUSY_RETRY_DELAYS_MS.length);
     fireEvent.click(again);
-    expect(await coach.findByText('Cost: 0.8 pawns.')).toBeVisible();
+    expect(await coach.findByText('After Bc4, Black has a knight in the centre on c6.')).toBeVisible();
   });
 
   it('says at once that the computer is too slow, without asking again by itself', async () => {

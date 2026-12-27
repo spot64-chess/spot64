@@ -5,6 +5,7 @@ import threading
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -21,7 +22,10 @@ from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.games.models import Game
 from spot64.explanations.motifs import search
 from spot64.explanations.motifs.lesson import Line, Lines, explain_move
+from spot64.providers.stockfish.adapter import StockfishConfig
+from spot64.providers.stockfish.pool import PooledStockfishAdapter
 from tests.integration.test_game_review import _stage
+from tests.support.engines import fake_uci_launcher
 
 PLAYER = "coach-player"
 FEN = "r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
@@ -71,9 +75,9 @@ def test_the_same_mistake_gets_the_same_lesson_and_nothing_is_saved(
     assert first.status_code == 200, first.text
     assert first.json() == second.json()
     lesson = first.json()["lesson"]
-    assert lesson
+    assert lesson[0]["moves"]
     for sentence in lesson:
-        assert sentence["origin_fen"] == FEN and sentence["detail"]
+        assert sentence["moves"] or sentence["kind"] == "advice"
         board = chess.Board(FEN)
         for uci in sentence["moves"]:
             board.push(board.parse_uci(uci))
@@ -171,3 +175,20 @@ def test_the_next_mistake_takes_the_engine_from_the_last_one(
     assert third.status_code == 200, third.text
     assert calls == 2
     assert not app.state.coach_lesson_calls.running(PLAYER)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("most_lines", "offered"), [(None, 0), ("1", 0), ("2", 2), ("500", 3)])
+async def test_a_lesson_offers_as_many_moves_as_the_engine_can_search(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, most_lines: str | None, offered: int
+) -> None:
+    if most_lines is not None:
+        monkeypatch.setenv("FAKE_UCI_MULTIPV", "1")
+        monkeypatch.setenv("FAKE_UCI_MULTIPV_MAX", most_lines)
+    launcher, _ = fake_uci_launcher(tmp_path, monkeypatch)
+    engine = PooledStockfishAdapter(StockfishConfig(binary_path=str(launcher)))
+    try:
+        choices = await search.fresh_choices(engine)(chess.Board(FEN), 100)
+        assert len(choices) == offered
+    finally:
+        await engine.quit()

@@ -56,6 +56,10 @@ class AnalysisLineLimitError(EngineCapabilityError):
         )
 
 
+class SingleLineEngineError(EngineCapabilityError):
+    """The engine can't search for more than its best line."""
+
+
 class UnsupportedVariantError(EngineCapabilityError):
     """The engine does not declare the position's chess variant."""
 

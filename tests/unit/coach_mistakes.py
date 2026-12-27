@@ -1,0 +1,23 @@
+"""The recorded mistakes of the coach's tuning set, for its tests."""
+
+from pathlib import Path
+from typing import Any
+
+import chess
+
+from benchmarks.coach_faults.stored import lines_from, read
+from spot64.explanations.motifs.lesson import Lesson, explain_move
+
+MISTAKES = read(Path(__file__).resolve().parents[2] / "benchmarks/coach_faults/tuning.json")
+
+
+def explain(entry: dict[str, Any]) -> Lesson:
+    return explain_move(
+        chess.Board(entry["fen"]),
+        chess.Move.from_uci(entry["move"]),
+        lines_from(entry["300000"]),
+    )
+
+
+def lesson_of(game: str) -> Lesson:
+    return explain(next(entry for entry in MISTAKES if entry["site"].endswith(game)))

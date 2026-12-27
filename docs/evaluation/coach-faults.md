@@ -36,32 +36,32 @@ Run `uv run python -m benchmarks.coach_faults.count tuning`. It starts no engine
 
 ### Tuning
 
-| Fault | At the start | Material over the whole line | What the boards show | The better move's own squares | One reason, in a stated order |
-|---|---:|---:|---:|---:|---:|
-| gets: was there before | 41 of 98 | 32 of 81 | 0 of 51 | 0 of 51 | 0 of 35 |
-| keeps: wasn't there before | 42 of 80 | 35 of 68 | 0 of 18 | 0 of 13 | 0 of 1 |
-| gone two half-moves later | 10 of 178 | 10 of 149 | 0 of 128 | 0 of 128 | 0 of 76 |
-| there after the other move too | 41 of 178 | 33 of 149 | 0 of 128 | 0 of 128 | 0 of 76 |
-| first place was a tie | 95 of 178 | 78 of 149 | 60 of 128 | 58 of 128 | 0 of 76 |
-| changes at 1 million | 64 of 228 | 59 of 228 | 54 of 228 | 53 of 228 | 43 of 228 |
+| Fault | At the start | Material over the whole line | What the boards show | The better move's own squares | One reason, in a stated order | Threats that go on winning |
+|---|---:|---:|---:|---:|---:|---:|
+| gets: was there before | 41 of 98 | 32 of 81 | 0 of 51 | 0 of 51 | 0 of 35 | 0 of 32 |
+| keeps: wasn't there before | 42 of 80 | 35 of 68 | 0 of 18 | 0 of 13 | 0 of 1 | 0 of 1 |
+| gone two half-moves later | 10 of 178 | 10 of 149 | 0 of 128 | 0 of 128 | 0 of 76 | 0 of 71 |
+| there after the other move too | 41 of 178 | 33 of 149 | 0 of 128 | 0 of 128 | 0 of 76 | 0 of 71 |
+| first place was a tie | 95 of 178 | 78 of 149 | 60 of 128 | 58 of 128 | 0 of 76 | 0 of 71 |
+| changes at 1 million | 64 of 228 | 59 of 228 | 54 of 228 | 53 of 228 | 43 of 228 | 41 of 228 |
 
 ### Check
 
-| Fault | At the start | Material over the whole line | What the boards show | The better move's own squares | One reason, in a stated order |
-|---|---:|---:|---:|---:|---:|
-| gets: was there before | 36 of 93 | 29 of 68 | 0 of 40 | 0 of 40 | 0 of 28 |
-| keeps: wasn't there before | 42 of 90 | 33 of 65 | 0 of 22 | 0 of 17 | 0 of 3 |
-| gone two half-moves later | 11 of 183 | 7 of 133 | 0 of 113 | 0 of 113 | 0 of 65 |
-| there after the other move too | 39 of 183 | 29 of 133 | 0 of 113 | 0 of 113 | 0 of 65 |
-| first place was a tie | 97 of 183 | 67 of 133 | 51 of 113 | 46 of 113 | 0 of 65 |
-| changes at 1 million | 52 of 198 | 52 of 198 | 51 of 198 | 53 of 198 | 45 of 198 |
+| Fault | At the start | Material over the whole line | What the boards show | The better move's own squares | One reason, in a stated order | Threats that go on winning |
+|---|---:|---:|---:|---:|---:|---:|
+| gets: was there before | 36 of 93 | 29 of 68 | 0 of 40 | 0 of 40 | 0 of 28 | 0 of 26 |
+| keeps: wasn't there before | 42 of 90 | 33 of 65 | 0 of 22 | 0 of 17 | 0 of 3 | 0 of 3 |
+| gone two half-moves later | 11 of 183 | 7 of 133 | 0 of 113 | 0 of 113 | 0 of 65 | 0 of 63 |
+| there after the other move too | 39 of 183 | 29 of 133 | 0 of 113 | 0 of 113 | 0 of 65 | 0 of 63 |
+| first place was a tie | 97 of 183 | 67 of 133 | 51 of 113 | 46 of 113 | 0 of 65 | 0 of 63 |
+| changes at 1 million | 52 of 198 | 52 of 198 | 51 of 198 | 53 of 198 | 45 of 198 | 44 of 198 |
 
 | | Tuning | Check |
 |---|---:|---:|
 | Lessons with a positional reason at the start | 110 of 228 | 110 of 198 |
 | The same, material over the whole line | 89 of 228 | 81 of 198 |
 
-On the 88 earlier mistakes, 65 lessons were the same at 1 million at the start, 70 with material over the whole line, 70 after the change of words, 70 with the better move judged by its own squares, and 75 with one reason in a stated order.
+On the 88 earlier mistakes, 65 lessons were the same at 1 million at the start, 70 with material over the whole line, 70 after the change of words, 70 with the better move judged by its own squares, 75 with one reason in a stated order, and 77 with threats that go on winning.
 
 ## Changes
 
@@ -81,3 +81,5 @@ The check set was counted twice for this change. A review found that last fault 
 4. the motif that is rarest on [699 positions from real games](../../src/spot64/explanations/motifs/commonness.py).
 
 The order was chosen for what it means: most of the other orders tried on the tuning set gave nearly the same counts.
+
+**Threats that go on winning.** The coach left out a threat that wins a piece at once if the same line wins more later. It now names what the next move wins, as long as the line gives nothing back. On these sets it found eight more threats and lost none.

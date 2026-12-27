@@ -12,11 +12,14 @@ from dataclasses import replace
 
 import chess
 
+from spot64.chess.analysis.models import EngineLine
 from spot64.explanations.motifs.lesson import Lesson, Line, Lines, explain_move, threat_board
+from spot64.providers.engine.uci import AnalysisLineLimitError, SingleLineEngineError
 from spot64.providers.stockfish.pool import EnginePoolManager, PooledStockfishAdapter
 
 NODES = 300_000  # before and after the move; a threat gets a third of it
 LINE_LENGTH = 10  # half-moves
+CHOICES = 3  # moves that a lesson offers, the best one included
 # Wall deadline for one lesson. Reaching it is an error, never a shorter search.
 DEADLINE_S = 60.0
 
@@ -26,6 +29,8 @@ class LessonTooSlowError(Exception):
 
 
 type Search = Callable[[chess.Board, int], Awaitable[Line]]
+# The first few moves of one search, best first.
+type Choices = Callable[[chess.Board, int], Awaitable[tuple[Line, ...]]]
 
 
 async def _line(search: Search, board: chess.Board, nodes: int) -> Line:
@@ -69,16 +74,42 @@ async def search_lines(search: Search, board: chess.Board, played: chess.Move, n
     )
 
 
+def _read(line: EngineLine) -> Line:
+    moves = tuple(chess.Move.from_uci(uci) for uci in line.pv)
+    return Line(moves, cp=line.score_cp, mate=line.score_mate)
+
+
 def fresh_search(engine: PooledStockfishAdapter) -> Search:
     """Each search starts a new game, so nothing from the one before it can change it."""
 
     async def search(board: chess.Board, nodes: int) -> Line:
         await engine.reset()
         (found, *_) = (await engine.analyze_position(board, nodes=nodes)).lines()
-        moves = tuple(chess.Move.from_uci(uci) for uci in found.pv)
-        return Line(moves, cp=found.score_cp, mate=found.score_mate)
+        return _read(found)
 
     return search
+
+
+def fresh_choices(engine: PooledStockfishAdapter) -> Choices:
+    """As many of the first moves as the engine can search, up to ``CHOICES``.
+
+    An engine that gives one line has no choices, and the lesson offers only the best move.
+    """
+
+    async def several(board: chess.Board, nodes: int, count: int) -> tuple[Line, ...]:
+        await engine.reset()
+        found = await engine.analyze_position(board, nodes=nodes, multipv=count)
+        return tuple(_read(line) for line in found.lines())
+
+    async def choices(board: chess.Board, nodes: int) -> tuple[Line, ...]:
+        try:
+            return await several(board, nodes, CHOICES)
+        except AnalysisLineLimitError as limit:
+            return await several(board, nodes, limit.maximum) if limit.maximum > 1 else ()
+        except SingleLineEngineError:
+            return ()
+
+    return choices
 
 
 async def coach_lesson(manager: EnginePoolManager, fen: str, played: chess.Move) -> Lesson:
@@ -90,6 +121,7 @@ async def coach_lesson(manager: EnginePoolManager, fen: str, played: chess.Move)
         async with manager.on_demand_engine(deadline) as engine:
             searching = True
             lines = await search_lines(fresh_search(engine), board, played, NODES)
+            lines = replace(lines, choices=await fresh_choices(engine)(board, NODES))
     except TimeoutError:
         if searching:
             raise LessonTooSlowError from None

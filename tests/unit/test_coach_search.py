@@ -63,7 +63,7 @@ async def test_a_move_that_ends_the_game_is_not_searched() -> None:
 
     lines = await search_lines(search, board, mate, 300)
     assert searched == [board.fen()]
-    assert explain_move(board, mate, lines).text == "Qh4# is the best move."
+    assert explain_move(board, mate, lines).kind == "fine"
 
 
 async def test_an_engine_without_a_move_is_an_error() -> None:
