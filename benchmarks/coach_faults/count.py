@@ -63,10 +63,10 @@ def count(entries: list[dict[str, Any]]) -> Counter[str]:
         if lesson.kind != "positional":
             continue
         halves = (
-            ("gets", lesson.given, not root.turn, (played, *lines.reply.moves)),
-            ("keeps", lesson.lost, root.turn, lines.best.moves),
+            ("gets", lesson.given, not root.turn, (played, *lines.reply.moves), lines.best.moves),
+            ("keeps", lesson.lost, root.turn, lines.best.moves, (played, *lines.reply.moves)),
         )
-        for half, motifs, side, moves in halves:
+        for half, motifs, side, moves, other in halves:
             if not motifs:
                 continue
             first = motifs[0]
@@ -81,6 +81,9 @@ def count(entries: list[dict[str, Any]]) -> Counter[str]:
             found["gone two half-moves later"] += not _on_board(
                 _after(root, moves[: PLIES + 2]), side, first
             )
+            found["there after the other move too"] += _on_board(
+                _after(root, other[:PLIES]), side, first
+            )
             found["first place was a tie"] += len(motifs) > 1 and motifs[1].rank == first.rank
     return found
 
@@ -89,6 +92,7 @@ FAULTS = (
     ("gets: was there before", "gets"),
     ("keeps: wasn't there before", "keeps"),
     ("gone two half-moves later", "reasons"),
+    ("there after the other move too", "reasons"),
     ("first place was a tie", "reasons"),
     ("changes at 1 million", "mistakes"),
 )
