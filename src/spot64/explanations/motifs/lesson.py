@@ -66,7 +66,8 @@ class Line:
     def win(self) -> float:
         """The chance to win for the side to move, from 0 to 1."""
         win = win_probability({"score_cp": self.cp, "score_mate": self.mate})
-        assert win is not None  # `score` refuses a line without a score
+        if win is None:
+            raise ValueError("An engine line needs a score")
         return win
 
 

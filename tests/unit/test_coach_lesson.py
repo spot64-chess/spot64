@@ -123,6 +123,8 @@ def test_only_a_real_drop_in_the_chance_to_win_is_a_mistake() -> None:
 def test_a_line_without_a_score_is_refused() -> None:
     with pytest.raises(ValueError, match="needs a score"):
         _ = Line(()).score
+    with pytest.raises(ValueError, match="needs a score"):
+        _ = Line(()).win
 
 
 def test_the_sets_hold_no_mate_that_a_lesson_would_miss() -> None:
