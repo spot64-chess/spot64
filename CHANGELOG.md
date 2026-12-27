@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- The experimental coach notices when the better move attacks a protected piece with a cheaper one, such as a pawn that attacks a knight. Before, it named something vague instead, such as more space.
 - For contributors, the rules of the blind test that decides whether the experimental coach becomes the coach for everyone, with the tool that makes the judge's sheet and scores it ([blind test](docs/evaluation/coach-blind-test.md)).
 - **Settings → Board → Tone of the coach** makes the experimental coach serious, cheerful, dramatic or simple enough for a child. It needs no language model, and only the words change.
 - A lesson of the experimental coach shows one sentence first. **Why, and what was better** opens the reason, up to three moves you could have played and the best one, and every move plays on the board. The words are new, and a lesson names a fork, a pin or a skewer when it wins the piece. It also finds more of the threats you missed.
