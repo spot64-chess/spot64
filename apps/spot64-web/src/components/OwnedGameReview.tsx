@@ -366,7 +366,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     name={shownMoment.lesson.diagnosis ? skillLabel(shownMoment.lesson.diagnosis.primary, review!.skill_names) : undefined} provisional={shownMoment.provisional}
     onCompare={!retry && showsGame ? () => { compare(); if (engine.evaluation.state !== 'off') engine.toggle(); } : undefined} />;
 
-  return <div className="analysis-screen owned-game-review working-screen" data-retrying={retry !== null || undefined} onKeyDown={event => {
+  return <div className="analysis-screen owned-game-review working-screen" data-retrying={retry !== null || undefined}
+    data-lesson-arrow={(preview?.auto && preview.id === selected) || undefined} onKeyDown={event => {
     // A dialog over the retry closes itself.
     if (event.key === 'Escape' && !event.defaultPrevented && retry && !(event.target as Element).closest('dialog')) { event.preventDefault(); closeRetry(); }
   }}>
