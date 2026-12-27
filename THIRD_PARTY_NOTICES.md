@@ -338,7 +338,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **License**: CC0 (public-domain dedication).
 - **Source**: https://database.lichess.org/standard/lichess_db_standard_rated_2013-02.pgn.zst
 - **Published checksum**: `c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86`, from https://database.lichess.org/standard/sha256sums.txt; the downloaded file was verified against it.
-- **Usage**: `benchmarks/coach_faults/` holds one position from each of 338 games, with the address of the game and engine lines, but no player names.
+- **Usage**: `benchmarks/coach_faults/` holds one position from each of 338 games and `tests/fixtures/coach/checked_lessons.json` one from each of 3 more, with the address of the game and engine lines, but no player names.
 
 ## Lichess puzzle database
 - **License**: CC0-1.0 (public-domain dedication).
