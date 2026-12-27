@@ -112,3 +112,9 @@ def test_the_key_and_the_answers_belong_together(tmp_path: Path, items: list[Ite
     (tmp_path / "test/key.json").write_text(json.dumps(key), encoding="utf-8")
     with pytest.raises(AnswerError, match="changed"):
         read_key(tmp_path / "test")
+
+    (tmp_path / "test/key.json").write_text('{"protocol": 1', encoding="utf-8")
+    with pytest.raises(AnswerError, match="not a complete key"):
+        read_key(tmp_path / "test")
+    with pytest.raises(AnswerError, match="missing"):
+        read_key(tmp_path / "nothing")

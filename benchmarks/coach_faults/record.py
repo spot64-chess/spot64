@@ -67,13 +67,18 @@ def rule(skip: int, positional: int | None) -> dict[str, Any]:
     }
 
 
-def provenance(archive: Path, identity: dict[str, Any], chosen: dict[str, Any]) -> dict[str, Any]:
+def provenance(
+    archive: Path,
+    identity: dict[str, Any],
+    chosen: dict[str, Any],
+    script: Path = Path(__file__),
+) -> dict[str, Any]:
     if _git("status", "--porcelain", "--", "src", "benchmarks"):
         raise SystemExit("src or benchmarks has uncommitted changes; record from a clean tree")
     options = identity.get("options") or {}
     return {
         "commit": _git("rev-parse", "HEAD"),
-        "script_sha256": _file_sha256(Path(__file__)),
+        "script_sha256": _file_sha256(script),
         "archive": {"name": archive.name, "sha256": _file_sha256(archive)},
         "rule": chosen,
         "rule_sha256": config_sha256(chosen),
