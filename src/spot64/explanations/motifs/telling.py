@@ -6,12 +6,12 @@ from dataclasses import dataclass
 import chess
 
 from spot64.explanations.motifs.lesson import DECIDED, PLIES, Lesson, describe
-from spot64.explanations.motifs.lines import FORCED_MATE, MATE
+from spot64.explanations.motifs.lines import FORCED_MATE, MATE, after
 from spot64.explanations.motifs.material import material
-from spot64.explanations.motifs.threats import Threat
+from spot64.explanations.motifs.plain import at, deed, effect, mate_words, move_words
 from spot64.explanations.motifs.wording import LESSON, TACTICS, Tone, fill, listed
 
-AT_ONCE = 4  # half-moves within which the reply itself wins the material
+type Target = tuple[chess.PieceType, chess.Square] | None
 
 
 @dataclass(frozen=True)
@@ -41,10 +41,64 @@ class Telling:
         return " ".join(sentence.text for sentence in self.sentences)
 
 
-def _threatens(threat: Threat) -> str:
-    if threat.mate:
-        return "mate" if threat.mate == 1 else f"mate in {threat.mate}"
-    return f"to get {threat.won}" if threat.won == "a new queen" else f"to win {threat.won}"
+def _runs(root: chess.Board, line: Sequence[chess.Move], target: Target) -> bool:
+    """Whether the attacked piece leaves with the last move of this line, without a capture."""
+    if target is None or not line or line[-1].from_square != target[1]:
+        return False
+    return not after(root, line[:-1]).is_capture(line[-1])
+
+
+def _win(material: str) -> tuple[str, str]:
+    """What a side does, and what it could have done."""
+    if material == "a new queen":
+        return "get a new queen", "got a new queen"
+    return f"win {material}", f"won {material}"
+
+
+def _mate(moves: int, king: str) -> tuple[str, str]:
+    if moves == 1:
+        return f"checkmate {king} at once", f"checkmated {king} at once"
+    return f"force checkmate{mate_words(moves)}", f"forced checkmate{mate_words(moves)}"
+
+
+def _attacks(board: chess.Board, side: chess.Color) -> set[tuple[chess.Square, chess.Square]]:
+    foe = board.occupied_co[not side]
+    return {
+        (square, target)
+        for square in chess.SquareSet(board.occupied_co[side])
+        for target in board.attacks(square) & foe
+    }
+
+
+def _played_does(lesson: Lesson) -> str:
+    """What the played move does, when it threatens nothing."""
+    root, board = lesson.root, after(lesson.root, (lesson.played,))
+    if board.is_check():
+        return "gave check"
+    # Another piece can attack something too, once the move has opened its line.
+    attacks = _attacks(board, root.turn) - _attacks(root, root.turn)
+    return "made no threat" if attacks or root.is_capture(lesson.played) else "attacked nothing"
+
+
+def _tactic(lesson: Lesson, line: Sequence[chess.Move], winner: chess.Color) -> list[Sentence]:
+    """The first tactic that fits, with the piece that falls to it."""
+    named = {tactic.number: tactic.squares.split() for tactic in lesson.tactics}
+    number = next((number for number in TACTICS if number in named), None)
+    if number is None:
+        return []
+    board, victim = lesson.root.copy(), "piece"
+    stood: dict[chess.Square, chess.Square] = {}
+    for move in line:
+        if board.turn != winner:
+            stood[move.to_square] = stood.pop(move.from_square, move.from_square)
+        elif board.is_capture(move) and (piece := board.piece_type_at(move.to_square)):
+            square = stood.get(move.to_square, move.to_square)
+            # A pawn is taken on the way; the tactic is about a piece.
+            if piece != chess.PAWN and chess.square_name(square) in named[number]:
+                victim = at(piece, square)
+                break
+        board.push(move)
+    return [Sentence(fill(TACTICS[number], {"victim": victim}))]
 
 
 def tell(lesson: Lesson, tone: Tone = "serious") -> Telling:
@@ -52,87 +106,89 @@ def tell(lesson: Lesson, tone: Tone = "serious") -> Telling:
     words = LESSON[tone]
     root, you = lesson.root, lesson.root.turn
     best_line, played_line = lesson.best_line, lesson.played_line
-    after = root.copy()
-    after.push(lesson.played)
-    facts = {
-        "played": root.san(lesson.played),
-        "best": root.san(lesson.best),
-        "Foe": chess.COLOR_NAMES[not you].capitalize(),
-        "threat": _threatens(lesson.threat) if lesson.threat else "",
-    }
+    foe = chess.COLOR_NAMES[not you].capitalize()
+    best = move_words(root, lesson.best, you)
+    facts = {"Foe": foe, "best": best, "Best": best[0].upper() + best[1:]}
     if len(played_line) > 1:
-        facts["reply"] = after.san(played_line[1])
+        facts["reply"] = move_words(after(root, played_line[:1]), played_line[1], you)
 
     def say(key: str, moves: Sequence[chess.Move], **more: str) -> Sentence:
         return Sentence(fill(words[key], facts | more), tuple(moves))
 
-    if lesson.kind == "fine":
-        if lesson.played == lesson.best or after.is_checkmate():
-            key = "best move"
-        elif lesson.win_best < DECIDED:
-            key = "lost anyway"
-        else:
-            key = "good move" if lesson.win_played <= 1 - DECIDED else "won anyway"
-        return Telling(say(key, played_line[:1]), ())
+    def doing(key: str, moves: Sequence[chess.Move], deeds: tuple[str, str]) -> Sentence:
+        return say(key, moves, do=deeds[0], done=deeds[1])
 
-    why: list[Sentence] = []
-    found = {tactic.number for tactic in lesson.tactics}
-    tactic = next((number for number in TACTICS if number in found), None)
+    if lesson.kind == "fine":
+        if lesson.played == lesson.best or after(root, played_line[:1]).is_checkmate():
+            return Telling(say("best move", played_line[:1]), ())
+        if lesson.win_best < DECIDED or lesson.win_played > 1 - DECIDED:
+            lost = lesson.win_best < DECIDED
+            return Telling(say("lost anyway" if lost else "won anyway", played_line[:1]), ())
+        return Telling(say("good move", played_line[:1]), (say("little better", best_line[:1]),))
+
+    more: list[Sentence] = []
+    better = say("better", best_line)
     if lesson.kind == "tactical" and lesson.score_played <= -FORCED_MATE:
         n = MATE + lesson.score_played
         mated = played_line[: 2 * n]
-        happened = say("mated at once" if n == 1 else "mated", mated, n=str(n))
-        best = say("best: no mate" if lesson.score_best > -FORCED_MATE else "best", best_line[:1])
+        happened = doing("lets", mated, _mate(n, "you"))
+        more += [say("reply mates" if n == 1 else "first reply", played_line[:2]), better]
+    elif lesson.left and lesson.left.target:
+        happened = say("left", played_line[:2], piece=at(*lesson.left.target))
+        more += [say("reply", played_line[:2]), better]
     elif lesson.kind == "tactical":
-        won = material(root, played_line, not you)
-        soon = "loses" if len(lesson.lost) <= AT_ONCE else "loses later"
-        key = "loses to a queen" if won == "a new queen" else soon
-        happened = say(key, lesson.lost, material=won)
-        best = say("best: avoids", best_line)
-        if tactic:
-            why.append(Sentence(TACTICS[tactic]))
+        happened = doing("lets", lesson.lost, _win(material(root, played_line, not you)))
+        more.append(say("reply" if len(lesson.lost) == PLIES else "first reply", played_line[:2]))
+        more += [*_tactic(lesson, lesson.lost, not you), better]
     elif lesson.kind == "missed tactic" and lesson.score_best >= FORCED_MATE:
         n = MATE - lesson.score_best
         mating = best_line[: 2 * n - 1]
-        happened = say("missed mate at once" if n == 1 else "missed mate", mating, n=str(n))
-        best = say("best: mate", mating)
+        happened = doing("could", mating, _mate(n, foe))
+        more.append(say("best mates" if n == 1 else "best", mating))
     elif lesson.kind == "missed tactic":
-        won = material(root, best_line, you)
-        queen = won == "a new queen"
-        happened = say("missed a queen" if queen else "missed", lesson.won, material=won)
-        best = say("best", lesson.won)
-        if tactic:
-            why.append(Sentence(TACTICS[tactic]))
-    elif lesson.left and lesson.left.target:
-        piece, square = lesson.left.target
-        where = f"{chess.piece_name(piece)} on {chess.square_name(square)}"
-        happened = say("left", played_line[:2], piece=where)
-        best = say("best: avoids", best_line[:1])
+        happened = doing("could", lesson.won, _win(material(root, best_line, you)))
+        more += [say("best", lesson.won), *_tactic(lesson, lesson.won, you)]
     elif lesson.threat:
-        happened = say("missed a threat", best_line[:1])
-        best = say("best: threatens", best_line[:1])
+        runs = _runs(root, best_line[:2], lesson.threat.target)
+        shown = best_line[: 2 if runs else 1]
+        happened = doing("could", shown, deed(lesson.threat, lesson.best, runs, you, you))
+        does = effect(lesson.threat, lesson.best, you, you)
+        more.append(say("best threatens", shown, Effect=does))
+        instead = _played_does(lesson)
+        if lesson.answer:
+            runs = _runs(root, played_line[:3], lesson.answer.target)
+            deeds = deed(lesson.answer, played_line[1], runs, not you, you)
+            shown = played_line[: 3 if runs else 2]
+            more.append(say("contrast lets", shown, does=instead, do=deeds[0]))
+        else:
+            more.append(say("contrast", played_line[:1], does=instead))
     elif lesson.answer:
-        happened = say("lets threaten", played_line[:2], answer=_threatens(lesson.answer))
-        best = say("best: avoids", best_line[:2])
+        runs = _runs(root, played_line[:3], lesson.answer.target)
+        shown = played_line[: 3 if runs else 2]
+        happened = doing("lets", shown, deed(lesson.answer, played_line[1], runs, not you, you))
+        does = effect(lesson.answer, played_line[1], not you, you)
+        more += [say("reply threatens", shown, Effect=does), better]
     elif lesson.reasons:
         reason = lesson.reasons[0]
         proof = (best_line if reason.yours else played_line)[:PLIES]
         idea, matters = describe(root, proof, reason)
         if reason.yours:
-            key, close = (
-                ("gives up", "best: keeps") if reason.before else ("missed idea", "best: gets")
-            )
+            key = "gives up" if reason.before else "missed idea"
         else:
-            key, close = "still has" if reason.before else "has", "best: takes away"
+            key = "still has" if reason.before else "has"
         happened = say(key, proof, idea=idea)
-        why.append(Sentence(matters))
-        best = say(close, best_line[:PLIES])
+        more += [Sentence(matters), better]
     else:
         happened = say("no reason", played_line[:1])
-        best = say("best", best_line)
+        more.append(better)
 
     if lesson.others:
-        choices = (best_line, *lesson.others)
-        moves = listed([root.san(line[0]) for line in choices], "or")
-        why.append(Sentence(fill(words["could"], {"moves": moves}), best_line, choices))
-    return Telling(happened, (*why, best))
+        others = [move_words(root, line[0], you) for line in lesson.others]
+        more.append(
+            Sentence(
+                fill(words["also"], {"others": listed(others, "or")}),
+                lesson.others[0],
+                lesson.others if len(lesson.others) > 1 else (),
+            )
+        )
+    return Telling(happened, tuple(more))
