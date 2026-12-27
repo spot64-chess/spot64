@@ -517,7 +517,26 @@ async def test_historical_symlinks_aliases_and_relative_paths_preserve_scores(
     async def forbidden_engine(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("Historical replay launched an engine")
 
+    score_corpus = real_games._score_corpus
+    cached: tuple[tuple[dict[str, Any], bool, bool], dict[str, Score]] | None = None
+
+    async def score_once(
+        corpus: dict[str, Any], *, is_motif_holdout: bool, is_trust_holdout: bool
+    ) -> dict[str, Score]:
+        nonlocal cached
+        inputs = (corpus, is_motif_holdout, is_trust_holdout)
+        # Each path still reads and validates the recording. Only identical
+        # scorer inputs can reuse the result of replaying the detectors.
+        if cached is not None and inputs == cached[0]:
+            return cached[1]
+        scores = await score_corpus(
+            corpus, is_motif_holdout=is_motif_holdout, is_trust_holdout=is_trust_holdout
+        )
+        cached = (inputs, scores)
+        return scores
+
     monkeypatch.setattr(chess.engine, "popen_uci", forbidden_engine)
+    monkeypatch.setattr(real_games, "_score_corpus", score_once)
     source = getattr(real_games, corpus_name)
     expected = await real_games.measure(source)
     backup = tmp_path / "nonstandard-backup.json"

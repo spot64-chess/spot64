@@ -8,10 +8,12 @@ from pathlib import Path
 from shutil import which
 
 import pytest
-from sqlalchemy import Engine
+from sqlalchemy import Engine, delete
+from sqlmodel import Session, col
 
 from spot64.lesson_packs.course import licence_for
 from spot64.lesson_packs.explanation_check import explanation_problem
+from spot64.lesson_packs.models import PackLesson
 from spot64.lesson_packs.schema import UnitCoursePackDocument, lesson_positions, parse_pack
 from spot64.lesson_packs.service import verify_pack
 from spot64.providers.stockfish.adapter import StockfishConfig
@@ -90,20 +92,31 @@ def test_every_explanation_holds_on_its_board() -> None:
 
 
 @pytest.mark.asyncio
-async def test_every_page_passes_the_check_with_real_stockfish(pack_engine: Engine) -> None:
+@pytest.mark.parametrize("chapter_id", [chapter.id for chapter in path().chapters])
+async def test_every_page_passes_the_check_with_real_stockfish(
+    pack_engine: Engine, chapter_id: str
+) -> None:
     config = StockfishConfig()
     if which(config.binary_path) is None:
         pytest.skip("Stockfish is required to check the shipped path")
     pack_id = install(pack_engine, json.loads(PATH_FILE.read_text(encoding="utf-8")))
+    expected = {page.id for chapter, page in path().lessons() if chapter.id == chapter_id}
+    # Parse and install the intact pack so review pages keep their earlier units.
+    # Give each worker only this chapter's rows to verify, without changing their payloads.
+    with Session(pack_engine) as session:
+        session.execute(
+            delete(PackLesson).where(
+                col(PackLesson.pack_id) == pack_id, col(PackLesson.chapter_id) != chapter_id
+            )
+        )
+        session.commit()
     manager = EnginePoolManager(config, interactive_concurrency=1, batch_concurrency=1)
     try:
         await verify_pack(pack_engine, pack_id, manager)
     finally:
         await manager.close()
     assert pack_state(pack_engine, pack_id) == "verified"
-    rejected = {
-        lesson_id: row.reason
-        for lesson_id, row in lessons(pack_engine, pack_id).items()
-        if row.state != "verified"
-    }
+    rows = lessons(pack_engine, pack_id)
+    assert rows.keys() == expected
+    rejected = {key: row.reason for key, row in rows.items() if row.state != "verified"}
     assert rejected == {}

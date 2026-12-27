@@ -173,33 +173,39 @@ async def test_a_picked_move_without_a_deep_search_is_an_error_not_a_miss() -> N
 
 
 @pytest.mark.asyncio
-async def test_the_published_results_and_trusted_types_are_the_recordings() -> None:
+@pytest.mark.parametrize("reference_key", ["reference", "comparison_reference"])
+async def test_the_published_results_and_trusted_types_are_the_recordings(
+    reference_key: str,
+) -> None:
     root = engine_gate.DIRECTORY.parents[2]
     page = (root / "docs/evaluation/engine-gate.md").read_text(encoding="utf-8")
     published = page[page.index("## Results") :]
     protocol = engine_gate.load_protocol()
     recordings = engine_gate.load()
-    diagnoses = []
-    for reference in (protocol["reference"], protocol["comparison_reference"]):
-        for engine in protocol["engines"]:
-            result = await engine_gate.measure(recordings, engine, reference, protocol)
-            assert "\n".join(engine_gate.score_rows(result.scores)) in published
-            diagnoses.append(result.diagnoses)
-            if engine == reference == "stockfish-18":
-                figures = result.scores | result.hidden
-            if reference == protocol["reference"]:
-                assert "\n".join(engine_gate.score_rows(result.hidden)) in published
-                assert not any(score.trusted for score in result.hidden.values())
-                name = protocol["engines"][engine]["engine_name"]
-                [passed] = [
-                    codes for row, codes in PASSED_ON.items() if f"{name} ".startswith(f"{row} ")
-                ]
-                assert passed == {code for code, score in result.scores.items() if score.trusted}
-    stockfish, caissa = diagnoses[:2]
-    assert (
-        f"Stockfish 18 made {len(stockfish):,} diagnoses and Caissa 2.0 made {len(caissa):,}, "
-        f"and {len(stockfish & caissa)} are the same type on the same move."
-    ) in published
+    reference = protocol[reference_key]
+    results = {}
+    for engine in protocol["engines"]:
+        result = await engine_gate.measure(recordings, engine, reference, protocol)
+        assert "\n".join(engine_gate.score_rows(result.scores)) in published
+        results[engine] = result
+        if reference == protocol["reference"]:
+            assert "\n".join(engine_gate.score_rows(result.hidden)) in published
+            assert not any(score.trusted for score in result.hidden.values())
+            name = protocol["engines"][engine]["engine_name"]
+            [passed] = [
+                codes for row, codes in PASSED_ON.items() if f"{name} ".startswith(f"{row} ")
+            ]
+            assert passed == {code for code, score in result.scores.items() if score.trusted}
+    if reference_key == "reference":
+        stockfish, caissa = (results[engine].diagnoses for engine in ENGINES)
+        assert (
+            f"Stockfish 18 made {len(stockfish):,} diagnoses and Caissa 2.0 made {len(caissa):,}, "
+            f"and {len(stockfish & caissa)} are the same type on the same move."
+        ) in published
+    if reference != "stockfish-18":
+        return
+    stockfish_result = results[reference]
+    figures = stockfish_result.scores | stockfish_result.hidden
     # The README quotes three of the figures for the engine new installs use.
     readme = (root / "README.md").read_text(encoding="utf-8")
     for code, sentence in {

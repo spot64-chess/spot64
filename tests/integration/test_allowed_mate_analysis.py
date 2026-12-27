@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from itertools import combinations, permutations, product
+from itertools import combinations, islice, permutations, product
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -1017,9 +1017,13 @@ def test_hint_repair_cannot_rebind_the_original_mate_source(
     assert lesson.verification_analysis_id == other.id
 
 
+_REPLAY_SHARDS = 4
+
+
+@pytest.mark.parametrize("shard", range(_REPLAY_SHARDS))
 @pytest.mark.parametrize("saved_mate", ["widened"], indirect=True)
 def test_saved_replay_checks_the_displayed_summary_and_claim(
-    client: TestClient, db_session: Session, saved_mate: SavedMate
+    client: TestClient, db_session: Session, saved_mate: SavedMate, shard: int
 ) -> None:
     game, lesson, proof, token = saved_mate
     explanation = lesson.lesson_spec["explanation"]
@@ -1340,7 +1344,7 @@ def test_saved_replay_checks_the_displayed_summary_and_claim(
             annotated + commented + stated_results + observations + continuations, (True, False)
         )
     ]
-    for summary, claim, line, supported in (
+    cases = (
         *orders,
         *in_both_fields,
         ("The continuation is 1. e4 e5.", neutral, candidate, False),
@@ -1386,7 +1390,8 @@ def test_saved_replay_checks_the_displayed_summary_and_claim(
         ("White is checkmated after 9 moves.", neutral, candidate, False),
         ("Checkmate immediately.", neutral, candidate, False),
         (neutral, "Checkmate immediately.", candidate, False),
-    ):
+    )
+    for summary, claim, line, supported in islice(cases, shard, None, _REPLAY_SHARDS):
         lesson.lesson_spec = {
             **lesson.lesson_spec,
             "explanation": {

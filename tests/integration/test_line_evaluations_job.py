@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -150,7 +151,7 @@ async def _exit_unnoticed(self: PooledStockfishAdapter) -> None:
 
 
 # A line search on an engine that died unnoticed ends at this deadline.
-LINE_DEADLINE_S = 5.0
+LINE_DEADLINE_S = 0.5
 
 type Fault = Callable[[PooledStockfishAdapter], Awaitable[None]]
 
@@ -203,24 +204,19 @@ async def test_a_failed_line_search_does_not_fail_the_analysis_job(
     scoring = False
     failed: list[str] = []
     original_scoring = jobs.score_verified_lines
-    # The fast, focused and source passes keep the profile's deadline: a
-    # 1,000,000-node MultiPV 4 search can take longer than the line deadline on
-    # a loaded runner. Only the line searches, whose faults are under
-    # test, get the short deadline that ends a search on an engine that died
-    # unnoticed; a healthy LINE_NODES search finishes far inside it.
+    # Only searches on the killed process get a short deadline. Healthy searches
+    # keep the profile's deadline, including during line scoring.
     config = StockfishConfig()
-    production_deadline_s = config.search_deadline_s
-    assert production_deadline_s > LINE_DEADLINE_S
+    assert config.search_deadline_s > LINE_DEADLINE_S
+    short_config = replace(config, search_deadline_s=LINE_DEADLINE_S)
 
     async def flagged(*args: Any, **kwargs: Any) -> int:
         nonlocal scoring
         scoring = True
-        config.search_deadline_s = LINE_DEADLINE_S
         try:
             return await original_scoring(*args, **kwargs)
         finally:
             scoring = False
-            config.search_deadline_s = production_deadline_s
 
     search = PooledStockfishAdapter.analyze_position
 
@@ -229,6 +225,11 @@ async def test_a_failed_line_search_does_not_fail_the_analysis_job(
             failed.append(fen)
             await self.ensure_started()
             await fault(self)
+            original_config, self.config = self.config, short_config
+            try:
+                return await search(self, fen, **limits)
+            finally:
+                self.config = original_config
         return await search(self, fen, **limits)
 
     monkeypatch.setattr(jobs, "score_verified_lines", flagged)
