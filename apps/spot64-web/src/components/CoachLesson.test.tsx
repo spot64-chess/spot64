@@ -94,6 +94,15 @@ describe('the experimental coach in a game review', () => {
     expect(screen.queryByText('1. Better move (g1 to f3)')).not.toBeInTheDocument();
   });
 
+  it('keeps the better move on the board when the explanation is asked for again', async () => {
+    answers(() => Promise.resolve(lesson));
+    render(<AnalysisScreen gameId="game-1" initialPly={3} />);
+    await reviewTool('Explain my move');
+    expect(await screen.findByText('1. Better move (g1 to f3)')).toBeInTheDocument();
+    await reviewTool('Explain my move');
+    expect(screen.getByText('1. Better move (g1 to f3)')).toBeInTheDocument();
+  });
+
   it('leaves the board alone when the player already looks at a line', async () => {
     let answer!: (read: ReviewComparisonRead) => void;
     answers(() => new Promise(resolve => { answer = resolve; }));

@@ -331,7 +331,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     reviewHeading.current?.focus({ preventScroll: true });
   };
   const explainMove = (move: NonNullable<typeof selectedMove>) => {
-    clearExample();
+    // An open lesson stays as it is, and so does its arrow.
+    mistake.stop();
+    if (!preview?.auto) setPreview(null);
     const pending: Detail = { coach: readExperimentalCoach() };
     setDetail(pending);
     void requestMoveExplanation(gameId, move).then(response => {
