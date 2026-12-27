@@ -135,7 +135,13 @@ def tell(lesson: Lesson, tone: Tone = "serious") -> Telling:
         more += [say("reply mates" if n == 1 else "first reply", played_line[:2]), better]
     elif lesson.left and lesson.left.target:
         happened = say("left", played_line[:2], piece=at(*lesson.left.target))
-        more += [say("reply", played_line[:2]), better]
+        more.append(say("reply", played_line[:2]))
+        if lesson.kind == "tactical":
+            loss, piece = material(root, played_line, not you), lesson.left.target[0]
+            # You can win something back for the piece, or lose more after it.
+            if loss != ("the queen" if piece == chess.QUEEN else f"a {chess.piece_name(piece)}"):
+                more.append(doing("lets", lesson.lost, _win(loss)))
+        more.append(better)
     elif lesson.kind == "tactical":
         happened = doing("lets", lesson.lost, _win(material(root, played_line, not you)))
         more.append(say("reply" if len(lesson.lost) == PLIES else "first reply", played_line[:2]))

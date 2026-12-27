@@ -40,19 +40,21 @@ def test_the_moves_of_a_material_lesson_show_the_material() -> None:
     seen = 0
     for entry in MISTAKES:
         lesson = explain(entry)
-        happened = tell(lesson).happened
-        if lesson.kind not in ("tactical", "missed tactic") or "mate" in happened.text:
+        told = tell(lesson)
+        shown = told.happened
+        if lesson.kind not in ("tactical", "missed tactic") or "mate" in shown.text:
             continue
-        if lesson.left:
-            continue
+        if lesson.left:  # the loss comes last, unless the capture alone shows it
+            shows = (lesson.played_line[:2], lesson.lost)
+            shown = [line for line in told.more if line.moves in shows][-1]
         seen += 1
         root = chess.Board(entry["fen"])
         board = root.copy()
-        for move in happened.moves:
+        for move in shown.moves:
             board.push(move)
         change = _balance(board, root.turn) - _balance(root, root.turn)
         lost = lesson.kind == "tactical"
-        assert change <= -1 if lost else change >= 1, (entry["site"], happened.text)
+        assert change <= -1 if lost else change >= 1, (entry["site"], shown.text)
     assert seen > 100
 
 
@@ -302,6 +304,20 @@ def test_a_pawn_can_threaten_to_become_a_knight() -> None:
     told = tell(explain_move(chess.Board(fen), chess.Move.from_uci("a1a2"), lines))
     assert "threatened to win a knight for a pawn" in told.happened.text
     assert "Then your pawn on e7 can become a knight" in told.text
+
+
+@pytest.mark.parametrize(
+    ("game", "loss"),
+    [
+        ("2vajp8xl", "Your move lets Black win a pawn."),  # the knight is won back
+        ("r2cy55jh", "Your move lets White get a new queen."),  # more falls after the bishop
+        ("v0x6pevt", None),  # the bishop is all that falls
+    ],
+)
+def test_a_piece_left_under_attack_comes_with_the_real_loss(game: str, loss: str | None) -> None:
+    told = tell(lesson_of(game))
+    assert "under attack" in told.happened.text
+    assert next((s.text for s in told.more if s.text.startswith("Your move lets")), None) == loss
 
 
 @pytest.mark.parametrize(
