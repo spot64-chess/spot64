@@ -56,6 +56,7 @@ After a fail, the faults are fixed and there is one more test, with new games an
 
 - One judge. Another strong player would answer some of them differently, and there is no second one to compare with.
 - 42 of 60 is 70%, and its 95% interval runs from 57% to 80%.
+- The page shows a lesson only after the judge has written a reason, but it holds all lessons from the start. A judge who looks into the page's source can read them first. The test trusts the judge not to.
 - The players are rated 600 to 1600. It says nothing about stronger players.
 
 ## Running it

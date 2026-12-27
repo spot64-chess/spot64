@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from benchmarks.coach_faults.record import games, mistake, provenance, rule
 from benchmarks.stored import refuse_stored
 from spot64.explanations.motifs.lesson import Lesson, explain_move
-from spot64.explanations.motifs.search import lesson_lines
+from spot64.explanations.motifs.search import NODES, lesson_lines
 from spot64.explanations.motifs.telling import Sentence, tell
 from spot64.providers.engine.config import EngineConfig
 from spot64.providers.stockfish.pool import EnginePool
@@ -52,6 +52,15 @@ class Item(BaseModel):
     move: str
     group: Literal["positional", "material"]
     lesson: list[dict[str, Any]]  # each sentence with its lines, as the sheet shows them
+
+
+class Key(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    protocol: str
+    sample: str
+    provenance: dict[str, Any]
+    items: list[Item]
 
 
 def group_of(lesson: Lesson) -> Literal["positional", "material"] | None:
@@ -136,7 +145,6 @@ def page(items: Sequence[Item]) -> str:
                 "id": found.id,
                 "white": board.turn,
                 "fen": found.fen,
-                "before": board.board_fen(),
                 "after": after.board_fen(),
                 "uci": found.move,
                 "san": board.san(move),
@@ -166,9 +174,15 @@ def write(folder: Path, items: Sequence[Item], header: Mapping[str, Any]) -> Non
 
 
 def read_key(folder: Path) -> list[Item]:
-    key = json.loads((folder / "key.json").read_text(encoding="utf-8"))
-    items = [Item.model_validate(found) for found in key["items"]]
-    if (key["protocol"], key["sample"]) != (REVISION, digest(items)):
+    path = folder / "key.json"
+    try:
+        key = Key.model_validate_json(path.read_bytes())
+    except FileNotFoundError as error:
+        raise AnswerError(f"{path} is missing. `prepare` writes it.") from error
+    except ValidationError as error:
+        raise AnswerError(f"{path}: not a complete key. {error}") from error
+    items = key.items
+    if (key.protocol, key.sample) != (REVISION, digest(items)):
         raise AnswerError("The key was changed after the sheet was made")
     return items
 
@@ -249,7 +263,8 @@ async def prepare(folder: Path, archive: Path, engine: str, jobs: int) -> None:
     try:
         async with pool.acquire() as adapter:
             identity = await adapter.analysis_identity()
-        header = provenance(archive, identity, rule(0, SAMPLE["positional"]))
+        chosen = rule(0, None) | {"nodes": [NODES]} | SAMPLE
+        header = provenance(archive, identity, chosen, Path(__file__))
         write(folder, await draw(pool, games(archive), jobs), header)
     finally:
         await pool.close()

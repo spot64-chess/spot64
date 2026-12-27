@@ -202,6 +202,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors, the key of the experimental coach's blind test records the search, the sample and the program that were really used ([blind test](docs/evaluation/coach-blind-test.md)).
 - **What you know** lists an idea with results only when it has results of its own. Puzzles that cover two ideas at once, such as Passed pawn and Pawn promotion, show how many there are and give neither idea a figure ([user guide](docs/user-guide.md#what-you-know)).
 - Review, Analysis, blunder guard, **Check moves** and the search in **Your games** show the thin bar while you wait, instead of a sentence such as "Checking your moves…".
 - Hints in lessons you already had say what to look for in the same words as new ones, instead of "Look for engine preference with your pawn." The saved lessons don't change.

@@ -183,6 +183,14 @@ def test_the_next_mistake_takes_the_engine_from_the_last_one(
 
 
 @pytest.mark.asyncio
+async def test_an_engine_line_without_a_move_is_not_offered() -> None:
+    lines = [{"score_cp": 130, "pv": ["f3d4"]}, {"score_cp": 40, "pv": []}]
+    engine = AsyncMock(analyze_position=AsyncMock(return_value=EngineAnalysis(raw_result=lines)))
+    choices = await search.fresh_choices(engine)(chess.Board(FEN), 100)
+    assert [line.moves for line in choices] == [(chess.Move.from_uci("f3d4"),)]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(("most_lines", "offered"), [(None, 0), ("1", 0), ("2", 2), ("500", 3)])
 async def test_a_lesson_offers_as_many_moves_as_the_engine_can_search(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, most_lines: str | None, offered: int
