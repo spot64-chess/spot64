@@ -22,10 +22,15 @@ from spot64.explanations.motifs.motif_rules import Hit, View, names
 from spot64.explanations.motifs.tactic_rules import NAMES as TACTICAL
 from spot64.explanations.motifs.tactic_rules import classify
 from spot64.explanations.motifs.wording import listed
+from spot64.learning.tolerance import win_probability
 
 MATE = 10_000
 FORCED_MATE = MATE - 100
-SMALL_COST = 40  # centipawns; a smaller difference is no mistake
+# A move is a mistake when the chance to win drops by this much. Below the review's own limit
+# (`SOUND_MOVE_WIN_PROBABILITY_LOSS`), because the review has already picked the move and the
+# longer search here only takes back what it got wrong.
+MISTAKE = 0.05
+DECIDED = 0.15  # with a smaller chance than this, the game is lost
 PLIES = 2  # compare the boards after the move and the reply
 COUNTED = 10  # half-moves of a line in which material is counted
 SHOWN = 6  # half-moves of a line in which tactics are named
@@ -46,7 +51,7 @@ class Line:
     """An engine line from one board, with its score for the side to move there."""
 
     moves: tuple[chess.Move, ...]
-    cp: int | None = None
+    cp: int | None = None  # in Stockfish's centipawns
     mate: int | None = None  # full moves; 0 or less: the side to move is mated
 
     @property
@@ -56,6 +61,14 @@ class Line:
         if self.cp is None:
             raise ValueError("An engine line needs a score")
         return self.cp
+
+    @property
+    def win(self) -> float:
+        """The chance to win for the side to move, from 0 to 1."""
+        win = win_probability({"score_cp": self.cp, "score_mate": self.mate})
+        if win is None:
+            raise ValueError("An engine line needs a score")
+        return win
 
 
 @dataclass(frozen=True)
@@ -92,7 +105,8 @@ class Lesson:
     kind: Kind
     played: chess.Move
     best: chess.Move
-    cost: int  # centipawns, for the player
+    win_best: float  # the player's chance to win after the best move, from 0 to 1
+    win_played: float
     score_best: int
     score_played: int
     best_line: tuple[chess.Move, ...]
@@ -339,11 +353,14 @@ def _tactics(
 
 def _others(lines: Lines, played: chess.Move) -> tuple[tuple[chess.Move, ...], ...]:
     """The other moves of the first few that are about as good as the best of them."""
-    top = max((line.score for line in lines.choices), default=0)
+    top = max((line.win for line in lines.choices), default=0.0)
+    mates = any(line.score >= FORCED_MATE for line in lines.choices)
     return tuple(
         line.moves
         for line in lines.choices
-        if line.moves[0] not in (played, lines.best.moves[0]) and top - line.score < SMALL_COST
+        if line.moves[0] not in (played, lines.best.moves[0])
+        and top - line.win < MISTAKE
+        and (line.score >= FORCED_MATE or not mates)
     )
 
 
@@ -353,7 +370,8 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
     best_line, played_line = best.moves, (played, *reply.moves)
     is_best = best_line[0] == played
     score_best, score_played = best.score, -reply.score
-    cost = 0 if is_best else score_best - score_played
+    win_best, win_played = best.win, best.win if is_best else 1 - reply.win
+    mate = score_best >= FORCED_MATE > score_played or score_played <= -FORCED_MATE < score_best
     reasons = (
         *(m for m in _own(root, played_line, best_line, player) if not m.yours),
         *(m for m in _own(root, best_line, played_line, player) if m.yours),
@@ -367,7 +385,7 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
     wins = gain_best >= 1 and gain_best > _gain(root, played_line, player, len(won_line))
     kind: Kind
     tactics: tuple[Motif, ...] = ()
-    if cost < SMALL_COST:
+    if is_best or (not mate and win_best - win_played < MISTAKE):
         kind = "fine"
     elif loses or score_played <= -FORCED_MATE:
         kind, tactics = "tactical", _tactics(root, played_line, lost_line, decision=1)
@@ -383,7 +401,8 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
         kind=kind,
         played=played,
         best=best_line[0],
-        cost=cost,
+        win_best=win_best,
+        win_played=win_played,
         score_best=score_best,
         score_played=score_played,
         best_line=best_line,

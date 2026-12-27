@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import chess
 
 from spot64.explanations.motifs.lesson import (
+    DECIDED,
     FORCED_MATE,
     MATE,
     PLIES,
@@ -75,7 +76,12 @@ def tell(lesson: Lesson, tone: Tone = "serious") -> Telling:
         return Sentence(fill(words[key], facts | more), tuple(moves))
 
     if lesson.kind == "fine":
-        key = "best move" if lesson.played == lesson.best else "good move"
+        if lesson.played == lesson.best or after.is_checkmate():
+            key = "best move"
+        elif lesson.win_best < DECIDED:
+            key = "lost anyway"
+        else:
+            key = "good move" if lesson.win_played <= 1 - DECIDED else "won anyway"
         return Telling(say(key, played_line[:1]), ())
 
     why: list[Sentence] = []

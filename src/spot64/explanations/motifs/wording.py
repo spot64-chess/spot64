@@ -349,6 +349,8 @@ LESSON: dict[Tone, dict[str, str]] = {
     "serious": {
         "best move": "{played} is the best move.",
         "good move": "{played} is a good move. {best} is only a little better.",
+        "lost anyway": "{played} changed little: {Foe} was winning already.",
+        "won anyway": "{played} changed little: you are still winning.",
         "mated at once": "After {played}, {reply} is mate.",
         "mated": "After {played}, {Foe} can force mate in {n}, starting with {reply}.",
         "loses": "After {played}, {reply} wins {material}.",
@@ -377,6 +379,8 @@ LESSON: dict[Tone, dict[str, str]] = {
     "cheerful": {
         "best move": "{played} is the best move. Well done!",
         "good move": "{played} is a good move. {best} is just a tiny bit better.",
+        "lost anyway": "Don't worry about {played}: {Foe} was winning already.",
+        "won anyway": "No harm done: after {played} you are still winning.",
         "mated at once": "Watch out: after {played}, {reply} is mate!",
         "mated": "Watch out: after {played}, {Foe} can force mate in {n}, starting with {reply}.",
         "loses": "Oops: after {played}, {reply} wins {material}.",
@@ -405,6 +409,8 @@ LESSON: dict[Tone, dict[str, str]] = {
     "child": {
         "best move": "{played} is the best move. Great!",
         "good move": "{played} is a good move. {best} is a little better.",
+        "lost anyway": "{played} didn't change much. {Foe} was winning already.",
+        "won anyway": "{played} didn't change much. You are still winning.",
         "mated at once": "After {played}, {reply} is checkmate. The game is over.",
         "mated": "After {played}, {Foe} can checkmate you in {n} moves. The first move is {reply}.",
         "loses": "After {played}, {Foe} plays {reply} and wins {material}.",
@@ -435,6 +441,8 @@ LESSON: dict[Tone, dict[str, str]] = {
     "drama": {
         "best move": "{played}! The best move on the board.",
         "good move": "{played} is a good move. Only {best} shines a little brighter.",
+        "lost anyway": "{played} changed nothing: {Foe} was winning already.",
+        "won anyway": "{played} changed nothing: victory is still yours to take.",
         "mated at once": "{played}, and the curtain falls: {reply} is mate.",
         "mated": (
             "{played}, and the king is lost: {Foe} can force mate in {n}, starting with {reply}."

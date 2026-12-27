@@ -3,8 +3,9 @@
 import chess
 import pytest
 
+from spot64.chess.analysis.models import EngineLine
 from spot64.explanations.motifs.lesson import Line, explain_move
-from spot64.explanations.motifs.search import LINE_LENGTH, search_lines
+from spot64.explanations.motifs.search import LINE_LENGTH, _read, search_lines
 
 pytestmark = pytest.mark.anyio
 
@@ -64,6 +65,12 @@ async def test_a_move_that_ends_the_game_is_not_searched() -> None:
     lines = await search_lines(search, board, mate, 300)
     assert searched == [board.fen()]
     assert explain_move(board, mate, lines).kind == "fine"
+
+
+def test_a_score_is_read_on_stockfishs_scale() -> None:
+    """The chance to win is fitted to Stockfish's centipawns, and an engine can count in others."""
+    assert _read(EngineLine(pv=["e2e4"], score_cp=300, score_scale=2.0)).cp == 150
+    assert _read(EngineLine(pv=["e2e4"], score_cp=300)).cp == 300
 
 
 async def test_an_engine_without_a_move_is_an_error() -> None:

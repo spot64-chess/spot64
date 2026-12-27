@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- The experimental coach explains a move only if it lowered your chance to win by at least 5 points. A smaller difference gets "is a good move", or a note that the game was decided already.
 - The experimental coach notices when the better move attacks a protected piece with a cheaper one, such as a pawn that attacks a knight. Before, it named something vague instead, such as more space.
 - For contributors, the rules of the blind test that decides whether the experimental coach becomes the coach for everyone, with the tool that makes the judge's sheet and scores it ([blind test](docs/evaluation/coach-blind-test.md)).
 - **Settings → Board → Tone of the coach** makes the experimental coach serious, cheerful, dramatic or simple enough for a child. It needs no language model, and only the words change.

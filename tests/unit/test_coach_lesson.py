@@ -100,9 +100,31 @@ def test_a_lesson_offers_only_moves_that_are_about_as_good() -> None:
     assert _start().others == ()
 
 
+def test_only_a_real_drop_in_the_chance_to_win_is_a_mistake() -> None:
+    # Ng4 saves the knight and is almost as good as dxe4. Pushing the e pawn gives up more.
+    assert lesson_of("lxd52sl9").kind == "fine"
+    assert lesson_of("hr4bnpwm").kind == "positional"
+
+    def kind(best: Line, reply: Line) -> str:
+        lines = Lines(best, reply, None, None)
+        return explain_move(chess.Board(), chess.Move.from_uci("a2a3"), lines).kind
+
+    best, reply = (chess.Move.from_uci("e2e4"),), (chess.Move.from_uci("e7e5"),)
+    # The same two pawns count in an open game and hardly at all in a won one.
+    assert kind(Line(best, cp=100), Line(reply, cp=100)) != "fine"
+    assert kind(Line(best, cp=1200), Line(reply, cp=-1000)) == "fine"
+    # A mate always gets a lesson, unless both moves lead to one.
+    assert kind(Line(best, mate=2), Line(reply, cp=-1200)) == "missed tactic"
+    assert kind(Line(best, cp=-1200), Line(reply, mate=2)) == "tactical"
+    assert kind(Line(best, mate=2), Line(reply, mate=-4)) == "fine"
+    assert kind(Line(best, mate=-6), Line(reply, mate=2)) == "fine"
+
+
 def test_a_line_without_a_score_is_refused() -> None:
     with pytest.raises(ValueError, match="needs a score"):
         _ = Line(()).score
+    with pytest.raises(ValueError, match="needs a score"):
+        _ = Line(()).win
 
 
 def test_the_sets_hold_no_mate_that_a_lesson_would_miss() -> None:
