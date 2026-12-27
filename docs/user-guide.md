@@ -269,7 +269,7 @@ Use **Pieces in notation** for **Figurines** or **Letters** and **Notation size*
 
 <a id="experimental-coach"></a>
 
-**Experimental coach** is off until you turn it on. **Explain my move** then also shows a lesson from a new coach. One sentence says what happened, and **Show on the board** plays it. Open **Why, and what was better** for the reason, the moves you could have played and the best one. **Tone of the coach** makes it **Serious**, **Cheerful**, **For a child** or **Dramatic**: the words change and the chess stays the same. It looks at the position longer than the review did, so the lesson can take a few seconds. The same move gets the same lesson each time, unless you gave the engine more than one thread. The coach finds a lost piece or a mate well, but it often names the wrong reason for a mistake that loses neither, so compare it with the lines below it.
+**Experimental coach** is off until you turn it on. **Explain my move** then also shows a lesson from a new coach. One sentence says what happened, and **Show on the board** plays it. Open **Why, and what was better** for the reason, the better move and up to two others. The lesson tells moves in words, such as "Move your pawn from f5 to f4". **Tone of the coach** makes it **Serious**, **Cheerful**, **For a child** or **Dramatic**: the words change and the chess stays the same. It looks at the position longer than the review did, so the lesson can take a few seconds. The same move gets the same lesson each time, unless you gave the engine more than one thread. A small slip gets no lesson, and when the coach finds no clear reason it says so. It finds a lost piece, a mate or an attack well. Any other reason can be wrong, so compare it with the lines below it.
 
 ### Downloads
 
