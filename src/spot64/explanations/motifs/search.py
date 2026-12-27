@@ -13,6 +13,7 @@ from dataclasses import replace
 import chess
 
 from spot64.chess.analysis.models import EngineLine
+from spot64.chess.analysis.orchestration import stockfish_cp
 from spot64.explanations.motifs.lesson import Lesson, Line, Lines, explain_move, threat_board
 from spot64.providers.engine.uci import AnalysisLineLimitError, SingleLineEngineError
 from spot64.providers.stockfish.pool import EnginePoolManager, PooledStockfishAdapter
@@ -76,7 +77,10 @@ async def search_lines(search: Search, board: chess.Board, played: chess.Move, n
 
 def _read(line: EngineLine) -> Line:
     moves = tuple(chess.Move.from_uci(uci) for uci in line.pv)
-    return Line(moves, cp=line.score_cp, mate=line.score_mate)
+    cp = line.score_cp
+    if cp is not None:
+        cp = round(stockfish_cp(cp, line.model_dump(exclude_none=True)))
+    return Line(moves, cp=cp, mate=line.score_mate)
 
 
 def fresh_search(engine: PooledStockfishAdapter) -> Search:
