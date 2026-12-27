@@ -58,7 +58,9 @@ def deed(
         words = f"threaten{{}} checkmate{mate_words(threat.mate)}"
     elif threat.target is None:
         # A quiet move can win something too, such as a queen that has no way out.
-        words = "threaten{} to " + ("get a new queen" if threat.promotes else f"win {threat.won}")
+        words = "threaten{} to " + (
+            "get a new queen" if threat.promotes == chess.QUEEN else f"win {threat.won}"
+        )
     else:
         target = f"{_whose(not side, you)} {chess.piece_name(threat.target[0])}"
         if threat.move.from_square != by.to_square:
@@ -77,7 +79,7 @@ def effect(threat: Threat, by: chess.Move, side: chess.Color, you: chess.Color) 
     mine, theirs = ("your", "the") if side == you else ("the", "your")
     attacker = f"Then {mine} {at(threat.piece, threat.move.from_square)}"
     if threat.target is None and threat.promotes:
-        return f"{attacker} can become a queen"
+        return f"{attacker} can become a {chess.piece_name(threat.promotes)}"
     if threat.target is None:
         return (
             f"{attacker} can go to {chess.square_name(threat.move.to_square)} and win {threat.won}"

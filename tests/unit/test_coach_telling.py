@@ -292,6 +292,18 @@ def test_a_quiet_move_can_be_the_threat() -> None:
     )
 
 
+def test_a_pawn_can_threaten_to_become_a_knight() -> None:
+    fen = "8/4Pk2/8/8/8/3q4/8/K7 w - - 0 1"
+    lines = Lines(
+        _line("a1b2 d3d4", cp=300),
+        _line("d3d4", cp=0),
+        threat_best=_line("e7e8n f7f8 b2a3 f8f7", cp=400),
+    )
+    told = tell(explain_move(chess.Board(fen), chess.Move.from_uci("a1a2"), lines))
+    assert "threatened to win a knight for a pawn" in told.happened.text
+    assert "Then your pawn on e7 can become a knight" in told.text
+
+
 @pytest.mark.parametrize(
     ("fen", "played", "best", "does"),
     [

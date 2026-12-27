@@ -15,7 +15,7 @@ class Threat:
     move: chess.Move
     piece: chess.PieceType  # that makes the move
     target: tuple[chess.PieceType, chess.Square] | None  # that it takes
-    promotes: bool
+    promotes: chess.PieceType | None  # that a pawn becomes
     mate: int | None  # full moves
     won: str  # "a knight for a pawn"; empty for a mate
     worth: int  # of that, in pawns; a mate is worth more than anything
@@ -39,9 +39,8 @@ def read_threat(board: chess.Board, line: Line | None) -> Threat | None:
     piece, taken = passed.piece_type_at(move.from_square), passed.piece_type_at(move.to_square)
     assert piece is not None
     target = None if taken is None else (taken, move.to_square)
-    promotes = move.promotion is not None
     if line.score >= FORCED_MATE:
-        return Threat(move, piece, target, promotes, line.mate, "", FORCED_MATE)
+        return Threat(move, piece, target, move.promotion, line.mate, "", FORCED_MATE)
     player = passed.turn
     start, *quiet = quiet_boards(passed, line.moves, player)
     if not quiet:
@@ -50,4 +49,4 @@ def read_threat(board: chess.Board, line: Line | None) -> Threat | None:
     if not 1 <= at_once <= worth(difference(start.pieces, quiet[-1].pieces)):
         return None
     end = after(passed, line.moves[: quiet[0].moves])
-    return Threat(move, piece, target, promotes, None, won(passed, end, player), at_once)
+    return Threat(move, piece, target, move.promotion, None, won(passed, end, player), at_once)
