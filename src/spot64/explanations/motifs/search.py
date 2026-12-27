@@ -14,7 +14,7 @@ import chess
 
 from spot64.chess.analysis.models import EngineLine
 from spot64.explanations.motifs.lesson import Lesson, Line, Lines, explain_move, threat_board
-from spot64.providers.engine.uci import AnalysisLineLimitError
+from spot64.providers.engine.uci import AnalysisLineLimitError, EngineCapabilityError
 from spot64.providers.stockfish.pool import EnginePoolManager, PooledStockfishAdapter
 
 NODES = 300_000  # before and after the move; a threat gets a third of it
@@ -91,13 +91,23 @@ def fresh_search(engine: PooledStockfishAdapter) -> Search:
 
 
 def fresh_choices(engine: PooledStockfishAdapter) -> Choices:
-    async def choices(board: chess.Board, nodes: int) -> tuple[Line, ...]:
+    """As many of the first moves as the engine can search, up to ``CHOICES``.
+
+    An engine that gives one line has no choices, and the lesson offers only the best move.
+    """
+
+    async def several(board: chess.Board, nodes: int, count: int) -> tuple[Line, ...]:
         await engine.reset()
-        try:
-            found = await engine.analyze_position(board, nodes=nodes, multipv=CHOICES)
-        except AnalysisLineLimitError:
-            return ()  # this engine gives one line; the lesson then offers only the best move
+        found = await engine.analyze_position(board, nodes=nodes, multipv=count)
         return tuple(_read(line) for line in found.lines())
+
+    async def choices(board: chess.Board, nodes: int) -> tuple[Line, ...]:
+        try:
+            return await several(board, nodes, CHOICES)
+        except AnalysisLineLimitError as limit:
+            return await several(board, nodes, limit.maximum) if limit.maximum > 1 else ()
+        except EngineCapabilityError:
+            return ()
 
     return choices
 
