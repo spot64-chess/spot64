@@ -26,9 +26,10 @@ MATE = 10_000
 FORCED_MATE = MATE - 100
 SMALL_COST = 40  # centipawns; a smaller difference is no mistake
 PLIES = 2  # compare the boards after the move and the reply
-SHOWN = 6  # half-moves of a line that a lesson may cite
-VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
-MINORS = {chess.KNIGHT, chess.BISHOP}
+COUNTED = 10  # half-moves of a line in which material is counted
+SHOWN = 6  # half-moves of a line in which tactics are named
+MINOR = chess.BISHOP  # stands for a knight too: a lesson calls both "a piece"
+VALUE = {chess.PAWN: 1, MINOR: 3, chess.ROOK: 5, chess.QUEEN: 9}
 NUMBER = {1: "a", 2: "two", 3: "three"}
 # Motifs that judge the whole position. The score already says that, so no lesson names them.
 JUDGEMENT = {*range(91, 101), *range(106, 116)}
@@ -97,8 +98,8 @@ class Lesson:
     played_line: tuple[str, ...]
     threat_best: str
     threat_played: str
-    words_best: str
-    words_played: str
+    words_best: str  # what the best line wins: "wins a pawn"
+    words_played: str  # what the played line loses: "you lose a pawn"
     tactics: tuple[Motif, ...]
     given: tuple[Motif, ...]  # what the opponent gets after the played move
     lost: tuple[Motif, ...]  # what the best move keeps and the played move gives up
@@ -119,8 +120,19 @@ def threat_board(board: chess.Board) -> chess.Board | None:
     return passed
 
 
+@dataclass(frozen=True)
+class Balance:
+    """The player's pieces minus the opponent's, by kind, after a number of moves of a line."""
+
+    moves: int
+    pieces: dict[int, int]
+
+
 def _count(board: chess.Board, player: chess.Color) -> dict[int, int]:
-    return {k: len(board.pieces(k, player)) - len(board.pieces(k, not player)) for k in VALUE}
+    def ahead(kind: int) -> int:
+        return len(board.pieces(kind, player)) - len(board.pieces(kind, not player))
+
+    return {k: ahead(k) + (ahead(chess.KNIGHT) if k == MINOR else 0) for k in VALUE}
 
 
 def _after(root: chess.Board, moves: Sequence[chess.Move]) -> chess.Board:
@@ -130,36 +142,54 @@ def _after(root: chess.Board, moves: Sequence[chess.Move]) -> chess.Board:
     return board
 
 
-def _settled(root: chess.Board, moves: Sequence[chess.Move]) -> chess.Board:
-    """The last quiet board of the line: after a move that no capture answers."""
-    board = root.copy()
-    line = moves[:SHOWN]
-    captures = []
+def _quiet(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> list[Balance]:
+    """The player's material after each move of a line that no capture answers, first to last."""
+    board, line = root.copy(), moves[:COUNTED]
+    captures, counts = [], []
     for move in line:
         captures.append(board.is_capture(move) or move.promotion is not None)
         board.push(move)
-    stop = 0
+        counts.append(_count(board, player))
+    quiet = [Balance(0, _count(root, player))]
     for i, capture in enumerate(captures):
         last = i + 1 == len(line)
         if (last and not capture) or (not last and not captures[i + 1]):
-            stop = i + 1
-    return _after(root, line[:stop])
+            quiet.append(Balance(i + 1, counts[i]))
+    return quiet
 
 
-def _change(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> dict[int, int]:
-    """Pieces won (or lost, below zero) by the player along a line, by kind."""
-    before, after = _count(root, player), _count(_settled(root, moves), player)
+def _change(
+    root: chess.Board,
+    moves: Sequence[chess.Move],
+    player: chess.Color,
+    within: int = COUNTED,
+) -> dict[int, int]:
+    """Pieces won (or lost, below zero) by the player in the first moves of a line, by kind."""
+    quiet = _quiet(root, moves, player)
+    before, after = quiet[0].pieces, [at.pieces for at in quiet if at.moves <= within][-1]
     return {k: after[k] - before[k] for k in VALUE}
 
 
-def _gain(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> int:
-    return sum(VALUE[k] * n for k, n in _change(root, moves, player).items())
+def _proof(
+    root: chess.Board, moves: tuple[chess.Move, ...], player: chess.Color
+) -> tuple[chess.Move, ...]:
+    """The start of a line, up to the first quiet board with the material of the last one."""
+    quiet = _quiet(root, moves, player)
+    return moves[: next(at.moves for at in quiet if at.pieces == quiet[-1].pieces)]
+
+
+def _gain(
+    root: chess.Board,
+    moves: Sequence[chess.Move],
+    player: chess.Color,
+    within: int = COUNTED,
+) -> int:
+    return sum(VALUE[k] * n for k, n in _change(root, moves, player, within).items())
 
 
 def _words(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> str:
     """What the line wins for the player: "a pawn", "the exchange", "a piece for two pawns"."""
     change = _change(root, moves, player)
-    change[chess.BISHOP] += change.pop(chess.KNIGHT)  # a minor piece is "a piece"
     order = sorted(change.items(), key=lambda item: -VALUE[item[0]])
     won = [(k, n) for k, n in order if n > 0]
     lost = [(k, -n) for k, n in order if n < 0]
@@ -170,14 +200,14 @@ def _words(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) 
             if kind == chess.QUEEN:
                 parts.append("the queen")
                 continue
-            name = "piece" if kind in MINORS else chess.piece_name(kind)
+            name = "piece" if kind == MINOR else chess.piece_name(kind)
             parts.append(f"{NUMBER.get(n, str(n))} {name}{'s' if n > 1 else ''}")
         return " and ".join(parts)
 
     if (
         len(won) == len(lost) == 1
         and won[0][0] == chess.ROOK
-        and lost[0][0] in MINORS
+        and lost[0][0] == MINOR
         and won[0][1] == lost[0][1]
     ):
         return "the exchange"
@@ -186,9 +216,16 @@ def _words(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) 
     return say(won) + (f" for {say(lost)}" if lost else "")
 
 
+def _new_queen(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> bool:
+    """Whether the line leaves the player a queen more because a pawn became one."""
+    end = _after(root, moves[: _quiet(root, moves, player)[-1].moves])
+    promoted = end.promoted & end.queens & end.occupied_co[player]
+    return bool(promoted) and _change(root, moves, player)[chess.QUEEN] > 0
+
+
 def _san(root: chess.Board, moves: Sequence[chess.Move]) -> tuple[str, ...]:
     board, out = root.copy(), []
-    for move in moves[:SHOWN]:
+    for move in moves[:COUNTED]:
         out.append(board.san(move))
         board.push(move)
     return tuple(out)
@@ -239,6 +276,8 @@ def _threat(after: chess.Board, line: Line | None) -> str:
         n = MATE - line.score
         return passed.san(line.moves[0]) if n == 1 else f"mate in {n}"
     if _gain(passed, line.moves, passed.turn) >= 1:
+        if _new_queen(passed, line.moves, passed.turn):
+            return "to make a queen"
         return f"to win {_words(passed, line.moves, passed.turn)}"
     return ""
 
@@ -274,13 +313,18 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
     )
     gain_best = _gain(root, best_line, player)
     gain_played = _gain(root, played_line, player)
+    won_line = _proof(root, best_line, player)
+    lost_line = _proof(root, played_line, player)
+    # Material is the reason only if the other line hasn't the same after as many moves.
+    loses = gain_played <= -1 and gain_played < _gain(root, best_line, player, len(lost_line))
+    wins = gain_best >= 1 and gain_best > _gain(root, played_line, player, len(won_line))
     kind: Kind
     tactics: tuple[Motif, ...] = ()
     if cost < SMALL_COST:
         kind = "fine"
-    elif gain_played <= -1 or score_played <= -FORCED_MATE:
+    elif loses or score_played <= -FORCED_MATE:
         kind, tactics = "tactical", _tactics(root, played_line, player, decision=1)
-    elif score_best >= FORCED_MATE or (gain_best >= 1 and gain_best > gain_played):
+    elif score_best >= FORCED_MATE or wins:
         kind, tactics = "missed tactic", _tactics(root, best_line, player, decision=0)
     else:
         kind = "positional"
@@ -296,18 +340,29 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
         played_line=_san(root, played_line),
         threat_best=threat,
         threat_played=threat if is_best else _threat(_after(root, (played,)), lines.threat_played),
-        words_best=_words(root, best_line, player),
-        words_played=_words(root, played_line, not player),
+        words_best="makes a queen"
+        if _new_queen(root, best_line, player)
+        else f"wins {_words(root, best_line, player)}",
+        words_played="your opponent makes a queen"
+        if _new_queen(root, played_line, not player)
+        else f"you lose {_words(root, played_line, not player)}",
         tactics=tactics,
         given=given,
         lost=lost,
     )
-    return replace(lesson, sentences=_sentences(lesson, best_line, played_line))
+    return replace(
+        lesson, sentences=_sentences(lesson, best_line, played_line, won_line, lost_line)
+    )
 
 
 def _sentences(
-    lesson: Lesson, best_line: tuple[chess.Move, ...], played_line: tuple[chess.Move, ...]
+    lesson: Lesson,
+    best_line: tuple[chess.Move, ...],
+    played_line: tuple[chess.Move, ...],
+    won: tuple[chess.Move, ...],
+    lost: tuple[chess.Move, ...],
 ) -> tuple[Sentence, ...]:
+    """What the lesson says. `won` and `lost` are the moves that show the material."""
     played, best = lesson.played, lesson.best
     to_best, to_played = best_line[:1], played_line[:1]
     cost = Sentence(f"Cost: {lesson.cost / 100:.1f} pawns.")
@@ -322,30 +377,31 @@ def _sentences(
             Sentence(f"The engine prefers {best}, but the difference is small.", to_best),
         )
     if lesson.kind == "missed tactic":
-        line = " ".join(lesson.best_line[:5])
-        shown = best_line[:5]
         if lesson.score_best >= FORCED_MATE:
             n = MATE - lesson.score_best
+            line = " ".join(lesson.best_line[:5])
             return (
-                Sentence(f"{best} is mate in {n}: {line}.", shown),
+                Sentence(f"{best} is mate in {n}: {line}.", best_line[:5]),
                 Sentence(f"{played} misses it.", to_played),
             )
         threat = lesson.threat_best
         mate = threat if threat.startswith("mate") or "#" in threat else ""
-        wins = f"{best} threatens {mate} and wins" if mate else f"{best} wins"
+        start = f"{best} threatens {mate} and" if mate else best
         miss = Sentence(f"{played} misses it.", to_played)
         if mate and not lesson.threat_played and len(lesson.played_line) > 1:
             miss = Sentence(
                 f"{played} lets it go: {' '.join(lesson.played_line[:2])}.", played_line[:2]
             )
-        return (Sentence(f"{wins} {lesson.words_best}: {line}.", shown), miss, cost)
+        line = " ".join(lesson.best_line[: len(won)])
+        return (Sentence(f"{start} {lesson.words_best}: {line}.", won), miss, cost)
     if lesson.kind == "tactical":
-        line = " ".join(lesson.played_line[1:4])
-        shown = played_line[:4]
         better = Sentence(f"Better: {best}.", to_best)
         if lesson.score_played <= -FORCED_MATE:
-            return Sentence(f"After {played}, {line} and you are mated.", shown), better
-        loss = Sentence(f"After {played}, {line} and you lose {lesson.words_played}.", shown)
+            line = " ".join(lesson.played_line[1:4])
+            text = f"After {played}, {line} and you are mated."
+            return Sentence(text, played_line[:4]), better
+        line = " ".join(lesson.played_line[1 : len(lost)])
+        loss = Sentence(f"After {played}, {line} and {lesson.words_played}.", lost)
         return loss, better, cost
     says = []
     if lesson.threat_best and not lesson.threat_played:
