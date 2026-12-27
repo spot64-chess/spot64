@@ -1,7 +1,7 @@
 """Put the facts of a lesson into sentences, each with the moves that prove it."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import chess
 
@@ -25,6 +25,7 @@ class Sentence:
     text: str
     moves: tuple[chess.Move, ...] = ()
     choices: tuple[tuple[chess.Move, ...], ...] = ()
+    squares: tuple[chess.Square, ...] = ()  # that the sentence names besides the move
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,20 @@ def _tactic(lesson: Lesson, line: Sequence[chess.Move], winner: chess.Color) -> 
     return [Sentence(fill(TACTICS[number], {"victim": victim}))]
 
 
+def _marks(lesson: Lesson) -> tuple[chess.Square, ...]:
+    """What to mark on the board before the best move: the attacked piece, and the attacker if it
+    stands there already."""
+    threat = lesson.threat
+    if threat is None or threat.target is None:
+        return ()
+    attacker, root = threat.move.from_square, lesson.root
+    # The piece that the best move moves has the arrow, and a rook that castles isn't there yet.
+    stands = root.piece_at(attacker) == chess.Piece(threat.piece, root.turn)
+    if attacker == lesson.best.to_square or not stands:
+        return (threat.target[1],)
+    return attacker, threat.target[1]
+
+
 def tell(lesson: Lesson, tone: Tone = "serious") -> Telling:
     """The lesson in one tone. The tone chooses the words and never a fact."""
     words = LESSON[tone]
@@ -159,7 +174,7 @@ def tell(lesson: Lesson, tone: Tone = "serious") -> Telling:
         shown = best_line[: 2 if runs else 1]
         happened = doing("could", shown, deed(lesson.threat, lesson.best, runs, you, you))
         does = effect(lesson.threat, lesson.best, you, you)
-        more.append(say("best threatens", shown, Effect=does))
+        more.append(replace(say("best threatens", shown, Effect=does), squares=_marks(lesson)))
         instead = _played_does(lesson)
         if lesson.answer:
             runs = _runs(root, played_line[:3], lesson.answer.target)

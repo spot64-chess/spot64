@@ -23,7 +23,14 @@ def _evidence(root: chess.Board, sentence: Sentence) -> SentenceEvidence:
     if not sentence.moves:
         return SentenceEvidence(text=sentence.text, kind="advice", moves=[])
     offered = [line(root.san(moves[0]), moves) for moves in sentence.choices]
-    return line(sentence.text, sentence.moves).model_copy(update={"premises": offered})
+    return SentenceEvidence(
+        text=sentence.text,
+        kind="line",
+        origin_fen=root.fen(),
+        moves=[move.uci() for move in sentence.moves],
+        squares=[chess.square_name(square) for square in sentence.squares],
+        premises=offered,
+    )
 
 
 def lesson_evidence(lesson: Lesson, tone: Tone) -> list[SentenceEvidence]:

@@ -28,6 +28,7 @@ def test_every_sentence_plays_on_the_board() -> None:
     for entry in MISTAKES:
         told = tell(explain(entry))
         assert told.happened.moves, entry["site"]
+        assert len(lesson_evidence(explain(entry), "serious")) == len(told.sentences)
         for sentence in told.sentences:
             for line in (sentence.moves, *sentence.choices):
                 board = chess.Board(entry["fen"])
@@ -209,6 +210,27 @@ def test_a_lesson_offers_the_good_moves_and_plays_each_of_them() -> None:
         ("d4", ["d2d4", "d7d5"]),
         ("Nf3", ["g1f3"]),
     ]
+
+
+def test_the_board_marks_what_the_better_move_attacks() -> None:
+    def marked(game: str) -> list[list[str]]:
+        return [line.squares for line in lesson_evidence(lesson_of(game), "serious")]
+
+    # The pawn that moves attacks the knight on g3.
+    assert marked("hr4bnpwm")[1] == ["g3"]
+    # A knight moves away, and the bishop behind it attacks.
+    assert marked("a9qyi70u")[1] == ["f6", "g5"]
+    assert not any(marked("xrzn2h4d"))
+
+    # The rook attacks f7 from f1, and it isn't there before White castles.
+    board = chess.Board("r1bqk1nr/pppp1ppp/2n5/8/8/8/PPPP2PP/RNBQK2R w KQkq - 0 1")
+    lines = Lines(
+        _line("e1g1 a7a6", cp=300),
+        _line("a7a6", cp=0),
+        threat_best=_line("f1f7 a7a6", cp=400),
+    )
+    castles = explain_move(board, chess.Move.from_uci("a2a3"), lines)
+    assert lesson_evidence(castles, "serious")[1].squares == ["f7"]
 
 
 def test_a_tone_changes_the_words_and_never_a_fact() -> None:
