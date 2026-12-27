@@ -37,6 +37,14 @@ def test_a_threat_is_something_that_the_next_move_wins() -> None:
     assert lesson_of("evvfluof").threat == "to win a pawn"
 
 
+def test_a_threat_counts_when_the_capture_is_taken_back() -> None:
+    """f4 attacks a protected knight and c4 a protected bishop, each with a pawn."""
+    assert lesson_of("hr4bnpwm").threat == "to win a knight for a pawn"
+    assert lesson_of("i6dbw2o6").threat == "to win a bishop for a pawn"
+    # A bishop that takes a protected knight wins nothing: that is an even trade.
+    assert lesson_of("113v70q6").threat == ""
+
+
 def test_a_tactic_is_named_only_if_it_hits_a_piece_that_falls() -> None:
     """A fork or a pin marks a piece that falls later, an unprotected piece falls at once."""
     seen = 0
