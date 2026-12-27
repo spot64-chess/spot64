@@ -6,7 +6,8 @@ import chess
 import pytest
 
 from spot64.api.review_coach import lesson_evidence
-from spot64.explanations.motifs.lesson import JUDGEMENT, Line, Lines, explain_move
+from spot64.explanations.motifs.lesson import JUDGEMENT, explain_move
+from spot64.explanations.motifs.lines import Line, Lines
 from spot64.explanations.motifs.motif_rules import NAMES
 from spot64.explanations.motifs.telling import Telling, tell
 from spot64.explanations.motifs.wording import LESSON, MOTIFS, TONES, fill, listed, motif
@@ -57,43 +58,58 @@ def test_the_moves_of_a_material_lesson_show_the_material() -> None:
     [
         (
             "hgu2kah6",
-            "After Ba4, Qh4+ wins a bishop. That is a fork: one piece attacks two at once. "
-            "Qe2+ was best: it avoids this.",
+            "After Ba4, Qh4+ wins a bishop. That is a fork: one piece attacks two at once. Qe2+ "
+            "was best: it avoids this.",
         ),
         (
             "vaa06ch4",
-            "After Nd2, Black wins a pawn, starting with d4. Qh4 was best: it avoids this.",
+            "After Nd2, Black wins a pawn, starting with d4. You could have played Qh4, g3 or "
+            "Rfd1. Qh4 was best: it avoids this.",
         ),
         (
             "r5urywfn",
-            "You missed a chance to win a knight for a pawn. "
-            "The piece had no safe square to go to. f3 was best.",
+            "You missed a chance to win a knight for a pawn. The piece had no safe square to go "
+            "to. You could have played f3 or h3. f3 was best.",
         ),
         (
-            "s7p8h6ko",
-            "You could have had a knight on d4 that no pawn can drive away. "
-            "A pawn protects it, so it can stay there. Nd4 was best: it gives you this.",
+            "evvfluof",
+            "You missed a strong threat. Rxf6 was best: it threatens to win a pawn.",
+        ),
+        (
+            "xrzn2h4d",
+            "After Ba5, b4 threatens to win a bishop. You could have played Bd6, Be7 or Bxc3. Bd6"
+            " was best: it avoids this.",
         ),
         (
             "4op0p4eh",
-            "After b3, Black has a target: your pawn on c2 that was left behind. "
-            "The pawns next to it have moved on, and it can't follow safely. "
-            "c3 was best: it takes that away.",
+            "After b3, Black has a target: your pawn on c2 that was left behind. The pawns next "
+            "to it have moved on, and it can't follow safely. You could have played c3, c4 or "
+            "Rb1. c3 was best: it takes that away.",
+        ),
+        (
+            "k2zilf8z",
+            "After Bd7, White still has a central pawn on d5 that gives the pieces room. It "
+            "stands alone, so it is strong only while the pieces are active. You could have "
+            "played Bxd5 or Bxc3+. Bxd5 was best: it takes that away.",
+        ),
+        (
+            "d8qglqec",
+            "fxe5 gives up a target: White's pawn on d4 that was left behind. The pawns next to "
+            "it have moved on, and it can't follow safely. You could have played Nge7, Qd5 or a5."
+            " Nge7 was best: it keeps this.",
         ),
         (
             "fl7asfa0",
-            "After h3, Black still has more space on the kingside. "
-            "The pieces behind those pawns have more squares to choose from. "
-            "h4 was best: it takes that away.",
+            "h3 is not the best move, but the coach finds no clear reason. h4 was best.",
         ),
         (
-            "t2loui03",
-            "Kd7 gives up a net around White's knight on h8. "
-            "Every square it could go to is guarded. Nc6 was best: it keeps this.",
+            "wkc0hzao",
+            "Rb2 is a good move. Rec1 is only a little better.",
         ),
-        ("evvfluof", "You missed a strong threat. Rxf6 was best: it threatens to win a pawn."),
-        ("wkc0hzao", "Rb2 is a good move. Rec1 is only a little better."),
-        ("4gx4mkad", "Bxf6 is the best move."),
+        (
+            "4gx4mkad",
+            "Bxf6 is the best move.",
+        ),
     ],
 )
 def test_the_kinds_of_lesson(game: str, text: str) -> None:
@@ -106,7 +122,7 @@ def test_a_pawn_that_becomes_a_queen_is_not_called_a_lost_queen() -> None:
 
 
 def _mate(fen: str, played: str, best: Line, reply: Line) -> Telling:
-    lines = Lines(best, reply, None, None)
+    lines = Lines(best, reply)
     return tell(explain_move(chess.Board(fen), chess.Move.from_uci(played), lines))
 
 
@@ -130,7 +146,7 @@ def test_a_move_in_a_decided_game_is_not_called_good() -> None:
     board, a3 = chess.Board(), chess.Move.from_uci("a2a3")
 
     def text(best: int, played: int) -> str:
-        lines = Lines(_line("e2e4", cp=best), _line("e7e5", cp=-played), None, None)
+        lines = Lines(_line("e2e4", cp=best), _line("e7e5", cp=-played))
         return tell(explain_move(board, a3, lines)).text
 
     assert text(-900, -1100) == "a3 changed little: Black was winning already."
@@ -149,7 +165,7 @@ def test_a_move_that_mates_is_the_best_move() -> None:
 def test_a_lesson_offers_the_good_moves_and_plays_each_of_them() -> None:
     board = chess.Board()
     choices = (_line("e2e4 e7e5", cp=40), _line("d2d4 d7d5", cp=38), _line("g1f3", cp=35))
-    lines = Lines(choices[0], _line("e7e5", cp=60), None, None, choices)
+    lines = Lines(choices[0], _line("e7e5", cp=60), choices=choices)
     lesson = explain_move(board, chess.Move.from_uci("a2a3"), lines)
     offer = next(sentence for sentence in lesson_evidence(lesson, "serious") if sentence.premises)
     assert offer.text == "You could have played e4, d4 or Nf3."

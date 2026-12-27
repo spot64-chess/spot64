@@ -33,7 +33,7 @@ from spot64.explanations.motifs.telling import Sentence, tell
 from spot64.providers.engine.config import EngineConfig
 from spot64.providers.stockfish.pool import EnginePool
 
-REVISION = "coach-blind-test-1"
+REVISION = "coach-blind-test-2"
 SAMPLE = {"positional": 60, "material": 60}
 PASS_POSITIONAL = 42  # of the 60: the right reason, true, and it would help
 PASS_UNTRUE = 2  # of all 120, at most: false, or the judge can't tell
@@ -70,6 +70,13 @@ def group_of(lesson: Lesson) -> Literal["positional", "material"] | None:
     return "positional" if lesson.kind == "positional" else "material"
 
 
+def gives_a_reason(lesson: Lesson) -> bool:
+    """Whether there is a reason to judge. The coach can say that it finds none."""
+    return lesson.kind != "positional" or bool(
+        lesson.left or lesson.threat or lesson.answer or lesson.reasons
+    )
+
+
 def _shown(root: chess.Board, sentence: Sentence) -> dict[str, Any]:
     def steps(moves: Sequence[chess.Move]) -> list[dict[str, str]]:
         board, out = root.copy(), []
@@ -93,29 +100,40 @@ def item(site: str, fen: str, move: str, lesson: Lesson) -> Item | None:
     return Item(id=number, site=site, fen=fen, move=move, group=group, lesson=told)
 
 
-async def draw(pool: EnginePool, source: Iterator[chess.pgn.Game], jobs: int) -> list[Item]:
-    """The first mistakes in file order that fill each half of the sample, one from each game."""
+async def draw(
+    pool: EnginePool, source: Iterator[chess.pgn.Game], jobs: int
+) -> tuple[list[Item], int]:
+    """The first mistakes in file order that fill each half of the sample, one from each game.
 
-    async def one(game: chess.pgn.Game) -> Item | None:
+    Also how many positional mistakes were left out until then because the coach gave no reason.
+    """
+
+    async def one(game: chess.pgn.Game) -> tuple[Item | None, bool]:
         found = await mistake(pool, game)
         if found is None:
-            return None
+            return None, False
         board, move = chess.Board(found[0]), chess.Move.from_uci(found[1])
         async with pool.acquire() as engine:
             lines = await lesson_lines(engine, board, move)
-        return item(game.headers["Site"], *found, explain_move(board, move, lines))
+        lesson = explain_move(board, move, lines)
+        return item(game.headers["Site"], *found, lesson), gives_a_reason(lesson)
 
-    left, chosen = dict(SAMPLE), list[Item]()
+    left, chosen, silent = dict(SAMPLE), list[Item](), 0
     while any(left.values()):
         batch = list(islice(source, jobs * 2))
         if not batch:
             raise SystemExit("The archive has too few games")
-        for found in await asyncio.gather(*map(one, batch)):
-            if found is not None and left[found.group]:
+        for found, reason in await asyncio.gather(*map(one, batch)):
+            if found is None or not left[found.group]:
+                continue
+            if reason:
                 left[found.group] -= 1
                 chosen.append(found)
+            else:
+                silent += 1
         print(f"still to find: {left}", flush=True)
-    return sorted(chosen, key=lambda found: found.id)  # the order says nothing about the group
+    # The order says nothing about the group.
+    return sorted(chosen, key=lambda found: found.id), silent
 
 
 def digest(items: Sequence[Item]) -> str:
@@ -265,7 +283,8 @@ async def prepare(folder: Path, archive: Path, engine: str, jobs: int) -> None:
             identity = await adapter.analysis_identity()
         chosen = rule(0, None) | {"nodes": [NODES]} | SAMPLE
         header = provenance(archive, identity, chosen, Path(__file__))
-        write(folder, await draw(pool, games(archive), jobs), header)
+        items, silent = await draw(pool, games(archive), jobs)
+        write(folder, items, {**header, "left_out_without_reason": silent})
     finally:
         await pool.close()
 

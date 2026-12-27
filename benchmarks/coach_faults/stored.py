@@ -7,17 +7,18 @@ from typing import Any
 import chess
 
 from benchmarks.stored import refuse_stored
-from spot64.explanations.motifs.lesson import Line, Lines
+from spot64.explanations.motifs.lines import Line, Lines
+from spot64.explanations.motifs.search import LINE_LENGTH
 
 # What the app searches, and the longer search that a lesson is compared with.
 DEPTHS = (300_000, 1_000_000)
 
 
-def _record(line: Line | None) -> dict[str, Any] | None:
+def _record(line: Line | None, length: int | None = None) -> dict[str, Any] | None:
     if line is None:
         return None
     score = {"cp": line.cp} if line.mate is None else {"mate": line.mate}
-    return {**score, "line": " ".join(move.uci() for move in line.moves)}
+    return {**score, "line": " ".join(move.uci() for move in line.moves[:length])}
 
 
 def _line(record: dict[str, Any] | None) -> Line | None:
@@ -33,13 +34,26 @@ def line_record(lines: Lines) -> dict[str, Any]:
         "reply": _record(lines.reply),
         "threat_best": _record(lines.threat_best),
         "threat_played": _record(lines.threat_played),
+        "answer_best": _record(lines.answer_best),
+        "answer_played": _record(lines.answer_played),
+        "before": _record(lines.before),
+        "choices": [_record(line, LINE_LENGTH) for line in lines.choices],
     }
 
 
 def lines_from(record: dict[str, Any]) -> Lines:
     best, reply = _line(record["best"]), _line(record["reply"])
     assert best is not None and reply is not None
-    return Lines(best, reply, _line(record["threat_best"]), _line(record["threat_played"]))
+    return Lines(
+        best,
+        reply,
+        _line(record["threat_best"]),
+        _line(record["threat_played"]),
+        _line(record["answer_best"]),
+        _line(record["answer_played"]),
+        _line(record["before"]),
+        tuple(line for choice in record["choices"] if (line := _line(choice))),
+    )
 
 
 def read(path: Path) -> list[dict[str, Any]]:

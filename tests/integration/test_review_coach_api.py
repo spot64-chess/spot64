@@ -21,7 +21,8 @@ from spot64.api.models import Player, PlayerCredential, issue_player_token
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.games.models import Game
 from spot64.explanations.motifs import search
-from spot64.explanations.motifs.lesson import Line, Lines, explain_move
+from spot64.explanations.motifs.lesson import explain_move
+from spot64.explanations.motifs.lines import Line, Lines
 from spot64.providers.stockfish.adapter import StockfishConfig
 from spot64.providers.stockfish.pool import PooledStockfishAdapter
 from tests.integration.test_game_review import _stage
@@ -152,7 +153,7 @@ def test_the_next_mistake_takes_the_engine_from_the_last_one(
                     await asyncio.to_thread(replaced_twice.wait, 10)
         best = Line((chess.Move.from_uci("f3d4"),), cp=130)
         reply = Line((chess.Move.from_uci("d8g5"),), cp=-38)
-        return explain_move(chess.Board(fen), played, Lines(best, reply, None, None))
+        return explain_move(chess.Board(fen), played, Lines(best, reply))
 
     claim, claims = ExplanationCalls.claim, 0
 
@@ -191,8 +192,8 @@ async def test_an_engine_line_without_a_move_is_not_offered() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("most_lines", "offered"), [(None, 0), ("1", 0), ("2", 2), ("500", 3)])
-async def test_a_lesson_offers_as_many_moves_as_the_engine_can_search(
+@pytest.mark.parametrize(("most_lines", "offered"), [(None, 0), ("1", 0), ("2", 2), ("500", 8)])
+async def test_a_lesson_compares_as_many_moves_as_the_engine_can_search(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, most_lines: str | None, offered: int
 ) -> None:
     if most_lines is not None:

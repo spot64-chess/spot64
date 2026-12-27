@@ -1,9 +1,18 @@
 """Which facts a lesson rests on, for real mistakes."""
 
+# The motif rules carry no type hints.
+# mypy: disable-error-code="no-untyped-call"
+
+from collections.abc import Sequence
+
 import chess
 import pytest
 
-from spot64.explanations.motifs.lesson import FORCED_MATE, Lesson, Line, Lines, explain_move
+from benchmarks.coach_faults.stored import lines_from
+from spot64.explanations.motifs.lesson import Lesson, explain_move
+from spot64.explanations.motifs.lines import FORCED_MATE, Line, Lines, after
+from spot64.explanations.motifs.motif_rules import View
+from spot64.explanations.motifs.threats import Threat
 from tests.unit.coach_mistakes import MISTAKES, explain, lesson_of
 
 
@@ -23,33 +32,72 @@ def test_what_both_moves_lead_to_is_not_a_reason() -> None:
     assert "Control of key central squares" not in {motif.name for motif in reasons}
 
 
-def test_what_was_there_before_is_the_reason_only_if_nothing_changed() -> None:
-    old = [lesson for entry in MISTAKES if (lesson := explain(entry)).reasons[:1]]
-    old = [lesson for lesson in old if lesson.reasons[0].before]
-    assert old
-    for lesson in old:
-        assert all(motif.before for motif in lesson.reasons), lesson.root.fen()
+def _threatened(threat: Threat | None) -> tuple[int, str, str] | None:
+    """The piece and the square that a threat goes for, and what it wins."""
+    if threat is None or threat.target is None:
+        return None
+    piece, square = threat.target
+    return piece, chess.square_name(square), threat.won
 
 
 def test_a_threat_is_something_that_the_next_move_wins() -> None:
     """After Nb4, Nxc2+ wins a pawn at once, and the queen two moves later. Only the pawn counts."""
-    assert lesson_of("v1qe2gmv").threat == "to win a pawn"
-    assert lesson_of("evvfluof").threat == "to win a pawn"
+    assert _threatened(lesson_of("v1qe2gmv").threat) == (chess.PAWN, "c2", "a pawn")
 
 
 def test_a_threat_counts_when_the_capture_is_taken_back() -> None:
     """f4 attacks a protected knight and c4 a protected bishop, each with a pawn."""
-    assert lesson_of("hr4bnpwm").threat == "to win a knight for a pawn"
-    assert lesson_of("i6dbw2o6").threat == "to win a bishop for a pawn"
+    knight, bishop = lesson_of("hr4bnpwm"), lesson_of("i6dbw2o6")
+    assert _threatened(knight.threat) == (chess.KNIGHT, "g3", "a knight for a pawn")
+    assert _threatened(bishop.threat) == (chess.BISHOP, "d5", "a bishop for a pawn")
     # A bishop that takes a protected bishop wins nothing: that is an even trade.
-    assert lesson_of("8tay8u2x").threat == ""
-    # Here each side takes a knight.
-    assert lesson_of("lxd52sl9").threat == ""
+    assert lesson_of("8tay8u2x").threat is None
 
 
 def test_a_threat_counts_the_trades_until_they_stop() -> None:
     """Nd5 threatens Bxg5. White takes the knight on d5 first, so the pieces look even at once."""
-    assert lesson_of("a9qyi70u").threat == "to win a knight"
+    assert _threatened(lesson_of("a9qyi70u").threat) == (chess.BISHOP, "g5", "a knight")
+
+
+def test_the_reply_can_attack_a_piece_with_a_free_move() -> None:
+    """After Ba5 a pawn attacks the bishop. After Bd6 nothing is attacked."""
+    lesson = lesson_of("xrzn2h4d")
+    assert _threatened(lesson.answer) == (chess.BISHOP, "a5", "a bishop")
+    assert lesson.reasons == ()
+
+
+def test_a_theme_is_the_reason_only_if_nothing_concrete_is() -> None:
+    """A theme is on the board after one of the two moves and at the end of its line, not after the
+    other one, and another move that changes it is good too."""
+    themes = 0
+    for entry in MISTAKES:
+        lesson = explain(entry)
+        if not lesson.reasons:
+            continue
+        themes += 1
+        assert lesson.kind == "positional" and not lesson.threat and not lesson.answer
+        lost = lesson.win_best - lesson.win_played
+        choices = lines_from(entry["300000"]).choices
+        good = [
+            line.moves
+            for line in choices
+            if line.moves[0] not in (lesson.played, lesson.best)
+            and choices[0].win - line.win <= 0.3 * lost
+        ]
+        for reason in lesson.reasons:
+            side = lesson.root.turn if reason.yours else not lesson.root.turn
+            own, other = lesson.played_line, lesson.best_line
+            if reason.yours:
+                own, other = other, own
+
+            def there(moves: Sequence[chess.Move]) -> bool:
+                hits = View(after(lesson.root, moves)).hits()
+                return (reason.number, side) in {(hit.number, hit.side) for hit in hits}
+
+            assert there(own[:2]) and there(own[:10]), entry["site"]
+            assert not there(other[:2]) and not there(other[:10]), entry["site"]
+            assert any(there(moves[:2]) == reason.yours for moves in good), entry["site"]
+    assert themes > 5
 
 
 def test_a_tactic_is_named_only_if_it_hits_a_piece_that_falls() -> None:
@@ -85,8 +133,6 @@ def _start(*choices: tuple[str, int], played: str = "a2a3") -> Lesson:
         Lines(
             line("e2e4", 40),
             line("e7e5", 30),
-            None,
-            None,
             choices=tuple(line(*choice) for choice in choices),
         ),
     )
@@ -106,7 +152,7 @@ def test_only_a_real_drop_in_the_chance_to_win_is_a_mistake() -> None:
     assert lesson_of("hr4bnpwm").kind == "positional"
 
     def kind(best: Line, reply: Line) -> str:
-        lines = Lines(best, reply, None, None)
+        lines = Lines(best, reply)
         return explain_move(chess.Board(), chess.Move.from_uci("a2a3"), lines).kind
 
     best, reply = (chess.Move.from_uci("e2e4"),), (chess.Move.from_uci("e7e5"),)
@@ -118,6 +164,15 @@ def test_only_a_real_drop_in_the_chance_to_win_is_a_mistake() -> None:
     assert kind(Line(best, cp=-1200), Line(reply, mate=2)) == "tactical"
     assert kind(Line(best, mate=2), Line(reply, mate=-4)) == "fine"
     assert kind(Line(best, mate=-6), Line(reply, mate=2)) == "fine"
+
+
+def test_a_missed_mate_comes_before_a_lost_piece() -> None:
+    """Re8 mates at once, and after h3 the bishop takes the rook on e1."""
+    board = chess.Board("6k1/5ppp/8/8/8/2b5/5PPP/4R1K1 w - - 0 1")
+    mate, h3, takes = (chess.Move.from_uci(uci) for uci in ("e1e8", "h2h3", "c3e1"))
+    lines = Lines(Line((mate,), mate=1), Line((takes,), cp=600), before=Line((takes,), cp=600))
+    lesson = explain_move(board, h3, lines)
+    assert lesson.kind == "missed tactic" and lesson.left is None
 
 
 def test_a_line_without_a_score_is_refused() -> None:

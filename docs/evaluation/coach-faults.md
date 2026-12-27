@@ -36,25 +36,25 @@ Run `uv run python -m benchmarks.coach_faults.count tuning`. It starts no engine
 
 ### Tuning
 
-| Fault | At the start | Material over the whole line | What the boards show | The better move's own squares | One reason, in a stated order | Threats that go on winning | Threats on a protected piece | Only real mistakes |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| gets: was there before | 41 of 98 | 32 of 81 | 0 of 51 | 0 of 51 | 0 of 35 | 0 of 32 | 0 of 31 | 0 of 31 |
-| keeps: wasn't there before | 42 of 80 | 35 of 68 | 0 of 18 | 0 of 13 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 |
-| gone two half-moves later | 10 of 178 | 10 of 149 | 0 of 128 | 0 of 128 | 0 of 76 | 0 of 71 | 0 of 66 | 0 of 66 |
-| there after the other move too | 41 of 178 | 33 of 149 | 0 of 128 | 0 of 128 | 0 of 76 | 0 of 71 | 0 of 66 | 0 of 66 |
-| first place was a tie | 95 of 178 | 78 of 149 | 60 of 128 | 58 of 128 | 0 of 76 | 0 of 71 | 0 of 66 | 0 of 66 |
-| changes at 1 million | 64 of 228 | 59 of 228 | 54 of 228 | 53 of 228 | 43 of 228 | 41 of 228 | 43 of 228 | 43 of 228 |
+| Fault | At the start | Material over the whole line | What the boards show | The better move's own squares | One reason, in a stated order | Threats that go on winning | Threats on a protected piece | Only real mistakes | Concrete reasons first |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| gets: was there before | 41 of 98 | 32 of 81 | 0 of 51 | 0 of 51 | 0 of 35 | 0 of 32 | 0 of 31 | 0 of 31 | 0 of 6 |
+| keeps: wasn't there before | 42 of 80 | 35 of 68 | 0 of 18 | 0 of 13 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 1 | 0 of 2 |
+| gone two half-moves later | 10 of 178 | 10 of 149 | 0 of 128 | 0 of 128 | 0 of 76 | 0 of 71 | 0 of 66 | 0 of 66 | 0 of 9 |
+| there after the other move too | 41 of 178 | 33 of 149 | 0 of 128 | 0 of 128 | 0 of 76 | 0 of 71 | 0 of 66 | 0 of 66 | 0 of 9 |
+| first place was a tie | 95 of 178 | 78 of 149 | 60 of 128 | 58 of 128 | 0 of 76 | 0 of 71 | 0 of 66 | 0 of 66 | 0 of 9 |
+| changes at 1 million | 64 of 228 | 59 of 228 | 54 of 228 | 53 of 228 | 43 of 228 | 41 of 228 | 43 of 228 | 43 of 228 | 47 of 228 |
 
 ### Check
 
-| Fault | At the start | Material over the whole line | What the boards show | The better move's own squares | One reason, in a stated order | Threats that go on winning | Threats on a protected piece | Only real mistakes |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| gets: was there before | 36 of 93 | 29 of 68 | 0 of 40 | 0 of 40 | 0 of 28 | 0 of 26 | 0 of 21 | 0 of 19 |
-| keeps: wasn't there before | 42 of 90 | 33 of 65 | 0 of 22 | 0 of 17 | 0 of 3 | 0 of 3 | 0 of 3 | 0 of 3 |
-| gone two half-moves later | 11 of 183 | 7 of 133 | 0 of 113 | 0 of 113 | 0 of 65 | 0 of 63 | 0 of 57 | 0 of 54 |
-| there after the other move too | 39 of 183 | 29 of 133 | 0 of 113 | 0 of 113 | 0 of 65 | 0 of 63 | 0 of 57 | 0 of 54 |
-| first place was a tie | 97 of 183 | 67 of 133 | 51 of 113 | 46 of 113 | 0 of 65 | 0 of 63 | 0 of 57 | 0 of 54 |
-| changes at 1 million | 52 of 198 | 52 of 198 | 51 of 198 | 53 of 198 | 45 of 198 | 44 of 198 | 43 of 198 | 43 of 198 |
+| Fault | At the start | Material over the whole line | What the boards show | The better move's own squares | One reason, in a stated order | Threats that go on winning | Threats on a protected piece | Only real mistakes | Concrete reasons first |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| gets: was there before | 36 of 93 | 29 of 68 | 0 of 40 | 0 of 40 | 0 of 28 | 0 of 26 | 0 of 21 | 0 of 19 | 0 of 2 |
+| keeps: wasn't there before | 42 of 90 | 33 of 65 | 0 of 22 | 0 of 17 | 0 of 3 | 0 of 3 | 0 of 3 | 0 of 3 | 0 of 1 |
+| gone two half-moves later | 11 of 183 | 7 of 133 | 0 of 113 | 0 of 113 | 0 of 65 | 0 of 63 | 0 of 57 | 0 of 54 | 0 of 5 |
+| there after the other move too | 39 of 183 | 29 of 133 | 0 of 113 | 0 of 113 | 0 of 65 | 0 of 63 | 0 of 57 | 0 of 54 | 0 of 5 |
+| first place was a tie | 97 of 183 | 67 of 133 | 51 of 113 | 46 of 113 | 0 of 65 | 0 of 63 | 0 of 57 | 0 of 54 | 0 of 5 |
+| changes at 1 million | 52 of 198 | 52 of 198 | 51 of 198 | 53 of 198 | 45 of 198 | 44 of 198 | 43 of 198 | 43 of 198 | 43 of 198 |
 
 | | Tuning | Check |
 |---|---:|---:|
@@ -89,3 +89,27 @@ The order was chosen for what it means: most of the other orders tried on the tu
 The check set was counted twice for this change. A review found that the first version stopped after the answer to the capture, so a trade in between looked like a loss.
 
 **Only real mistakes.** A move got a lesson when it cost 0.4 pawns. It now gets one when the chance to win drops by at least 5 points, on the curve that the review uses, or when a mate is missed or allowed. Two pawns matter in an open game and hardly at all in a won one. In a game that was decided already, the lesson says that instead of calling the move good. The sets hold only moves from open games, so few of their lessons change.
+
+**Concrete reasons first.** Reading lessons by hand showed three things: a theme such as more space can be true and still not be the reason, the coach missed plain attacks, and a wrong reason is worse than none. A lesson without mate or material now looks for its reason in this order:
+
+1. a piece that was under attack before the move, if the better move deals with it and the played one lets it be taken;
+2. what the better move threatens, if the played move threatens nothing;
+3. what the opponent's reply to the played move threatens, if the reply to the better move threatens nothing or less;
+4. a motif, only if it passes every test:
+   - it is on the board after the reply, two half-moves later and at the end of the line;
+   - it isn't there on either board of the other line;
+   - the lesson can name its squares or pieces;
+   - the played move doesn't win more than the better one;
+   - another move that changes it too takes back at least 70% of the lost chance to win. Without such a move nothing shows that the motif matters.
+
+Otherwise the lesson shows the better move and says that the coach finds no clear reason. Where the reason comes from, in lessons without mate or material:
+
+| Reason | Tuning, before | After | Check, before | After |
+|---|---:|---:|---:|---:|
+| a piece left under attack | | 1 of 86 | | 0 of 75 |
+| what the better move attacks | 15 of 86 | 15 of 86 | 19 of 75 | 18 of 75 |
+| what the opponent's reply attacks | | 23 of 86 | | 20 of 75 |
+| something on the board | 66 of 86 | 9 of 86 | 54 of 75 | 5 of 75 |
+| no clear reason | 5 of 86 | 38 of 86 | 2 of 75 | 32 of 75 |
+
+So nearly half of these lessons now give no reason, and most of the vague ones are gone. The sets were recorded once more for this change, because a lesson now also reads the opponent's threats and eight first moves instead of three. The mistakes are the same.

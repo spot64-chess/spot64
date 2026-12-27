@@ -15,6 +15,7 @@ from benchmarks.coach_blind_test.sheet import (
     AnswerError,
     Item,
     digest,
+    gives_a_reason,
     interval,
     item,
     page,
@@ -23,18 +24,21 @@ from benchmarks.coach_blind_test.sheet import (
     report,
     write,
 )
-from tests.unit.coach_mistakes import MISTAKES, explain
+from benchmarks.coach_faults.count import FOLDER
+from benchmarks.coach_faults.stored import read
+from tests.unit.coach_mistakes import MISTAKES, explain, lesson_of
 
 PROTOCOL = Path(__file__).resolve().parents[2] / "docs/evaluation/coach-blind-test.md"
 
 
 @pytest.fixture(scope="module")
 def items() -> list[Item]:
-    """Both halves of a sample, from the tuning set."""
+    """Both halves of a sample, from the two measuring sets."""
     left, chosen = dict(SAMPLE), []
-    for entry in MISTAKES:
-        found = item(entry["site"], entry["fen"], entry["move"], explain(entry))
-        if found is not None and left[found.group]:
+    for entry in (*MISTAKES, *read(FOLDER / "check.json")):
+        lesson = explain(entry)
+        found = item(entry["site"], entry["fen"], entry["move"], lesson)
+        if found is not None and gives_a_reason(lesson) and left[found.group]:
             left[found.group] -= 1
             chosen.append(found)
     assert not any(left.values())
@@ -50,6 +54,11 @@ def _file(path: Path, items: list[Item], answers: dict[str, Any]) -> Path:
     saved = {"protocol": REVISION, "sample": digest(items), "answers": answers}
     path.write_text(json.dumps(saved), encoding="utf-8")
     return path
+
+
+def test_a_lesson_without_a_reason_is_not_judged() -> None:
+    assert not gives_a_reason(lesson_of("fl7asfa0"))
+    assert all(gives_a_reason(lesson_of(game)) for game in ("4op0p4eh", "xrzn2h4d", "vaa06ch4"))
 
 
 def test_the_sheet_names_no_group_and_no_game(items: list[Item]) -> None:
