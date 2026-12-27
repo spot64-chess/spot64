@@ -10,7 +10,7 @@ from spot64.chess.analysis.models import EngineLine
 from spot64.explanations.motifs.lesson import explain_move
 from spot64.explanations.motifs.lines import Line, after, threat_board
 from spot64.explanations.motifs.search import LINE_LENGTH, _read, search_lines
-from tests.unit.coach_mistakes import entry_of
+from tests.unit.coach_mistakes import entry_of, explain
 
 pytestmark = pytest.mark.anyio
 
@@ -65,6 +65,7 @@ async def test_a_long_line_is_searched_once() -> None:
     [
         ("4gx4mkad", 2),  # the best move
         ("vaa06ch4", 3),  # a lost pawn: what was threatened before the move
+        ("r5urywfn", 2),  # a missed win
         ("evvfluof", 6),  # the best move threatens something; does the played one?
         ("xrzn2h4d", 6),  # the reply threatens something; does the reply to the best move?
         ("4op0p4eh", 5),  # neither
@@ -94,7 +95,7 @@ async def test_a_lesson_searches_only_what_it_can_use(game: str, searches: int) 
 
     lines = await search_lines(search, board, played, 300)
     assert len(searched) == searches
-    assert replace(lines, choices=recorded.choices) == recorded
+    assert explain_move(board, played, replace(lines, choices=recorded.choices)) == explain(entry)
 
 
 async def test_a_good_move_needs_only_its_own_lines() -> None:

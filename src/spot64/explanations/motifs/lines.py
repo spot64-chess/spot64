@@ -46,8 +46,8 @@ class Lines:
     """What the engine says about one played move.
 
     `best` starts on the board before the move and `reply` on the board after it. The rest is
-    there only when a lesson can use it: `before` and `choices` for a mistake, and the others for a
-    mistake that neither mate nor material explains.
+    there only when a lesson can use it: `choices` for a mistake, `before` unless the player missed
+    a win, and the others for a mistake that neither mate nor material explains.
 
     The threat lines start on `threat_board` of a board: of the one after the best move and after
     the played one, in the `answer` lines after the opponent's reply to each, and `before` on that

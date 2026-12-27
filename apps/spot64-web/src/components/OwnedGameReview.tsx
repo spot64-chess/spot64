@@ -103,7 +103,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const [gamePosition, setGamePosition] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [explored, setExplored] = useState<{ base: AnalysisTree; tree: AnalysisTree } | null>(null);
-  const [preview, setPreview] = useState<{ id: number; from?: number; moves: string[]; claim?: PositionExplanationClaim; marks?: Visualization[]; sentence?: SentenceEvidence } | null>(null);
+  // `auto`: shown without a click, so the arrow keys still step through the game.
+  const [preview, setPreview] = useState<{ id: number; from?: number; moves: string[]; claim?: PositionExplanationClaim; marks?: Visualization[]; sentence?: SentenceEvidence; auto?: boolean } | null>(null);
   const [retryLessonId, setRetryLessonId] = useState<string | null>(null);
   // Online answers by ply, or the error a lookup gave; only filled when the player asks.
   // AnalysisScreen keys this component by game, so a new game starts empty.
@@ -268,7 +269,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const showsGame = gamePosition || engine.evaluation.state !== 'off';
   const compare = () => { setGamePosition(false); setPreview(null); };
   const mistake = useMistake(shownMoment?.lesson, selectedMove?.move_uci, shownMoment, compare, boardFrame);
-  useLineKeys(tree, selected, select, busy !== 'load' && retryLessonId === null && !mistake.active && preview === null, boardFrame);
+  useLineKeys(tree, selected, select, busy !== 'load' && retryLessonId === null && !mistake.active && (preview === null || !!preview.auto), boardFrame);
   const mistakeBoard = preview?.id === selected || (showsGame && !retry && !mistake.active) ? null : mistake.board;
   // A mistake is shown on the position before it, so the bar and the tools speak of that position too.
   const boardPly = mistakeBoard ? selected - 1 : selected;
@@ -330,7 +331,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     reviewHeading.current?.focus({ preventScroll: true });
   };
   const explainMove = (move: NonNullable<typeof selectedMove>) => {
-    clearExample();
+    // An open lesson stays as it is, and so does its arrow.
+    mistake.stop();
+    if (!preview?.auto) setPreview(null);
     const pending: Detail = { coach: readExperimentalCoach() };
     setDetail(pending);
     void requestMoveExplanation(gameId, move).then(response => {
@@ -351,6 +354,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     </div>
     {detail.coach && <CoachLesson key={selectedMove.ply} gameId={gameId} move={selectedMove} board={boardFrame}
       pinnedSentence={preview?.from === selected - 1 ? preview.sentence : undefined}
+      onReady={marks => setPreview(current => current ?? { id: selected, from: selected - 1, moves: [], marks, auto: true })}
       onPreview={(moves, marks, sentence) => setPreview(moves && { id: selected, from: selected - 1, moves, marks, sentence })} />}
     {detail.response
       ? <ReviewMoveExplanation response={detail.response} move={selectedMove} board={boardFrame}
@@ -364,7 +368,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     name={shownMoment.lesson.diagnosis ? skillLabel(shownMoment.lesson.diagnosis.primary, review!.skill_names) : undefined} provisional={shownMoment.provisional}
     onCompare={!retry && showsGame ? () => { compare(); if (engine.evaluation.state !== 'off') engine.toggle(); } : undefined} />;
 
-  return <div className="analysis-screen owned-game-review working-screen" data-retrying={retry !== null || undefined} onKeyDown={event => {
+  return <div className="analysis-screen owned-game-review working-screen" data-retrying={retry !== null || undefined}
+    data-lesson-arrow={(preview?.auto && preview.id === selected) || undefined} onKeyDown={event => {
     // A dialog over the retry closes itself.
     if (event.key === 'Escape' && !event.defaultPrevented && retry && !(event.target as Element).closest('dialog')) { event.preventDefault(); closeRetry(); }
   }}>

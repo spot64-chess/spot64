@@ -23,7 +23,7 @@ function withLesson(source_fen: string): ReviewComparisonRead {
     line('After Bc4, Black has a knight in the centre on c6.', ['f1c4', 'b8c6'], 'Bc4 Nc6'),
     { kind: 'advice', text: 'From there it reaches both sides of the board.', detail: null, origin_fen: null, moves: [], squares: [], premises: [] },
     line('You could have played Nf3 or d4.', ['g1f3'], 'Nf3', [line('Nf3', ['g1f3'], 'Nf3'), line('d4', ['d2d4'], 'd4')]),
-    line('Nf3 was best: it takes that away.', ['g1f3'], 'Nf3'),
+    { ...line('Nf3 was best: it takes that away.', ['g1f3'], 'Nf3'), squares: ['e5'] },
   ] };
 }
 
@@ -66,6 +66,11 @@ describe('the experimental coach in a game review', () => {
     await act(async () => answer(lesson));
     expect(coach.getByText('After Bc4, Black has a knight in the centre on c6.')).toBeVisible();
     expect(screen.getByText('The bishop aims at f7.')).toBeVisible();
+    // The board shows the better move at once, from before the player's move.
+    const drawn = within(screen.getByRole('list', { name: 'Board annotations' }));
+    expect(drawn.getByText('1. Better move (g1 to f3)')).toBeInTheDocument();
+    expect(drawn.getByText(/The attack/)).toHaveTextContent('e5');
+    expect(screen.getByRole('button', { name: 'Before your move' })).toHaveAttribute('aria-pressed', 'true');
     // The moves behind the sentence show on the review board.
     fireEvent.click(coach.getAllByRole('button', { name: 'Show on the board' })[0]);
     expect(coach.getByText('Bc4 Nc6')).toBeVisible();
@@ -77,6 +82,36 @@ describe('the experimental coach in a game review', () => {
     fireEvent.click(coach.getAllByRole('button', { name: 'Show on the board' })[0]);
     fireEvent.click(coach.getByRole('button', { name: 'd4' }));
     expect(coach.getByRole('button', { name: 'd4' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps the arrow keys on the game while only the better move shows', async () => {
+    answers(() => Promise.resolve(lesson));
+    render(<AnalysisScreen gameId="game-1" initialPly={3} />);
+    await reviewTool('Explain my move');
+    expect(await screen.findByText('1. Better move (g1 to f3)')).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+    expect(screen.queryByRole('region', { name: 'Experimental coach' })).not.toBeInTheDocument();
+    expect(screen.queryByText('1. Better move (g1 to f3)')).not.toBeInTheDocument();
+  });
+
+  it('keeps the better move on the board when the explanation is asked for again', async () => {
+    answers(() => Promise.resolve(lesson));
+    render(<AnalysisScreen gameId="game-1" initialPly={3} />);
+    await reviewTool('Explain my move');
+    expect(await screen.findByText('1. Better move (g1 to f3)')).toBeInTheDocument();
+    await reviewTool('Explain my move');
+    expect(screen.getByText('1. Better move (g1 to f3)')).toBeInTheDocument();
+  });
+
+  it('leaves the board alone when the player already looks at a line', async () => {
+    let answer!: (read: ReviewComparisonRead) => void;
+    answers(() => new Promise(resolve => { answer = resolve; }));
+    render(<AnalysisScreen gameId="game-1" initialPly={3} />);
+    await reviewTool('Explain my move');
+    await screen.findByRole('group', { name: 'You played' });
+    fireEvent.click(screen.getByRole('button', { name: 'Before your move' }));
+    await act(async () => answer(lesson));
+    expect(screen.queryByText(/Better move \(g1 to f3\)/)).not.toBeInTheDocument();
   });
 
   it('asks for the lesson in the tone the player chose', async () => {

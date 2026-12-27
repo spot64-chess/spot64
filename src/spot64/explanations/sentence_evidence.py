@@ -18,7 +18,7 @@ class SentenceEvidence(BaseModel):
     # The position a line replays from, or the one a fact describes.
     origin_fen: str | None = None
     moves: list[str]
-    # Squares a fact marks on its position.
+    # Squares a fact marks on its position, or that a line's sentence names besides its moves.
     squares: list[str] = Field(default_factory=list)
     # Every line and fact behind the sentence, when it has more than its own proof.
     premises: list["SentenceEvidence"] = Field(default_factory=list)
@@ -44,8 +44,10 @@ class SentenceEvidence(BaseModel):
     def validate_proof(self) -> Self:
         if self.kind != "line" and self.moves:
             raise ValueError("Only line evidence can carry a replay")
-        if self.squares and self.kind != "fact":
-            raise ValueError("Only fact evidence can mark squares")
+        if self.squares and self.kind not in ("line", "fact"):
+            raise ValueError("Only line and fact evidence can mark squares")
+        for square in self.squares:
+            chess.parse_square(square)
         if self.kind in ("advice", "unavailable"):
             if self.origin_fen is not None or self.detail is not None:
                 raise ValueError("Advice and unavailable evidence cannot carry proof")
@@ -56,8 +58,6 @@ class SentenceEvidence(BaseModel):
         if self.kind == "fact":
             if not self.detail:
                 raise ValueError("Fact evidence must name the fact")
-            for square in self.squares:
-                chess.parse_square(square)
             return self
         if not self.moves:
             raise ValueError("Line evidence requires at least one move")

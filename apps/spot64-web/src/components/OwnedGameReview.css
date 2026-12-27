@@ -1,5 +1,5 @@
-/* The retry panel already names the hint or better move. Keep its square descriptions available to screen readers. */
-.owned-game-review[data-retrying] .board-annotation-text {
+/* The retry panel and the lesson already name the hint or better move. Keep its square descriptions available to screen readers. */
+.owned-game-review:is([data-retrying], [data-lesson-arrow]) .board-annotation-text {
   position: absolute;
   width: 1px;
   height: 1px;

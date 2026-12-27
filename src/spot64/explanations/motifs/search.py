@@ -66,9 +66,9 @@ async def search_lines(search: Search, board: chess.Board, played: chess.Move, n
         passed = threat_board(after(board, moves))
         return None if passed is None else await _line(search, passed, nodes // 3)
 
-    if kind == "fine":
+    if kind in ("fine", "missed tactic"):
         return Lines(best, reply)
-    if kind != "positional":
+    if kind == "tactical":
         return Lines(best, reply, before=await threat())
     good, bad = best.moves[:PLIES], (played, *reply.moves[: PLIES - 1])
     # What the second line of a pair says counts only if the first one is a threat.

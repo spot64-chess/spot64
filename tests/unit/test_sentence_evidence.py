@@ -47,18 +47,13 @@ def test_no_other_kind_can_carry_replay_moves(kind: str) -> None:
             "'e9' is not in list",
         ),
         (
-            {
-                "kind": "line",
-                "origin_fen": chess.STARTING_FEN,
-                "moves": ["e2e4"],
-                "squares": ["e4"],
-            },
-            "Only fact evidence can mark squares",
+            {"kind": "advice", "moves": [], "squares": ["e4"]},
+            "Only line and fact evidence can mark squares",
         ),
         ({"kind": "advice", "origin_fen": chess.STARTING_FEN, "moves": []}, "cannot carry proof"),
     ],
 )
-def test_a_fact_needs_its_position_and_only_a_fact_marks_squares(
+def test_a_fact_needs_its_position_and_advice_marks_no_squares(
     evidence: dict[str, object], reason: str
 ) -> None:
     with pytest.raises(ValidationError, match=reason):

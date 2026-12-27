@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from 'react';
 import { ApiClient, ApiRequestError } from '../api/client';
 import type { GameMoveReviewRead, SentenceEvidence, Visualization } from '../api/types';
 import { readCoachTone } from '../experimentalCoach';
@@ -28,22 +28,41 @@ async function readLesson(gameId: string, move: GameMoveReviewRead, signal: Abor
   }
 }
 
+/** The better move as an arrow, with the pieces its sentence names. The moves of every sentence
+ * start with the played move or with a better one, and the best one comes first. */
+function betterMove(told: SentenceEvidence[], played: string): Visualization[] {
+  const best = told.find(sentence => sentence.moves.length > 0 && sentence.moves[0] !== played)?.moves[0];
+  if (!best) return [];
+  const squares = told.flatMap(sentence => sentence.moves[0] === best ? sentence.squares : []);
+  return [
+    { command: 'draw_arrow', intent: 'better', origin: best.slice(0, 2), target: best.slice(2, 4), description: 'Better move' },
+    ...squares.map(square => ({ command: 'highlight_square' as const, square, description: 'The attack' })),
+  ];
+}
+
 interface Props {
   gameId: string;
   move: GameMoveReviewRead;
   pinnedSentence?: SentenceEvidence;
   onPreview: (moves: string[] | null, marks?: Visualization[], sentence?: SentenceEvidence) => void;
+  /** The lesson is here: marks for the board before the move, unless it already shows something. */
+  onReady: (marks: Visualization[]) => void;
   /** The review board the evidence shows on. */
   board?: RefObject<HTMLElement | null>;
 }
 
 /** The experimental coach's lesson for one move. Give it a key per move: it asks once, when it opens. */
-export function CoachLesson({ gameId, move, pinnedSentence, onPreview, board }: Props) {
+export function CoachLesson({ gameId, move, pinnedSentence, onPreview, onReady, board }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [lesson, setLesson] = useState<Lesson>();
+  const arrived = useEffectEvent((read: Lesson | undefined) => {
+    setLesson(read);
+    const marks = read && 'told' in read ? betterMove(read.told, move.move_uci) : [];
+    if (marks.length > 0) onReady(marks);
+  });
   useEffect(() => {
     const controller = new AbortController();
-    void readLesson(gameId, move, controller.signal).then(read => { if (!controller.signal.aborted) setLesson(read); });
+    void readLesson(gameId, move, controller.signal).then(read => { if (!controller.signal.aborted) arrived(read); });
     return () => controller.abort();
   }, [gameId, move, attempt]);
 
