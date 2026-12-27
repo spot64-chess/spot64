@@ -32,8 +32,8 @@ def test_what_was_there_before_is_the_reason_only_if_nothing_changed() -> None:
 
 
 def test_a_threat_is_something_that_the_next_move_wins() -> None:
-    """After Nb4, Nxc2+ would win the queen two moves later. A lesson doesn't call that a threat."""
-    assert lesson_of("v1qe2gmv").threat == ""
+    """After Nb4, Nxc2+ wins a pawn at once, and the queen two moves later. Only the pawn counts."""
+    assert lesson_of("v1qe2gmv").threat == "to win a pawn"
     assert lesson_of("evvfluof").threat == "to win a pawn"
 
 

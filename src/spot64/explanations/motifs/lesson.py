@@ -277,16 +277,19 @@ def _own(
 
 
 def _threat(after: chess.Board, line: Line | None) -> str:
-    """What the side that just moved threatens: mate, or material that the next move wins."""
+    """What the side that just moved threatens: mate, or material that the next move wins.
+
+    The rest of the line may win more, but it doesn't give anything back.
+    """
     passed = threat_board(after)
     if passed is None or line is None or not line.moves:
         return ""
     if line.score >= FORCED_MATE:
         return "mate" if line.mate == 1 else f"mate in {line.mate}"
-    at_once = len(_proof(passed, line.moves, passed.turn)) == 1
-    if not at_once or _gain(passed, line.moves, passed.turn) < 1:
+    at_once = line.moves[:2]  # the answer shows whether the piece is taken back
+    if not 1 <= _gain(passed, at_once, passed.turn) <= _gain(passed, line.moves, passed.turn):
         return ""
-    won = material(passed, line.moves, passed.turn)
+    won = material(passed, at_once, passed.turn)
     return f"to get {won}" if won == "a new queen" else f"to win {won}"
 
 
