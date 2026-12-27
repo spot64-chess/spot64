@@ -13,7 +13,7 @@ from typing import Any
 import chess
 import pytest
 
-from spot64.explanations.motifs.lesson import Lesson, Line, Motif, explain_move
+from spot64.explanations.motifs.lesson import Lesson, Line, Lines, Motif, explain_move
 
 LESSONS = Path(__file__).parents[1] / "fixtures/coach/lessons.json"
 RECORDED: list[dict[str, Any]] = json.loads(LESSONS.read_text(encoding="utf-8"))
@@ -32,10 +32,7 @@ def _explain(entry: dict[str, Any]) -> Lesson:
     return explain_move(
         chess.Board(entry["fen"]),
         chess.Move.from_uci(entry["move"]),
-        best=best,
-        reply=reply,
-        threat_best=_line(entry["threat_best"]),
-        threat_played=_line(entry["threat_played"]),
+        Lines(best, reply, _line(entry["threat_best"]), _line(entry["threat_played"])),
     )
 
 

@@ -12,11 +12,10 @@ from dataclasses import replace
 
 import chess
 
-from spot64.explanations.motifs.lesson import Lesson, Line, explain_move, threat_board
+from spot64.explanations.motifs.lesson import Lesson, Line, Lines, explain_move, threat_board
 from spot64.providers.stockfish.pool import EnginePoolManager, PooledStockfishAdapter
 
-NODES = 300_000
-THREAT_NODES = NODES // 3
+NODES = 300_000  # before and after the move; a threat gets a third of it
 LINE_LENGTH = 10  # half-moves
 # Wall deadline for one lesson. Reaching it is an error, never a shorter search.
 DEADLINE_S = 60.0
@@ -49,25 +48,24 @@ async def _line(search: Search, board: chess.Board, nodes: int) -> Line:
     return replace(line, moves=tuple(moves))
 
 
-async def _threat(search: Search, board: chess.Board, move: chess.Move) -> Line | None:
+async def _threat(search: Search, board: chess.Board, move: chess.Move, nodes: int) -> Line | None:
     after = board.copy()
     after.push(move)
     passed = threat_board(after)
-    return None if passed is None else await _line(search, passed, THREAT_NODES)
+    return None if passed is None else await _line(search, passed, nodes)
 
 
-async def searched_lesson(search: Search, board: chess.Board, played: chess.Move) -> Lesson:
+async def search_lines(search: Search, board: chess.Board, played: chess.Move, nodes: int) -> Lines:
     after = board.copy()
     after.push(played)
-    best = await _line(search, board, NODES)
-    reply = await _line(search, after, NODES)
-    return explain_move(
-        board,
-        played,
-        best=best,
-        reply=reply,
-        threat_best=await _threat(search, board, best.moves[0]),
-        threat_played=(None if best.moves[0] == played else await _threat(search, board, played)),
+    best = await _line(search, board, nodes)
+    reply = await _line(search, after, nodes)
+    is_best = best.moves[0] == played
+    return Lines(
+        best,
+        reply,
+        threat_best=await _threat(search, board, best.moves[0], nodes // 3),
+        threat_played=None if is_best else await _threat(search, board, played, nodes // 3),
     )
 
 
@@ -86,12 +84,14 @@ def fresh_search(engine: PooledStockfishAdapter) -> Search:
 async def coach_lesson(manager: EnginePoolManager, fen: str, played: chess.Move) -> Lesson:
     """The lesson for ``played``; ``TimeoutError`` means that the engines are busy."""
     deadline = asyncio.get_running_loop().time() + DEADLINE_S
+    board = chess.Board(fen)
     searching = False
     try:
         async with manager.on_demand_engine(deadline) as engine:
             searching = True
-            return await searched_lesson(fresh_search(engine), chess.Board(fen), played)
+            lines = await search_lines(fresh_search(engine), board, played, NODES)
     except TimeoutError:
         if searching:
             raise LessonTooSlowError from None
         raise
+    return explain_move(board, played, lines)

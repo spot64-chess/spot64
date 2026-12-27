@@ -3,8 +3,8 @@
 import chess
 import pytest
 
-from spot64.explanations.motifs.lesson import Line
-from spot64.explanations.motifs.search import LINE_LENGTH, NODES, THREAT_NODES, searched_lesson
+from spot64.explanations.motifs.lesson import Line, explain_move
+from spot64.explanations.motifs.search import LINE_LENGTH, search_lines
 
 pytestmark = pytest.mark.anyio
 
@@ -31,22 +31,23 @@ class _Engine:
 async def test_short_lines_are_searched_on_from_their_end() -> None:
     engine = _Engine()
     board = chess.Board(FEN)
-    lesson = await searched_lesson(engine, board, chess.Move.from_uci("f3e5"))
+    lines = await search_lines(engine, board, chess.Move.from_uci("f3e5"), 300)
     # Each of the four lines needs four searches of three half-moves to reach ten.
     assert LINE_LENGTH == 10
-    assert [nodes for _, nodes in engine.searches] == [NODES] * 8 + [THREAT_NODES] * 8
+    assert [nodes for _, nodes in engine.searches] == [300] * 8 + [100] * 8
     after = board.copy()
     after.push_uci("f3e5")
     starts = [fen for fen, _ in engine.searches[::4]]
     assert starts[:2] == [board.fen(), after.fen()]
     # The score is the one of the search from the start of the line.
-    assert (lesson.score_best, lesson.score_played) == (1, -5)
+    assert (lines.best.cp, lines.reply.cp) == (1, 5)
+    assert len(lines.best.moves) == len(lines.reply.moves) == 12
     assert board.fen() == FEN
 
 
 async def test_a_long_line_is_searched_once() -> None:
     engine = _Engine(length=LINE_LENGTH)
-    await searched_lesson(engine, chess.Board(FEN), chess.Move.from_uci("f3e5"))
+    await search_lines(engine, chess.Board(FEN), chess.Move.from_uci("f3e5"), 300)
     assert len(engine.searches) == 4
 
 
@@ -60,9 +61,9 @@ async def test_a_move_that_ends_the_game_is_not_searched() -> None:
         searched.append(at.fen())
         return Line((mate,), mate=1)
 
-    lesson = await searched_lesson(search, board, mate)
+    lines = await search_lines(search, board, mate, 300)
     assert searched == [board.fen()]
-    assert lesson.text == "Qh4# is the best move."
+    assert explain_move(board, mate, lines).text == "Qh4# is the best move."
 
 
 async def test_an_engine_without_a_move_is_an_error() -> None:
@@ -70,4 +71,4 @@ async def test_an_engine_without_a_move_is_an_error() -> None:
         return Line((), cp=0)
 
     with pytest.raises(ValueError, match="no move"):
-        await searched_lesson(search, chess.Board(FEN), chess.Move.from_uci("f3e5"))
+        await search_lines(search, chess.Board(FEN), chess.Move.from_uci("f3e5"), 300)

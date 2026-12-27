@@ -20,7 +20,7 @@ from spot64.api.models import Player, PlayerCredential, issue_player_token
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.games.models import Game
 from spot64.explanations.motifs import search
-from spot64.explanations.motifs.lesson import Line, explain_move
+from spot64.explanations.motifs.lesson import Line, Lines, explain_move
 from tests.integration.test_game_review import _stage
 
 PLAYER = "coach-player"
@@ -65,8 +65,7 @@ def test_the_same_mistake_gets_the_same_lesson_and_nothing_is_saved(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     endpoint, headers = review
-    monkeypatch.setattr(search, "NODES", 20_000)
-    monkeypatch.setattr(search, "THREAT_NODES", 10_000)
+    monkeypatch.setattr(search, "NODES", 30_000)
     saved = db_session.exec(select(func.count()).select_from(EngineAnalysis)).one()
     first, second = (client.post(endpoint, headers=headers, json=EXPERIMENTAL) for _ in range(2))
     assert first.status_code == 200, first.text
@@ -116,7 +115,7 @@ def test_a_computer_that_is_too_slow_is_not_told_that_the_engine_is_busy(
         await asyncio.sleep(30)
 
     client.portal.call(app.state.engine_pool_manager.interactive_pool.initialize)
-    monkeypatch.setattr(search, "searched_lesson", endless)
+    monkeypatch.setattr(search, "search_lines", endless)
     monkeypatch.setattr(search, "DEADLINE_S", 0.2)
     response = client.post(endpoint, headers=headers, json=EXPERIMENTAL)
     assert response.status_code == 504, response.text
@@ -143,14 +142,8 @@ def test_the_next_mistake_takes_the_engine_from_the_last_one(
                     stopping.set()
                     await asyncio.to_thread(replaced_twice.wait, 10)
         best = Line((chess.Move.from_uci("f3d4"),), cp=130)
-        return explain_move(
-            chess.Board(fen),
-            played,
-            best=best,
-            reply=Line((chess.Move.from_uci("d8g5"),), cp=-38),
-            threat_best=None,
-            threat_played=None,
-        )
+        reply = Line((chess.Move.from_uci("d8g5"),), cp=-38)
+        return explain_move(chess.Board(fen), played, Lines(best, reply, None, None))
 
     claim, claims = ExplanationCalls.claim, 0
 
