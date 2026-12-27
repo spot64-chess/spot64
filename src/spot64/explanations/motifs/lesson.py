@@ -283,20 +283,23 @@ def _own(
 def _threat(after: chess.Board, line: Line | None) -> str:
     """What the side that just moved threatens: mate, or material that the next move wins.
 
-    The answer to that move is counted too. A pawn that takes a protected knight is taken back,
-    and it has still won a knight for a pawn. The rest of the line may win more, but it doesn't
-    give anything back.
+    The trades that follow at once are counted too. A pawn that takes a protected knight is taken
+    back, and it has still won a knight for a pawn. The rest of the line may win more, but it
+    doesn't give anything back.
     """
     passed = threat_board(after)
     if passed is None or line is None or not line.moves:
         return ""
     if line.score >= FORCED_MATE:
         return "mate" if line.mate == 1 else f"mate in {line.mate}"
-    player, end = passed.turn, _after(passed, line.moves[:2])
-    at_once = _worth(_difference(_count(passed, player), _count(end, player)))
-    if not 1 <= at_once <= _gain(passed, line.moves, player):
+    player = passed.turn
+    start, *quiet = _quiet(passed, line.moves, player)
+    if not quiet:
         return ""
-    won = _won(passed, end, player)
+    at_once = _worth(_difference(start.pieces, quiet[0].pieces))
+    if not 1 <= at_once <= _worth(_difference(start.pieces, quiet[-1].pieces)):
+        return ""
+    won = _won(passed, _after(passed, line.moves[: quiet[0].moves]), player)
     return f"to get {won}" if won == "a new queen" else f"to win {won}"
 
 

@@ -41,8 +41,15 @@ def test_a_threat_counts_when_the_capture_is_taken_back() -> None:
     """f4 attacks a protected knight and c4 a protected bishop, each with a pawn."""
     assert lesson_of("hr4bnpwm").threat == "to win a knight for a pawn"
     assert lesson_of("i6dbw2o6").threat == "to win a bishop for a pawn"
-    # A bishop that takes a protected knight wins nothing: that is an even trade.
-    assert lesson_of("113v70q6").threat == ""
+    # A bishop that takes a protected bishop wins nothing: that is an even trade.
+    assert lesson_of("8tay8u2x").threat == ""
+    # Here each side takes a knight.
+    assert lesson_of("lxd52sl9").threat == ""
+
+
+def test_a_threat_counts_the_trades_until_they_stop() -> None:
+    """Nd5 threatens Bxg5. White takes the knight on d5 first, so the pieces look even at once."""
+    assert lesson_of("a9qyi70u").threat == "to win a knight"
 
 
 def test_a_tactic_is_named_only_if_it_hits_a_piece_that_falls() -> None:
