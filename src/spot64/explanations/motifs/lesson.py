@@ -242,16 +242,24 @@ def _present(motif: Hit, hits: Sequence[Hit]) -> bool:
     )
 
 
-def _lasting(
-    root: chess.Board, moves: Sequence[chess.Move], player: chess.Color
-) -> dict[MotifKey, Motif]:
-    """Motifs on the board after the reply that are still there two half-moves later."""
+def _own(
+    root: chess.Board,
+    moves: Sequence[chess.Move],
+    other: Sequence[chess.Move],
+    player: chess.Color,
+) -> tuple[Motif, ...]:
+    """Motifs on the board after the reply, and still there two half-moves later.
+
+    A motif that the other line's board shows after its reply too is no difference between
+    the two moves.
+    """
     before = tuple(View(root).hits())
     later = tuple(View(_after(root, moves[: PLIES + 2])).hits())
+    shared = {(hit.number, hit.side) for hit in View(_after(root, other[:PLIES])).hits()}
     found: dict[MotifKey, Motif] = {}
     for hit in View(_after(root, moves[:PLIES])).hits():
         key = (hit.number, hit.side)
-        if key in found or not _present(hit, later):
+        if key in shared or key in found or hit.number in JUDGEMENT or not _present(hit, later):
             continue
         found[key] = Motif(
             hit.number,
@@ -260,7 +268,7 @@ def _lasting(
             names(hit.focus),
             before=_present(hit, before),
         )
-    return found
+    return tuple(found.values())
 
 
 def _tactics(
@@ -310,18 +318,8 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
         )
         return tuple(sorted(near, key=lambda motif: motif.rank))
 
-    after_played = _lasting(root, played_line, player)
-    after_best = _lasting(root, best_line, player)
-    given = ranked(
-        after_played[key]
-        for key in after_played.keys() - after_best.keys()
-        if not after_played[key].yours and key[0] not in JUDGEMENT
-    )
-    lost = ranked(
-        after_best[key]
-        for key in after_best.keys() - after_played.keys()
-        if after_best[key].yours and key[0] not in JUDGEMENT
-    )
+    given = ranked(m for m in _own(root, played_line, best_line, player) if not m.yours)
+    lost = ranked(m for m in _own(root, best_line, played_line, player) if m.yours)
     gain_best = _gain(root, best_line, player)
     gain_played = _gain(root, played_line, player)
     won_line = _proof(root, best_line, player)

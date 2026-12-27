@@ -96,6 +96,16 @@ def test_what_the_better_move_brings_is_not_something_kept() -> None:
     )
 
 
+def test_what_both_moves_lead_to_is_not_a_reason() -> None:
+    # d4 doesn't take the opponent's control of e4 and d5 away.
+    lesson = _lesson("qgh2jlf1")
+    assert "Control of key central squares" not in {m.name for m in (*lesson.given, *lesson.lost)}
+    assert lesson.text == (
+        "After a3, the opponent still has more room to manoeuvre. "
+        "d4 takes that away. Cost: 1.6 pawns."
+    )
+
+
 @pytest.mark.parametrize(
     ("site", "text"),
     [
