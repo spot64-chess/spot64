@@ -163,8 +163,15 @@ def _change(
 ) -> dict[int, int]:
     """Pieces won (or lost, below zero) by the player in the first moves of a line, by kind."""
     quiet = _quiet(root, moves, player)
-    before, after = quiet[0].pieces, [at.pieces for at in quiet if at.moves <= within][-1]
+    return _difference(quiet[0].pieces, [at.pieces for at in quiet if at.moves <= within][-1])
+
+
+def _difference(before: dict[int, int], after: dict[int, int]) -> dict[int, int]:
     return {k: after[k] - before[k] for k in VALUE}
+
+
+def _worth(change: dict[int, int]) -> int:
+    return sum(VALUE[k] * n for k, n in change.items())
 
 
 def _proof(
@@ -181,15 +188,19 @@ def _gain(
     player: chess.Color,
     within: int = COUNTED,
 ) -> int:
-    return sum(VALUE[k] * n for k, n in _change(root, moves, player, within).items())
+    return _worth(_change(root, moves, player, within))
 
 
 def material(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> str:
     """What the line wins for the player: "a pawn", "a rook for a knight", "a new queen"."""
-    if _new_queen(root, moves, player):
+    return _won(root, _after(root, moves[: _quiet(root, moves, player)[-1].moves]), player)
+
+
+def _won(root: chess.Board, end: chess.Board, player: chess.Color) -> str:
+    """What the player has won on the way from one board to the other."""
+    change = _difference(_count(root, player), _count(end, player))
+    if change[chess.QUEEN] > 0 and end.promoted & end.queens & end.occupied_co[player]:
         return "a new queen"
-    change = _change(root, moves, player)
-    end = _after(root, moves[: _quiet(root, moves, player)[-1].moves])
     names = {kind: chess.piece_name(kind) for kind in VALUE} | {MINOR: _minor(root, end, player)}
 
     def say(sign: int) -> str:
@@ -216,13 +227,6 @@ def _minor(root: chess.Board, end: chess.Board, player: chess.Color) -> str:
     if knights * bishops > 0 or not knights + bishops:
         return "piece"
     return "knight" if abs(knights) > abs(bishops) else "bishop"
-
-
-def _new_queen(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> bool:
-    """Whether the line leaves the player a queen more because a pawn became one."""
-    end = _after(root, moves[: _quiet(root, moves, player)[-1].moves])
-    promoted = end.promoted & end.queens & end.occupied_co[player]
-    return bool(promoted) and _change(root, moves, player)[chess.QUEEN] > 0
 
 
 def _present(motif: Hit, hits: Sequence[Hit]) -> bool:
@@ -279,17 +283,20 @@ def _own(
 def _threat(after: chess.Board, line: Line | None) -> str:
     """What the side that just moved threatens: mate, or material that the next move wins.
 
-    The rest of the line may win more, but it doesn't give anything back.
+    The answer to that move is counted too. A pawn that takes a protected knight is taken back,
+    and it has still won a knight for a pawn. The rest of the line may win more, but it doesn't
+    give anything back.
     """
     passed = threat_board(after)
     if passed is None or line is None or not line.moves:
         return ""
     if line.score >= FORCED_MATE:
         return "mate" if line.mate == 1 else f"mate in {line.mate}"
-    at_once = line.moves[:2]  # the answer shows whether the piece is taken back
-    if not 1 <= _gain(passed, at_once, passed.turn) <= _gain(passed, line.moves, passed.turn):
+    player, end = passed.turn, _after(passed, line.moves[:2])
+    at_once = _worth(_difference(_count(passed, player), _count(end, player)))
+    if not 1 <= at_once <= _gain(passed, line.moves, player):
         return ""
-    won = material(passed, at_once, passed.turn)
+    won = _won(passed, end, player)
     return f"to get {won}" if won == "a new queen" else f"to win {won}"
 
 
