@@ -5,7 +5,7 @@ import re
 import chess
 import pytest
 
-from spot64.api.review_coach import lesson_read
+from spot64.api.review_coach import lesson_evidence
 from spot64.explanations.motifs.lesson import JUDGEMENT, Line, Lines, explain_move
 from spot64.explanations.motifs.motif_rules import NAMES
 from spot64.explanations.motifs.telling import Telling, tell
@@ -131,7 +131,7 @@ def test_a_lesson_offers_the_good_moves_and_plays_each_of_them() -> None:
     choices = (_line("e2e4 e7e5", cp=40), _line("d2d4 d7d5", cp=38), _line("g1f3", cp=35))
     lines = Lines(choices[0], _line("e7e5", cp=60), None, None, choices)
     lesson = explain_move(board, chess.Move.from_uci("a2a3"), lines)
-    offer = next(sentence for sentence in lesson_read(lesson).more if sentence.premises)
+    offer = next(sentence for sentence in lesson_evidence(lesson) if sentence.premises)
     assert offer.text == "You could have played e4, d4 or Nf3."
     assert [(move.text, move.moves) for move in offer.premises] == [
         ("e4", ["e2e4", "e7e5"]),

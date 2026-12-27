@@ -2557,15 +2557,6 @@ export interface components {
             /** Students */
             students: components["schemas"]["CoachStudentSummary"][];
         };
-        /**
-         * CoachLessonRead
-         * @description What happened, and then why, what else was good and which move was best.
-         */
-        CoachLessonRead: {
-            happened: components["schemas"]["SentenceEvidence"];
-            /** More */
-            more: components["schemas"]["SentenceEvidence"][];
-        };
         /** CoachStudentDetail */
         CoachStudentDetail: {
             evidence: components["schemas"]["EvidenceReport"];
@@ -5835,7 +5826,8 @@ export interface components {
         };
         /** ReviewComparisonRead */
         ReviewComparisonRead: {
-            lesson: components["schemas"]["CoachLessonRead"] | null;
+            /** Lesson */
+            lesson: components["schemas"]["SentenceEvidence"][] | null;
             played: components["schemas"]["ReviewBranchRead"];
             preferred: components["schemas"]["ReviewBranchRead"] | null;
             /**

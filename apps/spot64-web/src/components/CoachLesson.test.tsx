@@ -19,14 +19,12 @@ const busy = () => new ApiRequestError('Analysis capacity is busy; try again sho
 function withLesson(source_fen: string): ReviewComparisonRead {
   const line = (text: string, moves: string[], detail: string, premises: SentenceEvidence[] = []): SentenceEvidence =>
     ({ kind: 'line', text, detail, origin_fen: source_fen, moves, squares: [], premises });
-  return { ...reviewComparison(source_fen), lesson: {
-    happened: line('After Bc4, Black has a knight in the centre on c6.', ['f1c4', 'b8c6'], 'Bc4 Nc6'),
-    more: [
-      { kind: 'advice', text: 'From there it reaches both sides of the board.', detail: null, origin_fen: null, moves: [], squares: [], premises: [] },
-      line('You could have played Nf3 or d4.', ['g1f3'], 'Nf3', [line('Nf3', ['g1f3'], 'Nf3'), line('d4', ['d2d4'], 'd4')]),
-      line('Nf3 was best: it takes that away.', ['g1f3'], 'Nf3'),
-    ],
-  } };
+  return { ...reviewComparison(source_fen), lesson: [
+    line('After Bc4, Black has a knight in the centre on c6.', ['f1c4', 'b8c6'], 'Bc4 Nc6'),
+    { kind: 'advice', text: 'From there it reaches both sides of the board.', detail: null, origin_fen: null, moves: [], squares: [], premises: [] },
+    line('You could have played Nf3 or d4.', ['g1f3'], 'Nf3', [line('Nf3', ['g1f3'], 'Nf3'), line('d4', ['d2d4'], 'd4')]),
+    line('Nf3 was best: it takes that away.', ['g1f3'], 'Nf3'),
+  ] };
 }
 
 describe('the experimental coach in a game review', () => {

@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { ApiClient, ApiRequestError } from '../api/client';
-import type { CoachLessonRead, GameMoveReviewRead, SentenceEvidence, Visualization } from '../api/types';
+import type { GameMoveReviewRead, SentenceEvidence, Visualization } from '../api/types';
 import { errorNotice } from './ErrorNotice';
 import { ExplanationSentences } from './ExplanationSentences';
 import { Button, LoadingLine } from './Primitives';
 import { BUSY_RETRY_DELAYS_MS } from './useEngine';
 
-type Lesson = { told: CoachLessonRead | null } | { error: ReactNode };
+type Lesson = { told: SentenceEvidence[] } | { error: ReactNode };
 
 /** The engine serves one request at a time, so a busy answer is tried again before it shows. */
 async function readLesson(gameId: string, move: GameMoveReviewRead, signal: AbortSignal): Promise<Lesson | undefined> {
@@ -14,7 +14,7 @@ async function readLesson(gameId: string, move: GameMoveReviewRead, signal: Abor
     try {
       const read = await ApiClient.explainReviewMove(gameId, move.ply, { coach: 'experimental', signal });
       const current = read?.source_fen === move.source_fen && read.played.moves[0]?.uci === move.move_uci;
-      return { told: current ? read.lesson ?? null : null };
+      return { told: current ? read.lesson ?? [] : [] };
     } catch (caught) {
       if (signal.aborted) return undefined;
       if (caught instanceof ApiRequestError && caught.status === 503 && tries < BUSY_RETRY_DELAYS_MS.length) {
@@ -47,7 +47,7 @@ export function CoachLesson({ gameId, move, pinnedSentence, onPreview, board }: 
   }, [gameId, move, attempt]);
 
   // The lines below say what happened when the coach has nothing to add.
-  if (lesson && 'told' in lesson && !lesson.told) return null;
+  if (lesson && 'told' in lesson && !lesson.told.length) return null;
   const sentences = (shown: SentenceEvidence[]) => <ExplanationSentences sentences={shown} selected={pinnedSentence}
     label="Evidence: Experimental coach" returnLabel="Return to game" board={board}
     onPreview={(moves, sentence, marks) => onPreview(moves, marks, sentence)} />;
@@ -55,11 +55,11 @@ export function CoachLesson({ gameId, move, pinnedSentence, onPreview, board }: 
     <h4>Experimental coach</h4>
     {!lesson ? <LoadingLine>Looking for the reason…</LoadingLine>
       : 'error' in lesson ? <>{lesson.error}<Button onClick={() => { setLesson(undefined); setAttempt(count => count + 1); }}>Try again</Button></>
-        : lesson.told && <>
-          {sentences([lesson.told.happened])}
-          {lesson.told.more.length > 0 && <details>
+        : <>
+          {sentences(lesson.told.slice(0, 1))}
+          {lesson.told.length > 1 && <details>
             <summary>Why, and what was better</summary>
-            {lesson.told.more.map((sentence, index) => <div key={index}>{sentences([sentence])}</div>)}
+            {lesson.told.slice(1).map((sentence, index) => <div key={index}>{sentences([sentence])}</div>)}
           </details>}
         </>}
   </section>;

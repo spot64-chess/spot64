@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from spot64.api.insights import PositionAnalysisMove
-from spot64.api.review_coach import CoachLessonRead, read_coach_lesson
+from spot64.api.review_coach import read_coach_lesson
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview
 from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game
@@ -67,8 +67,9 @@ class ReviewComparisonRead(BaseModel):
     review_id: UUID
     played: ReviewBranchRead
     preferred: ReviewBranchRead | None
-    # The experimental coach's lesson; only a request that names that coach gets one.
-    lesson: CoachLessonRead | None = None
+    # The experimental coach's lesson; only a request that names that coach gets one. The first
+    # sentence says what happened, the others why, what else was good and which move was best.
+    lesson: list[SentenceEvidence] | None = None
 
 
 def _review_line(board: chess.Board, line: ScoredLine) -> Branch:
@@ -298,7 +299,7 @@ async def coach_review_comparison(
 def _comparison_read(
     comparison: ReviewComparison,
     claims: _ReviewClaims,
-    lesson: CoachLessonRead | None = None,
+    lesson: list[SentenceEvidence] | None = None,
 ) -> ReviewComparisonRead:
     return ReviewComparisonRead(
         source_fen=comparison.fen,

@@ -1700,27 +1700,6 @@
         "title": "CoachDashboard",
         "type": "object"
       },
-      "CoachLessonRead": {
-        "description": "What happened, and then why, what else was good and which move was best.",
-        "properties": {
-          "happened": {
-            "$ref": "#/components/schemas/SentenceEvidence"
-          },
-          "more": {
-            "items": {
-              "$ref": "#/components/schemas/SentenceEvidence"
-            },
-            "title": "More",
-            "type": "array"
-          }
-        },
-        "required": [
-          "happened",
-          "more"
-        ],
-        "title": "CoachLessonRead",
-        "type": "object"
-      },
       "CoachStudentDetail": {
         "properties": {
           "evidence": {
@@ -11137,12 +11116,16 @@
           "lesson": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/CoachLessonRead"
+                "items": {
+                  "$ref": "#/components/schemas/SentenceEvidence"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Lesson"
           },
           "played": {
             "$ref": "#/components/schemas/ReviewBranchRead"
