@@ -21,6 +21,7 @@ from typing import Literal
 
 import chess
 
+SQUARE = re.compile(r"\b[a-h][1-8]\b")
 MOST_SQUARES = 3  # more squares than this in one sentence are too many to read
 
 MOTIFS: dict[int, tuple[str, str]] = {
@@ -360,7 +361,9 @@ LESSON: dict[Tone, dict[str, str]] = {
         "missed mate": "You missed a mate in {n}.",
         "missed": "You missed a chance to win {material}.",
         "missed a queen": "You missed a chance to get a new queen.",
+        "left": "You left your {piece} under attack.",
         "missed a threat": "You missed a strong threat.",
+        "lets threaten": "After {played}, {reply} threatens {answer}.",
         "has": "After {played}, {Foe} has {idea}.",
         "still has": "After {played}, {Foe} still has {idea}.",
         "missed idea": "You could have had {idea}.",
@@ -390,7 +393,9 @@ LESSON: dict[Tone, dict[str, str]] = {
         "missed mate": "So close! There was a mate in {n}.",
         "missed": "Nearly! You had a chance to win {material}.",
         "missed a queen": "Nearly! You had a chance to get a new queen.",
+        "left": "Oops! You left your {piece} under attack.",
         "missed a threat": "There was a nice threat here.",
+        "lets threaten": "Watch out: after {played}, {reply} threatens {answer}.",
         "has": "After {played}, {Foe} is happy to have {idea}.",
         "still has": "After {played}, {Foe} is happy to keep {idea}.",
         "missed idea": "Next time, look for this: you could have had {idea}.",
@@ -422,7 +427,9 @@ LESSON: dict[Tone, dict[str, str]] = {
         "missed mate": "Here you could checkmate in {n} moves.",
         "missed": "Here you could win {material}.",
         "missed a queen": "Here you could turn a pawn into a queen.",
+        "left": "Your {piece} was in danger, and you left it there.",
         "missed a threat": "Here you could make a strong threat.",
+        "lets threaten": "After {played}, {reply} threatens {answer}.",
         "has": "After {played}, {Foe} has {idea}.",
         "still has": "After {played}, {Foe} still has {idea}.",
         "missed idea": "Here you could get {idea}.",
@@ -458,7 +465,9 @@ LESSON: dict[Tone, dict[str, str]] = {
         "missed mate": "Victory was in the air: there was a mate in {n}.",
         "missed": "A treasure lay on the board: you could win {material}.",
         "missed a queen": "A crown lay ready: you could get a new queen.",
+        "left": "Your {piece} stood in the line of fire, and you left it there.",
         "missed a threat": "A sharp threat stayed in the shadows.",
+        "lets threaten": "{played}, and danger comes closer: {reply} threatens {answer}.",
         "has": "{played}, and {Foe} seizes the moment. Now {Foe} has {idea}.",
         "still has": "{played} changes nothing: {Foe} still has {idea}.",
         "missed idea": "It was within reach: you could have had {idea}.",

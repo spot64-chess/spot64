@@ -14,13 +14,15 @@ import chess
 
 from spot64.chess.analysis.models import EngineLine
 from spot64.chess.analysis.orchestration import stockfish_cp
-from spot64.explanations.motifs.lesson import Lesson, Line, Lines, explain_move, threat_board
+from spot64.explanations.motifs.lesson import PLIES, Lesson, explain_move, kind_of
+from spot64.explanations.motifs.lines import Line, Lines, after, is_mistake, threat_board
+from spot64.explanations.motifs.threats import read_threat
 from spot64.providers.engine.uci import AnalysisLineLimitError, SingleLineEngineError
 from spot64.providers.stockfish.pool import EnginePoolManager, PooledStockfishAdapter
 
 NODES = 300_000  # before and after the move; a threat gets a third of it
 LINE_LENGTH = 10  # half-moves
-CHOICES = 3  # moves that a lesson offers, the best one included
+CHOICES = 8  # first moves that one search compares
 # Wall deadline for one lesson. Reaching it is an error, never a shorter search.
 DEADLINE_S = 60.0
 
@@ -54,24 +56,30 @@ async def _line(search: Search, board: chess.Board, nodes: int) -> Line:
     return replace(line, moves=tuple(moves))
 
 
-async def _threat(search: Search, board: chess.Board, move: chess.Move, nodes: int) -> Line | None:
-    after = board.copy()
-    after.push(move)
-    passed = threat_board(after)
-    return None if passed is None else await _line(search, passed, nodes)
-
-
 async def search_lines(search: Search, board: chess.Board, played: chess.Move, nodes: int) -> Lines:
-    after = board.copy()
-    after.push(played)
+    """The lines for a lesson, and no search that can't change it."""
     best = await _line(search, board, nodes)
-    reply = await _line(search, after, nodes)
-    is_best = best.moves[0] == played
+    reply = await _line(search, after(board, (played,)), nodes)
+    kind = kind_of(board, played, best, reply)
+
+    async def threat(*moves: chess.Move) -> Line | None:
+        passed = threat_board(after(board, moves))
+        return None if passed is None else await _line(search, passed, nodes // 3)
+
+    if kind == "fine":
+        return Lines(best, reply)
+    if kind != "positional":
+        return Lines(best, reply, before=await threat())
+    good, bad = best.moves[:PLIES], (played, *reply.moves[: PLIES - 1])
+    # What the second line of a pair says counts only if the first one is a threat.
+    threat_best, answer_played = await threat(good[0]), await threat(*bad)
+    threat_played = answer_best = None
+    if read_threat(after(board, good[:1]), threat_best):
+        threat_played = await threat(played)
+    if read_threat(after(board, bad), answer_played):
+        answer_best = await threat(*good)
     return Lines(
-        best,
-        reply,
-        threat_best=await _threat(search, board, best.moves[0], nodes // 3),
-        threat_played=None if is_best else await _threat(search, board, played, nodes // 3),
+        best, reply, threat_best, threat_played, answer_best, answer_played, await threat()
     )
 
 
@@ -117,11 +125,13 @@ def fresh_choices(engine: PooledStockfishAdapter) -> Choices:
 
 
 async def lesson_lines(
-    engine: PooledStockfishAdapter, board: chess.Board, played: chess.Move
+    engine: PooledStockfishAdapter, board: chess.Board, played: chess.Move, nodes: int = NODES
 ) -> Lines:
     """Every line behind a lesson, searched as the app searches them."""
-    lines = await search_lines(fresh_search(engine), board, played, NODES)
-    return replace(lines, choices=await fresh_choices(engine)(board, NODES))
+    lines = await search_lines(fresh_search(engine), board, played, nodes)
+    if not is_mistake(played, lines.best, lines.reply):
+        return lines
+    return replace(lines, choices=await fresh_choices(engine)(board, nodes))
 
 
 async def coach_lesson(manager: EnginePoolManager, fen: str, played: chess.Move) -> Lesson:

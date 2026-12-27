@@ -18,20 +18,27 @@ import chess
 
 from benchmarks.coach_faults.stored import DEPTHS, lines_from, read
 from spot64.explanations.motifs.lesson import PLIES, Lesson, Motif, explain_move
+from spot64.explanations.motifs.lines import after
 from spot64.explanations.motifs.motif_rules import View, names
 from spot64.explanations.motifs.telling import tell
 
 FOLDER = Path(__file__).parent
 
 
+def source(lesson: Lesson) -> str:
+    """What a positional lesson takes its reason from."""
+    for name in ("left", "threat", "answer"):
+        if getattr(lesson, name):
+            return name
+    return "motif" if lesson.reasons else "none"
+
+
 def _reason(lesson: Lesson) -> tuple[object, ...]:
     """What the lesson says, without the cost and the line."""
     if lesson.kind != "positional":
         return (lesson.kind,)
-    if lesson.threat:
-        return lesson.kind, "threat"
     first = lesson.reasons[0] if lesson.reasons else None
-    return lesson.kind, first and (first.number, first.yours)
+    return lesson.kind, source(lesson), first and (first.number, first.yours)
 
 
 def _on_board(board: chess.Board, side: chess.Color, motif: Motif) -> bool:
@@ -45,13 +52,6 @@ def _on_board(board: chess.Board, side: chess.Color, motif: Motif) -> bool:
     )
 
 
-def _after(root: chess.Board, moves: tuple[chess.Move, ...]) -> chess.Board:
-    board = root.copy()
-    for move in moves:
-        board.push(move)
-    return board
-
-
 def count(entries: list[dict[str, Any]]) -> Counter[str]:
     found: Counter[str] = Counter()
     for entry in entries:
@@ -63,7 +63,9 @@ def count(entries: list[dict[str, Any]]) -> Counter[str]:
         found["changes at 1 million"] += _reason(lesson) != _reason(
             explain_move(root, played, deeper)
         )
-        if lesson.kind != "positional" or lesson.threat or not lesson.reasons:
+        if lesson.kind == "positional":
+            found[source(lesson)] += 1
+        if not lesson.reasons:
             continue
         first = lesson.reasons[0]
         side = root.turn if first.yours else not root.turn
@@ -80,10 +82,10 @@ def count(entries: list[dict[str, Any]]) -> Counter[str]:
             found["keeps"] += 1
             found["keeps: wasn't there before"] += not before
         found["gone two half-moves later"] += not _on_board(
-            _after(root, line[: PLIES + 2]), side, first
+            after(root, line[: PLIES + 2]), side, first
         )
         found["there after the other move too"] += _on_board(
-            _after(root, other[:PLIES]), side, first
+            after(root, other[:PLIES]), side, first
         )
         found["first place was a tie"] += any(
             motif.rank == first.rank for motif in lesson.reasons[1:]
@@ -101,12 +103,22 @@ FAULTS = (
 )
 
 
+SOURCES = (
+    ("left", "a piece left under attack"),
+    ("threat", "what the better move attacks"),
+    ("answer", "what the opponent's reply attacks"),
+    ("motif", "something on the board"),
+    ("none", "no clear reason"),
+)
+
+
 def table(found: Counter[str]) -> str:
     rows = [f"| {fault} | {found[fault]} of {found[of]} |" for fault, of in FAULTS]
     kinds = ", ".join(
         f"{found[kind]} {kind}" for kind in ("positional", "tactical", "missed tactic", "fine")
     )
-    return "\n".join([f"{found['mistakes']} mistakes: {kinds}", "", *rows])
+    sources = [f"| {what} | {found[name]} of {found['positional']} |" for name, what in SOURCES]
+    return "\n".join([f"{found['mistakes']} mistakes: {kinds}", "", *rows, "", *sources])
 
 
 if __name__ == "__main__":

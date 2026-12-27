@@ -5,16 +5,11 @@ from dataclasses import dataclass
 
 import chess
 
-from spot64.explanations.motifs.lesson import (
-    DECIDED,
-    FORCED_MATE,
-    MATE,
-    PLIES,
-    Lesson,
-    Motif,
-    material,
-)
-from spot64.explanations.motifs.wording import LESSON, TACTICS, Tone, fill, listed, motif
+from spot64.explanations.motifs.lesson import DECIDED, PLIES, Lesson, describe
+from spot64.explanations.motifs.lines import FORCED_MATE, MATE
+from spot64.explanations.motifs.material import material
+from spot64.explanations.motifs.threats import Threat
+from spot64.explanations.motifs.wording import LESSON, TACTICS, Tone, fill, listed
 
 AT_ONCE = 4  # half-moves within which the reply itself wins the material
 
@@ -46,14 +41,10 @@ class Telling:
         return " ".join(sentence.text for sentence in self.sentences)
 
 
-def _reason(lesson: Lesson, reason: Motif) -> tuple[str, str]:
-    """What the side with the motif has after the move and the reply, and why it matters."""
-    board = lesson.root.copy()
-    for move in (lesson.best_line if reason.yours else lesson.played_line)[:PLIES]:
-        board.push(move)
-    you = lesson.root.turn
-    squares = chess.SquareSet(chess.parse_square(name) for name in reason.squares.split())
-    return motif(reason.number, board, squares, you if reason.yours else not you, you)
+def _threatens(threat: Threat) -> str:
+    if threat.mate:
+        return "mate" if threat.mate == 1 else f"mate in {threat.mate}"
+    return f"to get {threat.won}" if threat.won == "a new queen" else f"to win {threat.won}"
 
 
 def tell(lesson: Lesson, tone: Tone = "serious") -> Telling:
@@ -67,7 +58,7 @@ def tell(lesson: Lesson, tone: Tone = "serious") -> Telling:
         "played": root.san(lesson.played),
         "best": root.san(lesson.best),
         "Foe": chess.COLOR_NAMES[not you].capitalize(),
-        "threat": lesson.threat,
+        "threat": _threatens(lesson.threat) if lesson.threat else "",
     }
     if len(played_line) > 1:
         facts["reply"] = after.san(played_line[1])
@@ -112,13 +103,21 @@ def tell(lesson: Lesson, tone: Tone = "serious") -> Telling:
         best = say("best", lesson.won)
         if tactic:
             why.append(Sentence(TACTICS[tactic]))
+    elif lesson.left and lesson.left.target:
+        piece, square = lesson.left.target
+        where = f"{chess.piece_name(piece)} on {chess.square_name(square)}"
+        happened = say("left", played_line[:2], piece=where)
+        best = say("best: avoids", best_line[:1])
     elif lesson.threat:
         happened = say("missed a threat", best_line[:1])
         best = say("best: threatens", best_line[:1])
+    elif lesson.answer:
+        happened = say("lets threaten", played_line[:2], answer=_threatens(lesson.answer))
+        best = say("best: avoids", best_line[:2])
     elif lesson.reasons:
         reason = lesson.reasons[0]
-        idea, matters = _reason(lesson, reason)
         proof = (best_line if reason.yours else played_line)[:PLIES]
+        idea, matters = describe(root, proof, reason)
         if reason.yours:
             key, close = (
                 ("gives up", "best: keeps") if reason.before else ("missed idea", "best: gets")

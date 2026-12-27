@@ -21,5 +21,9 @@ def explain(entry: dict[str, Any]) -> Lesson:
     )
 
 
+def entry_of(game: str) -> dict[str, Any]:
+    return next(entry for entry in (*MISTAKES, *CHECKED) if entry["site"].endswith(game))
+
+
 def lesson_of(game: str) -> Lesson:
-    return explain(next(entry for entry in (*MISTAKES, *CHECKED) if entry["site"].endswith(game)))
+    return explain(entry_of(game))

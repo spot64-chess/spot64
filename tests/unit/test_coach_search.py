@@ -1,11 +1,16 @@
 """The searches behind a coach lesson."""
 
+from dataclasses import replace
+
 import chess
 import pytest
 
+from benchmarks.coach_faults.stored import lines_from
 from spot64.chess.analysis.models import EngineLine
-from spot64.explanations.motifs.lesson import Line, explain_move
+from spot64.explanations.motifs.lesson import explain_move
+from spot64.explanations.motifs.lines import Line, after, threat_board
 from spot64.explanations.motifs.search import LINE_LENGTH, _read, search_lines
+from tests.unit.coach_mistakes import entry_of
 
 pytestmark = pytest.mark.anyio
 
@@ -22,26 +27,28 @@ class _Engine:
 
     async def __call__(self, board: chess.Board, nodes: int) -> Line:
         self.searches.append((board.fen(), nodes))
-        moves, at = [], board.copy()
+        moves, at = list[chess.Move](), board.copy()
         while len(moves) < self.length and not at.is_game_over():
             moves.append(min(at.legal_moves, key=chess.Move.uci))
             at.push(moves[-1])
-        return Line(tuple(moves), cp=len(self.searches))
+        return Line(tuple(moves), cp=300 + len(self.searches))
 
 
 async def test_short_lines_are_searched_on_from_their_end() -> None:
     engine = _Engine()
     board = chess.Board(FEN)
     lines = await search_lines(engine, board, chess.Move.from_uci("f3e5"), 300)
-    # Each of the four lines needs four searches of three half-moves to reach ten.
+    # Each line needs four searches of three half-moves to reach ten. The moves before and after
+    # get all the positions, and what one side threatens a third of them.
     assert LINE_LENGTH == 10
-    assert [nodes for _, nodes in engine.searches] == [300] * 8 + [100] * 8
-    after = board.copy()
-    after.push_uci("f3e5")
+    nodes = [nodes for _, nodes in engine.searches]
+    assert nodes[:8] == [300] * 8 and len(nodes) % 4 == 0
+    assert set(nodes[8:]) == {100}
+    played = after(board, (chess.Move.from_uci("f3e5"),))
     starts = [fen for fen, _ in engine.searches[::4]]
-    assert starts[:2] == [board.fen(), after.fen()]
+    assert starts[:2] == [board.fen(), played.fen()]
     # The score is the one of the search from the start of the line.
-    assert (lines.best.cp, lines.reply.cp) == (1, 5)
+    assert (lines.best.cp, lines.reply.cp) == (301, 305)
     assert len(lines.best.moves) == len(lines.reply.moves) == 12
     assert board.fen() == FEN
 
@@ -49,7 +56,54 @@ async def test_short_lines_are_searched_on_from_their_end() -> None:
 async def test_a_long_line_is_searched_once() -> None:
     engine = _Engine(length=LINE_LENGTH)
     await search_lines(engine, chess.Board(FEN), chess.Move.from_uci("f3e5"), 300)
-    assert len(engine.searches) == 4
+    starts = [fen for fen, _ in engine.searches]
+    assert len(set(starts)) == len(starts)
+
+
+@pytest.mark.parametrize(
+    ("game", "searches"),
+    [
+        ("4gx4mkad", 2),  # the best move
+        ("vaa06ch4", 3),  # a lost pawn: what was threatened before the move
+        ("evvfluof", 6),  # the best move threatens something; does the played one?
+        ("xrzn2h4d", 6),  # the reply threatens something; does the reply to the best move?
+        ("4op0p4eh", 5),  # neither
+    ],
+)
+async def test_a_lesson_searches_only_what_it_can_use(game: str, searches: int) -> None:
+    entry = entry_of(game)
+    recorded = lines_from(entry["300000"])
+    board, played = chess.Board(entry["fen"]), chess.Move.from_uci(entry["move"])
+    good, bad = recorded.best.moves, (played, *recorded.reply.moves)
+    known = {board.fen(): recorded.best, after(board, bad[:1]).fen(): recorded.reply}
+    for moves, line in (
+        (good[:1], recorded.threat_best),
+        (bad[:1], recorded.threat_played),
+        (good[:2], recorded.answer_best),
+        (bad[:2], recorded.answer_played),
+        ((), recorded.before),
+    ):
+        passed = threat_board(after(board, moves))
+        if passed is not None and line is not None:
+            known[passed.fen()] = line
+    searched = []
+
+    async def search(at: chess.Board, nodes: int) -> Line:
+        searched.append(at.fen())
+        return known[at.fen()]
+
+    lines = await search_lines(search, board, played, 300)
+    assert len(searched) == searches
+    assert replace(lines, choices=recorded.choices) == recorded
+
+
+async def test_a_good_move_needs_only_its_own_lines() -> None:
+    board = chess.Board(FEN)
+    engine = _Engine(length=LINE_LENGTH)
+    best = min(board.legal_moves, key=chess.Move.uci)
+    lines = await search_lines(engine, board, best, 300)
+    assert len(engine.searches) == 2
+    assert explain_move(board, best, lines).kind == "fine"
 
 
 async def test_a_move_that_ends_the_game_is_not_searched() -> None:
