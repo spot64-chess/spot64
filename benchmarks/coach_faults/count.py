@@ -75,7 +75,7 @@ def count(entries: list[dict[str, Any]]) -> Counter[str]:
         before = _on_board(root, side, first)
         found["reasons"] += 1
         happened = tell(lesson).happened.text
-        if not first.yours and " still has " not in happened:
+        if not first.yours and happened.startswith("Your move gives "):
             found["gets"] += 1
             found["gets: was there before"] += before
         if " gives up " in happened:

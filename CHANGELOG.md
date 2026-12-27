@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- The experimental coach talks in plain words. It names the piece, where it stands, where it goes and what it attacks ("Move your pawn from f5 to f4. It attacks the knight on g3"), and it says what the move you played did instead. Only the buttons that play a line still use chess notation.
 - The experimental coach looks for something you can see on the board first: a piece you left under attack, what the better move attacks, or what your opponent can attack next. It names a theme such as an active rook only if that passes more tests, and says so when it finds no clear reason ([coach faults](docs/evaluation/coach-faults.md)).
 - The experimental coach explains a move only if it lowered your chance to win by at least 5 points. A smaller difference gets "is a good move", or a note that the game was decided already.
 - The experimental coach notices when the better move attacks a protected piece with a cheaper one, such as a pawn that attacks a knight. Before, it named something vague instead, such as more space.
