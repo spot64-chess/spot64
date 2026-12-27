@@ -17,7 +17,7 @@ from typing import Literal
 import chess
 
 from spot64.explanations.motifs.motif_rules import NAMES as POSITIONAL
-from spot64.explanations.motifs.motif_rules import View, names
+from spot64.explanations.motifs.motif_rules import Hit, View, names
 from spot64.explanations.motifs.tactic_rules import NAMES as TACTICAL
 from spot64.explanations.motifs.tactic_rules import classify
 from spot64.explanations.motifs.texts import positional
@@ -75,6 +75,7 @@ class Motif:
     name: str
     yours: bool
     squares: str
+    before: bool = False  # it was on the board before the move too
     rank: int = 0  # the motif with the lowest rank gives the reason
 
 
@@ -231,25 +232,43 @@ def _san(root: chess.Board, moves: Sequence[chess.Move]) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _motifs(board: chess.Board, player: chess.Color) -> dict[MotifKey, Motif]:
+def _present(motif: Hit, hits: Sequence[Hit]) -> bool:
+    """The same motif for the same side, on at least one of the same squares."""
+    return any(
+        hit.number == motif.number
+        and hit.side == motif.side
+        and (not motif.focus or not hit.focus or bool(motif.focus & hit.focus))
+        for hit in hits
+    )
+
+
+def _own(
+    root: chess.Board,
+    moves: Sequence[chess.Move],
+    other: Sequence[chess.Move],
+    player: chess.Color,
+) -> tuple[Motif, ...]:
+    """Motifs on the board after the reply, and still there two half-moves later.
+
+    A motif that the other line's board shows after its reply too is no difference between
+    the two moves.
+    """
+    before = tuple(View(root).hits())
+    later = tuple(View(_after(root, moves[: PLIES + 2])).hits())
+    shared = {(hit.number, hit.side) for hit in View(_after(root, other[:PLIES])).hits()}
     found: dict[MotifKey, Motif] = {}
-    for hit in View(board).hits():
-        found.setdefault(
-            (hit.number, hit.side),
-            Motif(hit.number, POSITIONAL[hit.number], hit.side == player, names(hit.focus)),
+    for hit in View(_after(root, moves[:PLIES])).hits():
+        key = (hit.number, hit.side)
+        if key in shared or key in found or hit.number in JUDGEMENT or not _present(hit, later):
+            continue
+        found[key] = Motif(
+            hit.number,
+            POSITIONAL[hit.number],
+            hit.side == player,
+            names(hit.focus),
+            before=_present(hit, before),
         )
-    return found
-
-
-def _lasting(
-    root: chess.Board, moves: Sequence[chess.Move], player: chess.Color
-) -> dict[MotifKey, Motif]:
-    """Motifs on the board after the reply that are still there two half-moves later."""
-    now = _motifs(_after(root, moves[:PLIES]), player)
-    if len(moves) < PLIES + 2:
-        return now
-    later = _motifs(_after(root, moves[: PLIES + 2]), player)
-    return {key: motif for key, motif in now.items() if key in later}
+    return tuple(found.values())
 
 
 def _tactics(
@@ -299,18 +318,8 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
         )
         return tuple(sorted(near, key=lambda motif: motif.rank))
 
-    after_played = _lasting(root, played_line, player)
-    after_best = _lasting(root, best_line, player)
-    given = ranked(
-        after_played[key]
-        for key in after_played.keys() - after_best.keys()
-        if not after_played[key].yours and key[0] not in JUDGEMENT
-    )
-    lost = ranked(
-        after_best[key]
-        for key in after_best.keys() - after_played.keys()
-        if after_best[key].yours and key[0] not in JUDGEMENT
-    )
+    given = ranked(m for m in _own(root, played_line, best_line, player) if not m.yours)
+    lost = ranked(m for m in _own(root, best_line, played_line, player) if m.yours)
     gain_best = _gain(root, best_line, player)
     gain_played = _gain(root, played_line, player)
     won_line = _proof(root, best_line, player)
@@ -409,11 +418,17 @@ def _sentences(
         says.append(Sentence(text, to_best))
     for motif in lesson.given[:1]:
         idea = positional(motif.number, motif.squares, mine=False)
-        text = f"After {played}, the opponent gets {idea}."
-        says.append(Sentence(text, played_line[:PLIES]))
+        gets = "still has" if motif.before else "gets"
+        says.append(Sentence(f"After {played}, the opponent {gets} {idea}.", played_line[:PLIES]))
+        if motif.before:
+            says.append(Sentence(f"{best} takes that away.", best_line[:PLIES]))
     for motif in lesson.lost[:1]:
         idea = positional(motif.number, motif.squares)
-        text = f"{best} keeps {idea}; {played} gives it up."
+        text = (
+            f"{best} keeps {idea}; {played} gives it up."
+            if motif.before
+            else f"{best} gets you {idea}; {played} misses it."
+        )
         says.append(Sentence(text, best_line[:PLIES]))
     if not says:
         text = f"{best} is better than {played}: {' '.join(lesson.best_line[:5])}."

@@ -63,19 +63,26 @@ def count(entries: list[dict[str, Any]]) -> Counter[str]:
         if lesson.kind != "positional":
             continue
         halves = (
-            ("gets", lesson.given, not root.turn, (played, *lines.reply.moves)),
-            ("keeps", lesson.lost, root.turn, lines.best.moves),
+            ("gets", lesson.given, not root.turn, (played, *lines.reply.moves), lines.best.moves),
+            ("keeps", lesson.lost, root.turn, lines.best.moves, (played, *lines.reply.moves)),
         )
-        for half, motifs, side, moves in halves:
+        for half, motifs, side, moves, other in halves:
             if not motifs:
                 continue
             first = motifs[0]
-            found[half] += 1
             before = _on_board(root, side, first)
-            found["gets: was there before"] += half == "gets" and before
-            found["keeps: wasn't there before"] += half == "keeps" and not before
+            found["reasons"] += 1
+            if half == "gets" and " the opponent gets " in lesson.text:
+                found["gets"] += 1
+                found["gets: was there before"] += before
+            if half == "keeps" and f"{lesson.best} keeps " in lesson.text:
+                found["keeps"] += 1
+                found["keeps: wasn't there before"] += not before
             found["gone two half-moves later"] += not _on_board(
                 _after(root, moves[: PLIES + 2]), side, first
+            )
+            found["there after the other move too"] += _on_board(
+                _after(root, other[:PLIES]), side, first
             )
             found["first place was a tie"] += len(motifs) > 1 and motifs[1].rank == first.rank
     return found
@@ -84,15 +91,14 @@ def count(entries: list[dict[str, Any]]) -> Counter[str]:
 FAULTS = (
     ("gets: was there before", "gets"),
     ("keeps: wasn't there before", "keeps"),
-    ("gone two half-moves later", "gets and keeps"),
-    ("first place was a tie", "gets and keeps"),
+    ("gone two half-moves later", "reasons"),
+    ("there after the other move too", "reasons"),
+    ("first place was a tie", "reasons"),
     ("changes at 1 million", "mistakes"),
 )
 
 
 def table(found: Counter[str]) -> str:
-    found = found.copy()
-    found["gets and keeps"] = found["gets"] + found["keeps"]
     rows = [f"| {fault} | {found[fault]} of {found[of]} |" for fault, of in FAULTS]
     kinds = ", ".join(
         f"{found[kind]} {kind}" for kind in ("positional", "tactical", "missed tactic", "fine")

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- The experimental coach says that a move "gets" or "keeps" something only when the board shows it. Otherwise it says that the opponent "still has" it, or that the better move "gets you" it. It no longer names something that both moves lead to.
 - The experimental coach reads ten half-moves of a line for won or lost material instead of six, plays all of them on the board, and says when a pawn becomes a queen.
 - For contributors, a count of the faults in the experimental coach's reasons that the board alone shows, on 426 real mistakes, such as saying that the opponent "gets" something they already had ([coach faults](docs/evaluation/coach-faults.md)).
 - **Settings → Board → Experimental coach** turns on a new coach by Sydney Lewis. **Explain my move** in a game review then also says what the move costs, what to play instead and why, and shows it on the board. It is off by default, and it can name the wrong reason ([user guide](docs/user-guide.md#experimental-coach)).
