@@ -21,7 +21,7 @@ One strong player who has not worked on the coach and is not a maintainer of Spo
 | Positional | 60 | Something on the board, or a threat |
 | Mate or material | 60 | A mate, or a piece or pawn won or lost |
 
-They come from the open game database's file for March 2013. No position from that file was used to build or measure the coach. The rule is the one of the [measuring sets](coach-faults.md#the-two-sets): both players rated 600 to 1600, one mistake drawn from each game by its address. Games are taken in file order until both halves are full; a mistake for a half that is already full is left out, and so is a move that the coach calls good. Nobody picks a position by hand.
+They come from the open game database's file for March 2013. No position from that file was used to build or measure the coach. The rule is the one of the [measuring sets](coach-faults.md#the-two-sets): both players rated 600 to 1600, one mistake drawn from each game by its address. Games are taken in file order until both halves are full; a mistake for a half that is already full is left out, and so is a move that the coach calls good. When the coach says that it finds no clear reason, there is nothing to judge: the mistake is left out, and the key counts how many were. Nobody picks a position by hand.
 
 The coach, its sentences and its engine settings are fixed at one commit before the positions are drawn. The key names that commit, the archive and the engine with their digests. The lessons use the serious tone.
 
@@ -48,7 +48,7 @@ The coach **passes** if both are true:
 - At least **42 of the 60** positional lessons get "yes" to all three questions.
 - At most **2 of all 120** lessons get "no" or "can't tell" to the first question.
 
-The result is published here, pass or fail, with the share for each question, its 95% interval, and both halves apart. The limits don't change after the positions are drawn.
+The result is published here, pass or fail, with the number of mistakes left out because the coach gave no reason, the share for each question, its 95% interval, and both halves apart. The limits don't change after the positions are drawn.
 
 After a fail, the faults are fixed and there is one more test, with new games and another judge. After a second fail the coach stays an experiment, and the way it finds its reason is reconsidered.
 
