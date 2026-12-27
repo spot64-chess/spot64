@@ -1,0 +1,281 @@
+"""Prepare the judge's sheet for the blind test of the coach, and score the answers.
+
+    uv run python -m benchmarks.coach_blind_test.sheet prepare FOLDER --archive FILE.pgn.zst \
+        --engine PATH/stockfish
+    uv run python -m benchmarks.coach_blind_test.sheet score FOLDER ANSWERS.json
+
+`docs/evaluation/coach-blind-test.md` holds the rules. FOLDER gets `sheet.html` for the judge and
+`key.json`, which stays with whoever runs the test. Scoring reads only the key and the answers, so
+a later change to the coach can't change the sample or the result.
+"""
+
+import argparse
+import asyncio
+import hashlib
+import json
+import math
+import re
+from collections.abc import Iterator, Mapping, Sequence
+from itertools import islice
+from pathlib import Path
+from typing import Any, Literal
+
+import chess
+import chess.pgn
+import chess.svg
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from benchmarks.coach_faults.record import games, mistake, provenance, rule
+from benchmarks.stored import refuse_stored
+from spot64.explanations.motifs.lesson import Lesson, explain_move
+from spot64.explanations.motifs.search import lesson_lines
+from spot64.explanations.motifs.telling import Sentence, tell
+from spot64.providers.engine.config import EngineConfig
+from spot64.providers.stockfish.pool import EnginePool
+
+REVISION = "coach-blind-test-1"
+SAMPLE = {"positional": 60, "material": 60}
+PASS_POSITIONAL = 42  # of the 60: the right reason, true, and it would help
+PASS_UNTRUE = 2  # of all 120, at most: false, or the judge can't tell
+
+
+class AnswerError(ValueError):
+    """The answers don't fit the sheet."""
+
+
+class Item(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str
+    site: str
+    fen: str
+    move: str
+    group: Literal["positional", "material"]
+    lesson: list[dict[str, Any]]  # each sentence with its lines, as the sheet shows them
+
+
+def group_of(lesson: Lesson) -> Literal["positional", "material"] | None:
+    """The half of the sample that a lesson belongs to; none when the coach finds no mistake."""
+    if lesson.kind == "fine":
+        return None
+    return "positional" if lesson.kind == "positional" else "material"
+
+
+def _shown(root: chess.Board, sentence: Sentence) -> dict[str, Any]:
+    def steps(moves: Sequence[chess.Move]) -> list[dict[str, str]]:
+        board, out = root.copy(), []
+        for move in moves:
+            number = f"{board.fullmove_number}{'.' if board.turn else '…'}"
+            name = f"{number} {board.san(move)}"
+            board.push(move)
+            out.append({"san": name, "uci": move.uci(), "fen": board.board_fen()})
+        return out
+
+    lines = sentence.choices or ((sentence.moves,) if sentence.moves else ())
+    return {"text": sentence.text, "lines": [steps(moves) for moves in lines]}
+
+
+def item(site: str, fen: str, move: str, lesson: Lesson) -> Item | None:
+    group = group_of(lesson)
+    if group is None:
+        return None
+    number = hashlib.sha256(f"{REVISION}:{site}".encode()).hexdigest()[:12]
+    told = [_shown(lesson.root, sentence) for sentence in tell(lesson).sentences]
+    return Item(id=number, site=site, fen=fen, move=move, group=group, lesson=told)
+
+
+async def draw(pool: EnginePool, source: Iterator[chess.pgn.Game], jobs: int) -> list[Item]:
+    """The first mistakes in file order that fill each half of the sample, one from each game."""
+
+    async def one(game: chess.pgn.Game) -> Item | None:
+        found = await mistake(pool, game)
+        if found is None:
+            return None
+        board, move = chess.Board(found[0]), chess.Move.from_uci(found[1])
+        async with pool.acquire() as engine:
+            lines = await lesson_lines(engine, board, move)
+        return item(game.headers["Site"], *found, explain_move(board, move, lines))
+
+    left, chosen = dict(SAMPLE), list[Item]()
+    while any(left.values()):
+        batch = list(islice(source, jobs * 2))
+        if not batch:
+            raise SystemExit("The archive has too few games")
+        for found in await asyncio.gather(*map(one, batch)):
+            if found is not None and left[found.group]:
+                left[found.group] -= 1
+                chosen.append(found)
+        print(f"still to find: {left}", flush=True)
+    return sorted(chosen, key=lambda found: found.id)  # the order says nothing about the group
+
+
+def digest(items: Sequence[Item]) -> str:
+    text = json.dumps([found.model_dump() for found in items], sort_keys=True)
+    return hashlib.sha256(f"{REVISION}:{text}".encode()).hexdigest()
+
+
+def _piece_symbols() -> str:
+    """The piece drawings of python-chess, once each, as symbols that a board uses."""
+    return "".join(
+        f'<symbol id="{"w" if letter.isupper() else "b"}{letter.lower()}" viewBox="0 0 45 45">'
+        + re.sub(r' id="[^"]+"', "", drawing, count=1)
+        + "</symbol>"
+        for letter, drawing in chess.svg.PIECES.items()
+    )
+
+
+def page(items: Sequence[Item]) -> str:
+    """The judge's sheet. It names no group, player or game."""
+    cards = []
+    for found in items:
+        board, move = chess.Board(found.fen), chess.Move.from_uci(found.move)
+        after = board.copy()
+        after.push(move)
+        cards.append(
+            {
+                "id": found.id,
+                "white": board.turn,
+                "fen": found.fen,
+                "before": board.board_fen(),
+                "after": after.board_fen(),
+                "uci": found.move,
+                "san": board.san(move),
+                "lesson": found.lesson,
+            }
+        )
+    sheet = {"protocol": REVISION, "sample": digest(items), "cards": cards}
+    data = json.dumps(sheet, ensure_ascii=False).replace("</", "<\\/")
+    template = Path(__file__).with_name("sheet.html").read_text(encoding="utf-8")
+    return template.replace("<!--PIECES-->", _piece_symbols()).replace("/*SHEET*/", data)
+
+
+def write(folder: Path, items: Sequence[Item], header: Mapping[str, Any]) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("key.json", "sheet.html"):
+        refuse_stored(folder / name)
+        if (folder / name).exists():
+            raise SystemExit(f"{folder / name} exists. A sample is drawn once.")
+    key = {
+        "protocol": REVISION,
+        "sample": digest(items),
+        "provenance": header,
+        "items": [found.model_dump() for found in items],
+    }
+    (folder / "key.json").write_text(json.dumps(key, indent=1) + "\n", encoding="utf-8")
+    (folder / "sheet.html").write_text(page(items), encoding="utf-8")
+
+
+def read_key(folder: Path) -> list[Item]:
+    key = json.loads((folder / "key.json").read_text(encoding="utf-8"))
+    items = [Item.model_validate(found) for found in key["items"]]
+    if (key["protocol"], key["sample"]) != (REVISION, digest(items)):
+        raise AnswerError("The key was changed after the sheet was made")
+    return items
+
+
+class Answer(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    own: str  # the judge's own reason, written before the lesson showed
+    true: Literal["yes", "no", "can't tell"]
+    reason: Literal["yes", "no"]
+    helps: Literal["yes", "no"]
+    note: str
+
+
+class Answers(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    protocol: str
+    sample: str
+    answers: dict[str, Answer]
+
+
+def read_answers(path: Path, items: Sequence[Item]) -> dict[str, Answer]:
+    try:
+        saved = Answers.model_validate_json(path.read_bytes())
+    except ValidationError as error:
+        raise AnswerError(f"{path}: not a complete answer file. {error}") from error
+    if (saved.protocol, saved.sample) != (REVISION, digest(items)):
+        raise AnswerError(f"{path}: answers another sheet")
+    if saved.answers.keys() != {found.id for found in items}:
+        raise AnswerError(f"{path}: does not answer every lesson exactly once")
+    if any(not answer.own.strip() for answer in saved.answers.values()):
+        raise AnswerError(f"{path}: a lesson has no reason of the judge's own")
+    return saved.answers
+
+
+def interval(count: int, total: int) -> tuple[float, float]:
+    """The 95% Wilson interval for a share."""
+    z, share = 1.96, count / total
+    middle = share + z * z / (2 * total)
+    spread = z * math.sqrt(share * (1 - share) / total + z * z / (4 * total * total))
+    return (middle - spread) / (1 + z * z / total), (middle + spread) / (1 + z * z / total)
+
+
+def report(items: Sequence[Item], answers: Mapping[str, Answer]) -> list[str]:
+    def share(count: int, total: int) -> str:
+        low, high = interval(count, total)
+        return f"{count} of {total} ({count / total:.0%}, 95% interval {low:.0%} to {high:.0%})"
+
+    rows = ["| | Positional | Mate or material |", "|---|---|---|"]
+    halves = [[answers[i.id] for i in items if i.group == group] for group in SAMPLE]
+    tests = {
+        "Everything it says is true": lambda a: a.true == "yes",
+        "It gives the reason, or one of the main reasons": lambda a: a.reason == "yes",
+        "It would help": lambda a: a.helps == "yes",
+        "All three": lambda a: (a.true, a.reason, a.helps) == ("yes",) * 3,
+    }
+    for name, test in tests.items():
+        cells = [share(sum(map(test, half)), len(half)) for half in halves]
+        rows.append(f"| {name} | {' | '.join(cells)} |")
+    good = sum(map(tests["All three"], halves[0]))
+    false = sum(answer.true == "no" for answer in answers.values())
+    undecided = sum(answer.true == "can't tell" for answer in answers.values())
+    passed = good >= PASS_POSITIONAL and false + undecided <= PASS_UNTRUE
+    return [
+        *rows,
+        "",
+        f"False: {false} of {len(items)}. The judge can't tell: {undecided}.",
+        "",
+        f"**{'Passed' if passed else 'Failed'}.** Needed: all three for at least {PASS_POSITIONAL} "
+        f"of the {SAMPLE['positional']} positional lessons, and at most {PASS_UNTRUE} of all "
+        f"{sum(SAMPLE.values())} false or undecided.",
+    ]
+
+
+async def prepare(folder: Path, archive: Path, engine: str, jobs: int) -> None:
+    pool = EnginePool(EngineConfig(binary_path=engine), jobs)
+    try:
+        async with pool.acquire() as adapter:
+            identity = await adapter.analysis_identity()
+        header = provenance(archive, identity, rule(0, SAMPLE["positional"]))
+        write(folder, await draw(pool, games(archive), jobs), header)
+    finally:
+        await pool.close()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    make = commands.add_parser("prepare")
+    make.add_argument("folder", type=Path)
+    make.add_argument("--archive", type=Path, required=True)
+    make.add_argument("--engine", required=True)
+    make.add_argument("--jobs", type=int, default=8)
+    score = commands.add_parser("score")
+    score.add_argument("folder", type=Path)
+    score.add_argument("answers", type=Path)
+    options = parser.parse_args()
+    if options.command == "prepare":
+        asyncio.run(prepare(options.folder, options.archive, options.engine, options.jobs))
+        return
+    try:
+        items = read_key(options.folder)
+        print("\n".join(report(items, read_answers(options.answers, items))))
+    except AnswerError as error:
+        raise SystemExit(str(error)) from None
+
+
+if __name__ == "__main__":
+    main()
