@@ -99,7 +99,7 @@ def fresh_choices(engine: PooledStockfishAdapter) -> Choices:
     async def several(board: chess.Board, nodes: int, count: int) -> tuple[Line, ...]:
         await engine.reset()
         found = await engine.analyze_position(board, nodes=nodes, multipv=count)
-        return tuple(_read(line) for line in found.lines())
+        return tuple(_read(line) for line in found.lines() if line.pv)
 
     async def choices(board: chess.Board, nodes: int) -> tuple[Line, ...]:
         try:
