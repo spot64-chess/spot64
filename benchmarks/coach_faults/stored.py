@@ -38,6 +38,7 @@ def line_record(lines: Lines) -> dict[str, Any]:
         "answer_played": _record(lines.answer_played),
         "before": _record(lines.before),
         "choices": [_record(line, LINE_LENGTH) for line in lines.choices],
+        "defences": [" ".join(move.uci() for move in line) for line in lines.defences],
     }
 
 
@@ -53,6 +54,9 @@ def lines_from(record: dict[str, Any]) -> Lines:
         _line(record["answer_played"]),
         _line(record["before"]),
         tuple(line for choice in record["choices"] if (line := _line(choice))),
+        tuple(
+            tuple(chess.Move.from_uci(uci) for uci in line.split()) for line in record["defences"]
+        ),
     )
 
 

@@ -72,9 +72,7 @@ def group_of(lesson: Lesson) -> Literal["positional", "material"] | None:
 
 def gives_a_reason(lesson: Lesson) -> bool:
     """Whether there is a reason to judge. The coach can say that it finds none."""
-    return lesson.kind != "positional" or bool(
-        lesson.left or lesson.threat or lesson.answer or lesson.reasons
-    )
+    return lesson.why is not None
 
 
 def _shown(root: chess.Board, sentence: Sentence) -> dict[str, Any]:
