@@ -1,18 +1,22 @@
 """Put the facts of a lesson into sentences, each with the moves that prove it."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 import chess
 
 from spot64.explanations.concepts import static_exchange
+from spot64.explanations.motifs.advice import aimed_at, habit, idea, job, question
 from spot64.explanations.motifs.change import (
+    VALUES,
+    Standing,
     Undone,
     attacked,
     forked,
     reply_hits,
     standing,
+    to_move,
     wins,
 )
 from spot64.explanations.motifs.lesson import PLIES, Lesson, describe
@@ -27,9 +31,34 @@ from spot64.explanations.motifs.plain import (
     takes_back,
 )
 from spot64.explanations.motifs.threats import Threat
-from spot64.explanations.motifs.wording import FACTS, LESSON, TACTICS, Tone, fill, listed
+from spot64.explanations.motifs.wording import (
+    FACTS,
+    HABITS,
+    LESSON,
+    NEXT_TIME,
+    QUESTIONS,
+    TACTICS,
+    Tone,
+    fill,
+    listed,
+)
 
 MOST_WORDS = 45  # after the first sentence, without the other good moves
+# Reasons that tell what the engine's best move does, so no other move can stand in for it.
+ABOUT_BEST = ("early", "piece", "escaped", "threat", "motif")
+
+# Reasons that tell what the played move allows, whatever it costs.
+ALLOWS = (
+    "mate threat",
+    "left",
+    "check",
+    "undone",
+    "took",
+    "into",
+    "answer",
+    "trade",
+    "escaped",
+)
 
 type Target = tuple[chess.PieceType, chess.Square] | None
 
@@ -45,30 +74,46 @@ class Sentence:
     text: str
     moves: tuple[chess.Move, ...] = ()
     choices: tuple[tuple[chess.Move, ...], ...] = ()
-    squares: tuple[chess.Square, ...] = ()  # that the sentence names besides the move
+    extra: bool = False  # left out of a lesson that gets too long
 
 
 @dataclass(frozen=True)
 class Drawn:
-    """What the opponent does on the board after the played move, and the squares they go for."""
+    """The moves of one side in order, and the squares they go for."""
 
     moves: tuple[chess.Move, ...]
     squares: tuple[chess.Square, ...]
 
 
 @dataclass(frozen=True)
+class Question:
+    """What a beginner asks next. It shows its answer on demand."""
+
+    text: str
+    answer: str
+
+
+@dataclass(frozen=True)
 class Telling:
-    happened: Sentence  # shows at once
-    more: tuple[Sentence, ...]  # why, what you could have played and which move was best
+    happened: Sentence  # the headline
+    more: tuple[Sentence, ...]  # why, and what was better
     threat: Drawn | None = None  # if the played move allows something
+    chance: Drawn | None = None  # what the better move does, on the board before the played one
+    habit: str | None = None  # for the next game, if the lesson has a reason
+    question: Question | None = None
+    also: Sentence | None = None  # what else was good
 
     @property
     def sentences(self) -> tuple[Sentence, ...]:
-        return self.happened, *self.more
+        return self.happened, *self.more, *([self.also] if self.also else [])
 
     @property
     def text(self) -> str:
         return " ".join(sentence.text for sentence in self.sentences)
+
+
+def _words(sentences: Iterable[Sentence]) -> int:
+    return sum(len(sentence.text.split()) for sentence in sentences)
 
 
 def _runs(root: chess.Board, line: Sequence[chess.Move], target: Target) -> bool:
@@ -166,7 +211,13 @@ class _Teller:
     def __init__(self, lesson: Lesson, tone: Tone) -> None:
         self.lesson, self.words = lesson, FACTS | LESSON[tone]
         self.root, self.you = lesson.root, lesson.root.turn
-        best = move_words(self.root, lesson.best, self.you)
+        # When other moves are as good, castling is the easiest one to understand.
+        castles = (line for line in lesson.others if self.root.is_castling(line[0]))
+        self.lead_line = lesson.best_line
+        if lesson.kind in ("tactical", "positional") and lesson.why not in ABOUT_BEST:
+            self.lead_line = next(castles, lesson.best_line)
+        self.lead = self.lead_line[0]
+        best = move_words(self.root, self.lead, self.you)
         self.facts = {
             "Foe": chess.COLOR_NAMES[not self.you].capitalize(),
             "best": best,
@@ -184,13 +235,10 @@ class _Teller:
         self,
         key: str,
         moves: Sequence[chess.Move] = (),
-        squares: tuple[chess.Square, ...] = (),
         facts: Mapping[str, str] = MappingProxyType({}),
         **more: str,
     ) -> Sentence:
-        return Sentence(
-            fill(self.words[key], {**self.facts, **facts, **more}), tuple(moves), squares=squares
-        )
+        return Sentence(fill(self.words[key], {**self.facts, **facts, **more}), tuple(moves))
 
     def doing(self, key: str, moves: Sequence[chess.Move], deeds: tuple[str, str]) -> Sentence:
         return self.say(key, moves, do=deeds[0], done=deeds[1])
@@ -202,31 +250,37 @@ class _Teller:
         by, target = self.lesson.danger
         if target[0] == chess.KING:
             return [self.say("was checking", attacker=at(*by))]
+        there = after(self.root, (self.lead,))
+        if self.lead.from_square != target[1] and any(
+            wins(there, move)
+            for move in there.generate_legal_captures(to_mask=chess.BB_SQUARES[target[1]])
+        ):
+            return []  # the better move leaves it there, for a reason that the lesson can't give
         return [self.say("was attacking", attacker=at(*by), target=at(*target))]
 
     def better(self) -> Sentence:
-        """The best move, and what it does about the reason."""
-        lesson, line = self.lesson, self.lesson.best_line
-        better, best = self.say("better", line), lesson.best
-        undone = lesson.undone if lesson.why == "undone" else None
-        if undone and undone.what == "guard" and best.from_square != undone.about:
-            guarded = _undone_words(lesson, undone)["guarded"]
-            stays = best.from_square != undone.piece[1]
-            key = "still guards" if stays else "guards"
-            does = self.say(key, guarded=guarded, keeper=at(*undone.piece))
-            return replace(better, text=f"{better.text} {does.text}")
-        targets = attacked(after(self.root, (best,)), best.to_square)
-        taken = len(line) > 1 and line[1].to_square == best.to_square
-        if not targets or targets[0][0] == chess.PAWN or taken:
+        """The better move, and what it does about the reason."""
+        line = self.lead_line
+        better, does = self.say("better", line), job(self.lesson, self.lead)
+        if does is None:
             return better
-        does = self.say("attacks", target=f"the {at(*targets[0])}")
-        return replace(better, text=f"{better.text} {does.text}", squares=(targets[0][1],))
+        told = self.say(does.key, facts=does.facts)
+        return replace(better, text=f"{better.text} {told.text}")
 
     def loss(self) -> str:
         return material(self.root, self.lesson.played_line, not self.you)
 
-    def wins(self) -> Sentence:
-        return self.say("wins", self.lesson.lost, do=_win(self.loss())[0])
+    def wins(self) -> list[Sentence]:
+        """What the line loses, unless the reply has just taken exactly that."""
+        loss, taken = (
+            self.loss(),
+            after(self.root, self.replied[:1]).piece_type_at(self.replied[1].to_square),
+        )
+        if taken and loss == (
+            "the queen" if taken == chess.QUEEN else f"a {chess.piece_name(taken)}"
+        ):
+            return []
+        return [self.say("wins", self.lesson.lost, do=_win(loss)[0])]
 
     def takes(self) -> Sentence:
         """The reply, and what the exchange that it starts wins.
@@ -260,12 +314,7 @@ class _Teller:
                     targets=targets,
                 )
             ]
-        squares = (threat.target[1],) if threat.target else ()
-        return [
-            self.say(
-                "then", self.replied, squares, Effect=effect(threat, by, not self.you, self.you)
-            )
-        ]
+        return [self.say("then", self.replied, Effect=effect(threat, by, not self.you, self.you))]
 
     def tell(self) -> Telling:
         lesson = self.lesson
@@ -274,26 +323,93 @@ class _Teller:
         happened, how = self.reason()
         # Counted in one tone, so every tone gives the same facts.
         _, counted = _Teller(lesson, "serious").reason()
-        danger = self.danger()
-        many = sum(len(line.text.split()) for line in (*danger, *counted)) > MOST_WORDS
-        if many and not self.root.is_check():
+        idea, danger = self.idea(), self.danger()
+        # With too many words, the player's idea goes first, then what the reason can do without,
+        # then the danger. A check stays: it was why the player had to move.
+        if _words((*idea, *danger, *counted)) > MOST_WORDS:
+            idea = []
+        if _words((*danger, *counted)) > MOST_WORDS:
+            how = [line for line in how if not line.extra]
+            counted = [line for line in counted if not line.extra]
+        if _words((*danger, *counted)) > MOST_WORDS and not self.root.is_check():
             danger = []
-        more = [*danger, *how]
+        more = [*idea, *danger, *how]
+        also = None
         if lesson.others:
-            others = [move_words(self.root, line[0], self.you) for line in lesson.others]
-            more.append(
-                replace(
-                    self.say("also", lesson.others[0], others=listed(others, "or")),
-                    choices=lesson.others if len(lesson.others) > 1 else (),
-                )
-            )
-        return Telling(happened, tuple(more), self.threat())
+            lines = [line for line in (lesson.best_line, *lesson.others) if line != self.lead_line][
+                : len(lesson.others)
+            ]
+            others = [move_words(self.root, line[0], self.you) for line in lines]
+            offer = self.say("also", lines[0], others=listed(others, "or"))
+            also = replace(offer, choices=tuple(lines) if len(lines) > 1 else ())
+        key = habit(lesson)
+        return Telling(
+            happened,
+            tuple(more),
+            self.threat(),
+            self.chance(),
+            fill(NEXT_TIME, {"habit": HABITS[key]}) if key else None,
+            self.question(),
+            also,
+        )
+
+    def idea(self) -> list[Sentence]:
+        """What the player wanted, if the move attacked something and the reason isn't that."""
+        lesson = self.lesson
+        if lesson.why in (None, "mate", "threat", "motif", "took", "piece"):
+            return []
+        found = None if lesson.kind == "missed tactic" else idea(lesson)
+        if found is None or (lesson.danger and lesson.danger[0] == found[1]):
+            return []
+        target = f"{self.facts['Foe']}'s {at(*found[1])}"
+        return [self.say(f"idea {found[0]}", self.replied[:1], target=target)]
+
+    def question(self) -> Question | None:
+        found = question(self.lesson)
+        if found is None:
+            return None
+        asked, answer = QUESTIONS[found[0]]
+        facts = {**self.facts, **found[1]}
+        return Question(fill(asked, facts), fill(answer, facts))
+
+    def chance(self) -> Drawn | None:
+        """The better move, and what it prepares or attacks, to draw before the played move."""
+        lesson = self.lesson
+        if lesson.kind == "fine" and lesson.played == lesson.best:
+            return None
+        then = None
+        if lesson.why == "only guard":
+            then = lesson.won[2]
+        elif lesson.why == "early":
+            then = lesson.played
+        elif lesson.why == "material" and lesson.kind == "missed tactic" and len(lesson.won) > 2:
+            goes_on = lesson.won[2]
+            then = goes_on if goes_on.from_square == lesson.best.to_square else None
+            passed = to_move(after(self.root, (lesson.best,)), self.you)
+            if then and not passed.is_legal(then):
+                then = None  # it needs the opponent's move first
+        squares = set(_marks(lesson)) if lesson.why == "threat" else set[chess.Square]()
+        if then is None and (does := job(lesson, self.lead)):
+            squares |= set(does.squares)
+        board = self.root.copy()
+        for move in (self.lead, then):
+            if move is None:
+                break
+            if board.color_at(move.to_square) == (not self.you):
+                squares.add(move.to_square)
+            if lesson.why == "material":
+                squares |= {square for _, square in forked(board, move)}
+            board = after(board, (move,))
+            board.turn = self.you
+        return Drawn((self.lead, then) if then else (self.lead,), tuple(sorted(squares)))
 
     def threat(self) -> Drawn | None:
         """What the opponent does with the played move, to draw before the better move."""
         lesson, undone, answer = self.lesson, self.lesson.undone, self.lesson.answer
-        allows = lesson.why in ("mate threat", "left", "check", "undone", "answer") or (
-            lesson.kind == "tactical" and lesson.why in ("mate", "material")
+        allows = (
+            lesson.why in ALLOWS
+            or (lesson.kind == "tactical" and lesson.why in ("mate", "material"))
+            or (lesson.why == "piece" and reply_hits(self.root, self.lesson.played_line))
         )
         if not allows or len(self.replied) < PLIES:
             return None
@@ -317,13 +433,22 @@ class _Teller:
                 if board.color_at(move.to_square) == self.you:
                     squares.add(move.to_square)
                 squares |= {square for _, square in forked(board, move)}
+                if move == reply and lesson.why != "answer":
+                    hits = attacked(after(board, (move,)), move.to_square)
+                    squares |= {square for piece, square in hits if piece != chess.PAWN}
                 king = board.king(self.you)
                 if king is not None and board.gives_check(move):
                     squares.add(king)
+        if not squares and lesson.kind == "tactical":
+            named = self.taken_later()
+            first = named[0][1] if named else aimed_at(self.lesson)
+            squares |= set() if first is None else {first}
         if lesson.why == "check" and lesson.blocked:
             squares.add(lesson.blocked[1])
         if lesson.why == "undone" and undone:
             squares.add(undone.about)
+        if lesson.why == "left" and lesson.left and lesson.left.target:
+            squares.add(lesson.left.target[1])
         return Drawn((reply, then) if then else (reply,), tuple(sorted(squares)))
 
     def reason(self) -> tuple[Sentence, list[Sentence]]:
@@ -401,11 +526,12 @@ class _Teller:
             ]
         else:
             how = [self.say("reply", self.replied)]
-        # You can win something back for the piece, or lose more after it.
-        if lesson.kind == "tactical" and len(how) == 1:
-            loss = self.loss()
-            if loss != ("the queen" if piece == chess.QUEEN else f"a {chess.piece_name(piece)}"):
-                how.append(self.doing("lets", lesson.lost, _win(loss)))
+            if hits := self.hits():
+                how.append(replace(hits, extra=True))
+        # The line can lose more than the piece, or win most of it back.
+        lost = -balance(self.root, lesson.lost, self.you)
+        if lesson.kind == "tactical" and abs(lost - VALUES[piece]) > 1:
+            how.append(self.doing("lets", lesson.lost, _win(self.loss())))
         return self.say("left", self.replied, piece=at(*lesson.left.target)), [
             *how,
             self.better(),
@@ -436,30 +562,34 @@ class _Teller:
             move = move_words(there, undone.shown[-1], self.you)
             how.append(self.say("then can", undone.shown, move=move))
         elif lesson.kind == "tactical":
-            how.append(self.wins())
+            how += self.wins()
         elif hits := self.hits():
             how.append(hits)
         elif lesson.answer:
             how += self.follow(lesson.answer)
+        back = lesson.played_line[PLIES : PLIES + 1]
+        undoes = chess.Move(lesson.played.to_square, lesson.played.from_square)
+        if undone.what == "line" and back == (undoes,):
+            square = chess.square_name(undoes.to_square)
+            how.append(self.say("two moves", lesson.played_line[:3], square=square, facts=words))
         return happened, [*how, self.better()]
 
     def hits(self) -> Sentence | None:
         """What the reply attacks from its new square, all of it."""
         there, square = after(self.root, self.replied), self.replied[1].to_square
-        pieces = [p for p in attacked(there, square, king=True) if p[0] != chess.PAWN]
+        pieces = [piece for piece in attacked(there, square) if piece[0] != chess.PAWN]
         if not pieces:
             return None
-        targets = listed("your king" if p[0] == chess.KING else f"your {at(*p)}" for p in pieces)
-        squares = tuple(square for _, square in pieces)
-        return self.say("there attacks", self.replied, squares, target=targets)
+        targets = listed(f"your {at(*piece)}" for piece in pieces)
+        return self.say("there attacks", self.replied, target=targets)
 
     def _check(self) -> tuple[Sentence, list[Sentence]]:
         lesson = self.lesson
         assert lesson.blocked
-        blocks = self.say("blocks", self.replied, (lesson.blocked[1],), target=at(*lesson.blocked))
+        blocks = self.say("blocks", self.replied, target=at(*lesson.blocked))
         how = [blocks]
         if lesson.kind == "tactical":
-            how.append(self.wins())
+            how += self.wins()
         return self.say("check helped", self.replied), [*how, self.better()]
 
     def _early(self) -> tuple[Sentence, list[Sentence]]:
@@ -501,16 +631,14 @@ class _Teller:
         how = [self.takes()]
         attackers = len(there.attackers(not self.you, square))
         guards = len(there.attackers(self.you, square))
-        # The check that the player had to answer is worth more words than the count.
-        if attackers > guards > 0 and not self.root.is_check():
+        if attackers > guards > 0:
             counted = self.say(
                 "counts",
                 self.replied,
                 attackers=_count(attackers, "piece"),
-                guards=f"only {_count(guards, 'guard')}",
-                target=f"your {at(kind, square)}",
+                guards=_count(guards, "guard"),
             )
-            how.append(counted)
+            how.append(replace(counted, extra=True))
         return happened, [*how, self.better()]
 
     def _piece(self) -> tuple[Sentence, list[Sentence]]:
@@ -528,7 +656,7 @@ class _Teller:
             else []
         )
         if lesson.kind == "tactical":
-            how.append(self.wins())
+            how += self.wins()
         return happened, [*how, self.better()]
 
     def _only_guard(self) -> tuple[Sentence, list[Sentence]]:
@@ -549,7 +677,7 @@ class _Teller:
         happened = self.say(
             "trade", self.replied, piece=chess.piece_name(kind), square=chess.square_name(square)
         )
-        hits = self.say("there attacks", self.replied, (target[1],), target=f"your {at(*target)}")
+        hits = self.say("there attacks", self.replied, target=f"your {at(*target)}")
         return happened, [self.say("reply", self.replied), hits, self.better()]
 
     def _escaped(self) -> tuple[Sentence, list[Sentence]]:
@@ -583,25 +711,46 @@ class _Teller:
                     how.append(self.say(key, line[: ply + 1], move=move, targets=targets))
                 break
         else:
-            how += _tactic(lesson, line, winner) or self.can_fork() or self.goes_for()
+            how += (
+                _tactic(lesson, line, winner)
+                or self.can_fork()
+                or self.goes_for()
+                or self.aims_at()
+            )
         return happened, [*how, self.better()] if lesson.kind == "tactical" else how
 
     def goes_for(self) -> list[Sentence]:
         """What the reply attacks, if the opponent takes it later in the line."""
+        if (found := self.taken_later()) is None:
+            return []
+        target, shown = found
+        return [self.say("attacks", shown, target=f"your {at(*target)}")]
+
+    def taken_later(self) -> tuple[Standing, tuple[chess.Move, ...]] | None:
+        """The piece that the reply attacks and the opponent takes later, and the moves to it."""
         lesson = self.lesson
         if lesson.kind != "tactical" or len(lesson.lost) <= PLIES:
-            return []
+            return None
         board = after(self.root, self.replied)
         targets = {square: piece for piece, square in attacked(board, self.replied[1].to_square)}
         for i, move in enumerate(lesson.lost[PLIES:]):
             if i % 2 and board.is_capture(move) and move.to_square in targets:
-                target = at(targets[move.to_square], move.to_square)
-                shown = lesson.lost[: PLIES + i + 1]
-                return [self.say("attacks", shown, (move.to_square,), target=f"your {target}")]
+                return (targets[move.to_square], move.to_square), lesson.lost[: PLIES + i + 1]
             targets.pop(move.from_square, None)
             targets.pop(move.to_square, None)
             board.push(move)
-        return []
+        return None
+
+    def aims_at(self) -> list[Sentence]:
+        """The piece that falls first, if the reply prepares it without attacking it."""
+        lesson = self.lesson
+        if lesson.kind != "tactical" or len(lesson.lost) <= PLIES:
+            return []
+        first = aimed_at(lesson)
+        if first is None or first == self.replied[1].to_square:
+            return []
+        target = at(*standing(after(self.root, self.replied[:1]), first))
+        return [self.say("target", lesson.lost, target=f"your {target}")]
 
     def can_fork(self) -> list[Sentence]:
         """The fork that the best move prepares, if the opponent avoids it in the line."""
@@ -638,7 +787,11 @@ class _Teller:
             pieces = listed(chess.piece_name(piece) for piece, _ in forks)
             deeds = f"threaten your {pieces}", f"threatened your {pieces}"
         happened = self.doing("lets", shown, deeds)
-        return happened, [self.say("reply", self.replied), *self.follow(threat), self.better()]
+        how = [self.say("reply", self.replied), *self.follow(threat)]
+        if runs and threat.target:
+            runs_away = self.say("runs", shown, piece=chess.piece_name(threat.target[0]))
+            how.append(replace(runs_away, extra=True))
+        return happened, [*how, self.better()]
 
     def _threat(self) -> tuple[Sentence, list[Sentence]]:
         lesson = self.lesson
@@ -648,7 +801,7 @@ class _Teller:
         shown = lesson.best_line[: 2 if runs else 1]
         happened = self.doing("could", shown, deed(threat, lesson.best, runs, self.you, self.you))
         does = effect(threat, lesson.best, self.you, self.you)
-        how = [self.say("best threatens", shown, _marks(lesson), Effect=does)]
+        how = [self.say("best threatens", shown, Effect=does)]
         if lesson.late and len(self.replied) > 1:
             do = deed(threat, lesson.best, runs, self.you, self.you)[0]
             happened = self.say("now", shown, do=do, facts={"Do": do[0].upper() + do[1:]})

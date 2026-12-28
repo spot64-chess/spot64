@@ -345,16 +345,67 @@ FACTS: dict[str, str] = {
     "wins": "{Foe} can {do} that way.",
     "first": "First {best}. "
     "Then your {piece} can take the {target}[, and your {keeper} protects it].",
+    "idea attacked": "Your move attacked {target}, but that wasn't enough.",
+    "idea uncovered": "Your move opened an attack on {target}, but that wasn't enough.",
+    "runs": "Then your {piece} has to move, and {Foe} gains time.",
+    "two moves": "If your {piece} goes back to {square}, you have used two moves for nothing.",
+    "castles": "That brings your king out of the center.",
+    "still blocks": "Your {keeper} still blocks that line.",
+    "moves away": "There it is safe.",
+    "removes": "Then {Foe}'s {gone} is gone.",
+    "now guards": "There it guards {guarded}.",
+    "stands before": "There it stops {Foe}'s {pawn}.",
+    "blocks way": "There it blocks the way from {start} to {end}.",
+    "no check": "Then a {piece} gives no check.",
+    "develops": "That brings out a new piece.",
+    "trades": "That trades your {yours} for {Foe}'s {theirs}.",
+    "opens way": "That opens the way for your {bishop}.",
+    "attacks and gains time": "It attacks {target}, so {Foe} has to respond.",
     "guards": "There it still guards {guarded}.",
     "still guards": "Your {keeper} still guards {guarded}.",
     "attacks": "It attacks {target}.",
+    "target": "The target is {target}.",
     "there attacks": "There it attacks {target}.",
     "was guarding": "{Foe}'s {guard} was guarding the {target}.",
     "can take it": "{Foe} can {reply} and {do} that way.",
-    "counts": "{Foe} has {attackers} aimed at {target}, and you have {guards}.",
+    "counts": "{Foe} has {attackers} there, and you have only {guards}.",
     "gave time": "Your move gave {Foe} time to {reply}.",
     "one guard": "Only {Foe}'s {guard} guards the {target}. {Best}.",
     "then take": "Then you can {move} and {do} that way.",
+}
+
+# What to check in the next game. The same reason always has the same words: repeating them helps.
+HABITS: dict[str, str] = {
+    "protected": "before you take, check what can take back",
+    "danger": "before you move, check that your own pieces are safe",
+    "count": "count the attackers and the guards on a square before you move there",
+    "guarding": "before you move a piece, ask what it was guarding",
+    "behind": "before you move a piece, look at what is behind it",
+    "other piece": "when two pieces can take, check the reply to each",
+    "early": "bring your other pieces in before you attack",
+    "reply": "look first for moves that force a reply",
+    "got away": "before you attack a piece, look at where it can go",
+    "pawn push": "check whether an enemy pawn can move up and hit something",
+    "next attack": "before you move, ask what your opponent can attack next",
+    "check": "before you give check, see how it can be blocked",
+    "only guard": "when a piece has one guard, look for a way to take it",
+    "trade": "before you trade, picture which piece takes back",
+    "captures": "look at every piece you can take before you move",
+    "king": "before you move, check that your king is safe",
+    "checks": "look at every check you can give before you move",
+}
+NEXT_TIME = "Next time: {habit}."
+
+# What a beginner asks next, and the answer.
+QUESTIONS: dict[str, tuple[str, str]] = {
+    "take back": (
+        "Can't I just take back?",
+        "You can use your {yours}, but then {Foe}'s {guard} takes it, and {Foe} is still ahead.",
+    ),
+    "take it": (
+        "Can't I take the {piece}?",
+        "No: {Foe}'s {guard} protects it. You would lose your {yours} for less.",
+    ),
 }
 
 # The sentences that carry the tone. Each tone has its own words for the same facts.
