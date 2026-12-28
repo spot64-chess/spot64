@@ -13,17 +13,23 @@ A lesson gives the first of these reasons that passes its tests ([changes](#chan
 | real mistakes in open games | 200 of 228 | 160 of 198 |
 | a mate | 0 of 200 | 0 of 160 |
 | a threat of mate | 1 of 200 | 0 of 160 |
-| a piece left under attack | 9 of 200 | 7 of 160 |
+| a piece left under attack | 13 of 200 | 17 of 160 |
 | a check that helps the opponent | 1 of 200 | 0 of 160 |
-| what the moved piece did before | 10 of 200 | 7 of 160 |
+| what the moved piece did before | 13 of 200 | 7 of 160 |
 | the right idea in the wrong order | 3 of 200 | 0 of 160 |
-| material won or lost | 87 of 200 | 64 of 160 |
-| what the opponent's reply attacks | 19 of 200 | 15 of 160 |
-| what the better move attacks | 1 of 200 | 2 of 160 |
-| something else on the board | 1 of 200 | 3 of 160 |
-| no clear reason | 68 of 200 | 62 of 160 |
-| no clear reason when no material is lost | 64 of 90 | 55 of 76 |
-| changes at 1 million | 38 of 228 | 36 of 198 |
+| a protected piece taken | 3 of 200 | 2 of 160 |
+| a piece moved to an unsafe square | 6 of 200 | 6 of 160 |
+| the wrong piece took | 1 of 200 | 6 of 160 |
+| the only guard left alone | 2 of 200 | 0 of 160 |
+| other material won or lost | 60 of 200 | 42 of 160 |
+| what the opponent's reply attacks | 15 of 200 | 9 of 160 |
+| a trade that helps the opponent | 0 of 200 | 1 of 160 |
+| a piece that got away | 1 of 200 | 0 of 160 |
+| what the better move attacks | 1 of 200 | 1 of 160 |
+| something else on the board | 1 of 200 | 4 of 160 |
+| no clear reason | 79 of 200 | 65 of 160 |
+| no clear reason when no material is lost | 78 of 102 | 60 of 84 |
+| changes at 1 million | 37 of 228 | 33 of 198 |
 
 Run `uv run python -m benchmarks.coach_faults.count tuning check` for these counts. It starts no engine. "Changes at 1 million" counts lessons with another kind or another reason when the engine searches 1 million positions instead of 300,000.
 
@@ -151,4 +157,19 @@ So nearly half of these lessons now give no reason, and most of the vague ones a
 
 More lessons say that the coach finds no clear reason: 68 of 200 in the tuning set and 62 of 160 in the check set. Without lost or won material it was 38 of 86 and is 64 of 90, and it was 32 of 75 and is 55 of 76. In about half of those nothing is attacked at all. Lessons change less with a longer search: 47 of 228 before and 38 now, 43 of 198 before and 36 now.
 
-The 20 lessons and three earlier ones are [test cases](../../tests/unit/test_coach_reasons.py). They helped to build this version, so they don't show how good it is. Lessons of the check set were read while it was built too, so its counts are no independent check of this change. The sets were recorded once more, because a lesson reads other lines now. The mistakes are the same.
+The 20 lessons and three earlier ones became [test cases](../../tests/unit/test_coach_reasons.py). They helped to build this version, so they don't show how good it is. Lessons of the check set were read while it was built too, so its counts are no independent check of this change. The sets were recorded once more, because a lesson reads other lines now. The mistakes are the same.
+
+**Compare the two lines first.** 20 more lessons were checked with an engine, from games that no version had used. All 20 moves were real mistakes, and 17 lessons were true, but only 12 gave the real reason. The rules built from the first 20 had hardly helped on new ones. So the coach now asks simpler questions before it looks for an attack:
+
+- **Which piece took?** If every good move takes the same piece with another one, that is the lesson: "Take with the pawn, not the king."
+- **What was protected?** A capture that loses more than it wins, a piece moved to a square where the opponent wins it, and the only guard of a piece that could have been taken are reasons of their own.
+- **When?** If the better line plays the same capture one move later, the order was wrong. If the better move attacks a piece and the played line gets to it later, it should have come first.
+- **What got away?** The trade put an opposing piece on a better square, or the piece that every good move takes has left.
+- **A guard** has to be the one that mattered. The coach puts the piece back and looks whether the opponent's move would fail then. It also sees a guarded square that is empty.
+- **An attack** has to be new: the same piece didn't attack the same target before the move. And the move has to be worse than doing nothing, or else the attack isn't what is wrong with it.
+- **Lost material** has to be lost after the player's other good answers too. An exchange that is still going on after ten half-moves is read to its end, but a single pawn that late is no proof.
+- **Another good move** is offered only if a longer search puts it within 3 points of the best one.
+
+"What the opponent's reply attacks" and "other material" shrank most, because these questions explain the same moves better. The price is more silence: 79 of 200 in the tuning set and 65 of 160 in the check set, from 68 and 62. A lesson that says "take with the queen" gives no reason when nothing on the board shows why.
+
+All 43 checked lessons are test cases now, so they don't show how good this version is. An independent check of 645 recorded lessons on the board found untrue sentences in the first two versions, such as a piece that "got away" and was taken on the next move. They are fixed. The check set was counted after each round of corrections, four times in all, and never to choose between two versions. The sets were recorded once more, because a lesson reads two new kinds of lines. The mistakes are the same.
