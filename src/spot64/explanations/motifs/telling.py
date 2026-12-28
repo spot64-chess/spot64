@@ -230,9 +230,11 @@ class _Teller:
         lesson = self.lesson
         if lesson.kind == "fine":
             return self.fine()
-        happened, how = getattr(self, "_" + (lesson.why or "none").replace(" ", "_"))()
+        happened, how = self.reason()
+        # Counted in one tone, so every tone gives the same facts.
+        _, counted = _Teller(lesson, "serious").reason()
         danger = self.danger()
-        if sum(len(line.text.split()) for line in (*danger, *how)) > MOST_WORDS:
+        if sum(len(line.text.split()) for line in (*danger, *counted)) > MOST_WORDS:
             danger = []
         more = [*danger, *how]
         if lesson.others:
@@ -244,6 +246,23 @@ class _Teller:
                 )
             )
         return Telling(happened, tuple(more))
+
+    def reason(self) -> tuple[Sentence, list[Sentence]]:
+        """What happened, and how it works up to the better move."""
+        told: tuple[Sentence, list[Sentence]] = {
+            "mate": self._mate,
+            "mate threat": self._mate_threat,
+            "left": self._left,
+            "check": self._check,
+            "undone": self._undone,
+            "early": self._early,
+            "material": self._material,
+            "answer": self._answer,
+            "threat": self._threat,
+            "motif": self._motif,
+            None: self._none,
+        }[self.lesson.why]()
+        return told
 
     def fine(self) -> Telling:
         lesson, played = self.lesson, self.replied[:1]

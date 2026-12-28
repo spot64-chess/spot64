@@ -27,18 +27,6 @@ MOST_SQUARES = 3  # more squares than this in one sentence are too many to read
 
 MOTIFS: dict[int, tuple[str, str]] = {
     1: ("the pair of bishops", "Together two bishops cover squares of both colours."),
-    2: (
-        "the better bishop[ on {B}]",
-        "{Their} own pawns stand in the way of the bishop[ on {b}].",
-    ),
-    3: (
-        "a knight[ on {N}] that is better than {their} bishop[ on {b}]",
-        "{Their} own pawns stand in the way of that bishop, and the knight can attack them.",
-    ),
-    4: (
-        "a bishop[ on {B}] that is better than {their} knight[ on {n}]",
-        "The bishop reaches both sides of the board, and the knight has few squares.",
-    ),
     5: (
         "a bishop[ on {B}] that reaches both sides of the board",
         "It can attack on one side and defend on the other.",
