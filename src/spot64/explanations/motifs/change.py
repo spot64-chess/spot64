@@ -26,6 +26,7 @@ VALUES = {
     chess.KING: 100,
 }
 SLIDERS = (chess.QUEEN, chess.ROOK, chess.BISHOP)
+LATER = 6  # half-moves of a line in which a move counts as played later
 OPENS = 3  # squares that a queen, rook or bishop gains when a line opens for it
 
 
@@ -33,7 +34,8 @@ OPENS = 3  # squares that a queen, rook or bishop gains when a line opens for it
 class Undone:
     """Something that the moved piece did where it stood, and does no longer.
 
-    `guard`: it guarded `about`. `king`: it stood between its king and the check at the end of
+    `guard`: it guarded `about`, a square or a piece there.
+    `king`: it stood between its king and the check at the end of
     `shown`. `line`: it stood between an opposing piece and `about`. `lines`: another pawn could
     have taken instead, and that would have opened lines for `pieces`.
     """
@@ -178,6 +180,12 @@ def lost_guard(
             continue
         if _guards(now, played.to_square, square) or wins(before, move):
             continue
+        if move == line[1] and _enters(root, now, move, played):
+            if all(_keeps(root, other, piece[1], move, board) for other in good):
+                return Undone("guard", piece, square, shown)
+            continue
+        if not _guard_mattered(root, board, move, piece[1]):
+            continue
         if board.is_capture(move):
             # The piece must stand there from the start, or the guard was never about it.
             if root.color_at(square) != root.turn or not wins(board, move):
@@ -191,6 +199,41 @@ def lost_guard(
         if all(_keeps(root, other, piece[1], move, board) for other in good):
             return Undone("guard", piece, square, shown)
     return None
+
+
+def _enters(root: chess.Board, now: chess.Board, move: chess.Move, played: chess.Move) -> bool:
+    """Whether a piece goes to a square that it can use only since the played move, and attacks
+    something from there."""
+    if now.is_capture(move):
+        return False
+    with_guard = to_move(_put_back(root, now, played.from_square), now.turn)
+    return (
+        static_exchange(now, move) >= 0
+        and with_guard.is_legal(move)
+        and static_exchange(with_guard, move) < 0
+        and any(piece[0] != chess.PAWN for piece in attacked(after(now, (move,)), move.to_square))
+    )
+
+
+def _put_back(root: chess.Board, board: chess.Board, start: chess.Square) -> chess.Board:
+    """The board with the moved piece also where it stood, to see what it did there."""
+    board = board.copy(stack=False)
+    if board.piece_at(start) is None:
+        board.set_piece_at(start, root.piece_at(start))
+    return board
+
+
+def _guard_mattered(
+    root: chess.Board, board: chess.Board, move: chess.Move, start: chess.Square
+) -> bool:
+    """Whether the move would win less if the piece still guarded the square.
+
+    A pawn that takes a knight wins something however many pieces guard it.
+    """
+    with_guard = _put_back(root, board, start)
+    if not with_guard.is_legal(move):
+        return True
+    return static_exchange(with_guard, move) < max(1, static_exchange(board, move))
 
 
 def _keeps(
@@ -298,3 +341,116 @@ def too_early(root: chess.Board, played: chess.Move, best: chess.Move) -> bool:
     if best.from_square == played.from_square or root.gives_check(best):
         return False
     return wins(to_move(after(root, (best,)), root.turn), played)
+
+
+def played_later(line: Sequence[chess.Move], move: chess.Move) -> bool:
+    """Whether the player makes this move later in the line, before the line gets too long."""
+    return move in line[2:LATER:2]
+
+
+def played_next(root: chess.Board, line: Sequence[chess.Move], move: chess.Move) -> bool:
+    """Whether the player could make this move right after the first one, and does so next."""
+    return line[2:3] == (move,) and to_move(after(root, line[:1]), root.turn).is_legal(move)
+
+
+def takes_protected(root: chess.Board, played: chess.Move, reply: chess.Move | None) -> bool:
+    """Whether the played move takes a piece that is protected, and loses more than it wins."""
+    return bool(
+        reply
+        and root.is_capture(played)
+        and reply.to_square == played.to_square
+        and static_exchange(root, played) < 0
+    )
+
+
+def walks_into(root: chess.Board, played: chess.Move, reply: chess.Move | None) -> bool:
+    """Whether the played move puts a piece on a square where the opponent wins it."""
+    return bool(
+        reply
+        and not root.is_capture(played)
+        and not played.promotion
+        and reply.to_square == played.to_square
+        and wins(after(root, (played,)), reply)
+    )
+
+
+def other_piece(root: chess.Board, played: chess.Move, good: Sequence[chess.Move]) -> bool:
+    """Whether every good move takes the same piece as the played one, with another piece."""
+    return root.is_capture(played) and all(
+        root.is_capture(move)
+        and move.to_square == played.to_square
+        and move.from_square != played.from_square
+        and root.is_en_passant(move) == root.is_en_passant(played)
+        for move in good
+    )
+
+
+def reply_hits(root: chess.Board, line: Sequence[chess.Move]) -> bool:
+    """Whether the opponent's reply takes something or gives check."""
+    if len(line) < 2:
+        return False
+    there = after(root, line[:1])
+    return there.is_capture(line[1]) or there.gives_check(line[1])
+
+
+def only_guard(root: chess.Board, line: Sequence[chess.Move]) -> tuple[Standing, Standing] | None:
+    """The only guard of a piece, taken by the first move, and the piece that then falls.
+
+    `line` ends where it shows what it wins.
+    """
+    if len(line) != 3 or not root.is_capture(line[0]) or root.is_en_passant(line[0]):
+        return None
+    guard, target = line[0].to_square, line[2].to_square
+    if target == guard or line[1].from_square == target or line[1].to_square == target:
+        return None
+    if root.color_at(target) != (not root.turn) or guard not in root.attackers(
+        not root.turn, target
+    ):
+        return None
+    if len(root.attackers(not root.turn, target)) != 1:
+        return None
+    if not after(root, line[:2]).is_capture(line[2]) or wins(root, line[2]):
+        return None
+    return standing(root, guard), standing(root, target)
+
+
+def hits_back(
+    root: chess.Board, line: Sequence[chess.Move], good: Sequence[chess.Move]
+) -> tuple[Standing, Standing] | None:
+    """The piece that takes back after a trade, on its new square, and the piece that it attacks.
+
+    The attacked piece has to move away in the line, and no good move makes the same trade.
+    """
+    if len(line) < 3 or not root.is_capture(line[0]) or line[1].to_square != line[0].to_square:
+        return None
+    if any(move.to_square == line[0].to_square for move in good):
+        return None
+    there = after(root, line[:2])
+    square = line[1].to_square
+    for target in attacked(there, square):
+        if target[0] == chess.PAWN or target[1] in root.attacks(line[1].from_square):
+            continue
+        if any(move.from_square == target[1] for move in line[2:6:2]):
+            return standing(there, square), target
+    return None
+
+
+def escapes(
+    root: chess.Board, line: Sequence[chess.Move], good: Sequence[chess.Move]
+) -> Standing | None:
+    """The opposing piece that every good move takes, and that the reply moves out of reach."""
+    if len(line) < 2:
+        return None
+    square, there = line[1].from_square, after(root, line[:2])
+    if line[2:3] and line[2].to_square == line[1].to_square:
+        return None  # it is taken there instead
+    if any(
+        wins(there, move)
+        for move in there.generate_legal_captures(to_mask=chess.BB_SQUARES[line[1].to_square])
+    ):
+        return None
+    if root.color_at(square) != (not root.turn) or root.piece_type_at(square) == chess.PAWN:
+        return None
+    if any(move.to_square != square or static_exchange(root, move) < 0 for move in good):
+        return None
+    return standing(root, square)

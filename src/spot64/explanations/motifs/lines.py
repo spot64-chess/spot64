@@ -17,6 +17,8 @@ COUNTED = 10  # half-moves of a line that a lesson reads
 MISTAKE = 0.05
 # Another move is good too when it is this close to the best one, both searched the same way.
 GOOD = 0.04
+# A lesson offers such a move only when a longer search still puts it this close.
+OFFERED = 0.03
 # A lesson needs an open game: with less than the first chance to win it was lost already, and with
 # more than the second it was won, unless the move takes the chance below `STILL_WON`.
 OPEN = (0.30, 0.90)
@@ -54,8 +56,8 @@ class Lines:
 
     `best` starts on the board before the move and `reply` on the board after it. The rest is
     there only when a lesson can use it: `choices` for a mistake, `before` and `answer_played`
-    unless the player missed a win, and the others for a mistake that neither mate nor material
-    explains.
+    unless the player missed a mate, and the others for a mistake that neither mate nor lost
+    material explains.
 
     The threat lines start on `threat_board` of a board: of the one after the best move and after
     the played one, in the `answer` lines after the opponent's reply to each, and `before` on that
@@ -71,8 +73,11 @@ class Lines:
     answer_played: Line | None = None
     before: Line | None = None
     choices: tuple[Line, ...] = ()
+    offers: tuple[Line, ...] = ()  # of `choices`: what a lesson can offer, each searched longer
     # From the board before the move: the best line and the ones after other good replies to it.
     defences: tuple[tuple[chess.Move, ...], ...] = ()
+    # The played line, and the ones after the player's other good answers to the reply.
+    escapes: tuple[tuple[chess.Move, ...], ...] = ()
 
 
 def after(root: chess.Board, moves: Sequence[chess.Move]) -> chess.Board:
