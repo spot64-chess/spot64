@@ -18,7 +18,7 @@ One strong player who has not worked on the coach and is not a maintainer of Spo
 
 | Half | Mistakes | The coach's reason |
 |---|---:|---|
-| Positional | 60 | Something on the board, or a threat |
+| Positional | 60 | Something that the moves changed on the board, or a threat |
 | Mate or material | 60 | A mate, or a piece or pawn won or lost |
 
 They come from the open game database's file for March 2013. No position from that file was used to build or measure the coach. The rule is the one of the [measuring sets](coach-faults.md#the-two-sets): both players rated 600 to 1600, one mistake drawn from each game by its address. Games are taken in file order until both halves are full; a mistake for a half that is already full is left out, and so is a move that the coach calls good. When the coach says that it finds no clear reason, there is nothing to judge: the mistake is left out, and the key counts how many were. Nobody picks a position by hand.
