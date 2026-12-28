@@ -30,7 +30,7 @@ def read_threat(board: chess.Board, line: Line | None) -> Threat | None:
 
     The trades that follow the first move at once are counted too. A pawn that takes a protected
     knight is taken back, and it has still won a knight for a pawn. The rest of the line may win
-    more, but it doesn't give anything back.
+    more. If it gives something back, only what is left at its end counts.
     """
     passed = threat_board(board)
     if passed is None or line is None or not line.moves:
@@ -45,8 +45,9 @@ def read_threat(board: chess.Board, line: Line | None) -> Threat | None:
     start, *quiet = quiet_boards(passed, line.moves, player)
     if not quiet:
         return None
-    at_once = worth(difference(start.pieces, quiet[0].pieces))
-    if not 1 <= at_once <= worth(difference(start.pieces, quiet[-1].pieces)):
+    at = min((quiet[0], quiet[-1]), key=lambda at: worth(difference(start.pieces, at.pieces)))
+    value = worth(difference(start.pieces, at.pieces))
+    if value < 1:
         return None
-    end = after(passed, line.moves[: quiet[0].moves])
-    return Threat(move, piece, target, move.promotion, None, won(passed, end, player), at_once)
+    end = after(passed, line.moves[: at.moves])
+    return Threat(move, piece, target, move.promotion, None, won(passed, end, player), value)
