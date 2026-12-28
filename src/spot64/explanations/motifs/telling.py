@@ -11,11 +11,13 @@ from spot64.explanations.motifs.change import (
     Undone,
     attacked,
     forked,
+    reply_hits,
     standing,
+    wins,
 )
 from spot64.explanations.motifs.lesson import PLIES, Lesson, describe
 from spot64.explanations.motifs.lines import MATE, MISTAKE, after
-from spot64.explanations.motifs.material import material
+from spot64.explanations.motifs.material import balance, exchange, material, won
 from spot64.explanations.motifs.plain import (
     at,
     deed,
@@ -78,8 +80,8 @@ def _runs(root: chess.Board, line: Sequence[chess.Move], target: Target) -> bool
 
 def _win(material: str) -> tuple[str, str]:
     """What a side does, and what it could have done."""
-    if material == "a new queen":
-        return "get a new queen", "got a new queen"
+    if material in ("a new queen", "the better side of a trade"):
+        return f"get {material}", f"got {material}"
     return f"win {material}", f"won {material}"
 
 
@@ -153,6 +155,11 @@ def _fork(board: chess.Board, move: chess.Move, you: chess.Color) -> str:
     )
 
 
+def _count(number: int, name: str) -> str:
+    words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}
+    return f"{words.get(number, number)} {name}{'s' if number > 1 else ''}"
+
+
 class _Teller:
     """Puts one lesson into the words of one tone."""
 
@@ -218,6 +225,21 @@ class _Teller:
     def loss(self) -> str:
         return material(self.root, self.lesson.played_line, not self.you)
 
+    def wins(self) -> Sentence:
+        return self.say("wins", self.lesson.lost, do=_win(self.loss())[0])
+
+    def takes(self) -> Sentence:
+        """The reply, and what the exchange that it starts wins.
+
+        If the player wins some of it back later, only what the whole line loses counts.
+        """
+        lesson = self.lesson
+        shown = exchange(self.root, lesson.played_line, self.you)
+        taken = won(self.root, after(self.root, shown), not self.you)
+        if balance(self.root, shown, self.you) < balance(self.root, lesson.lost, self.you):
+            shown, taken = lesson.lost, self.loss()
+        return self.say("can take it", shown, do=_win(taken)[0])
+
     def follow(self, threat: Threat) -> list[Sentence]:
         """What the opponent does after the reply if the player lets it happen."""
         by, there = self.replied[1], after(self.root, self.replied)
@@ -253,7 +275,8 @@ class _Teller:
         # Counted in one tone, so every tone gives the same facts.
         _, counted = _Teller(lesson, "serious").reason()
         danger = self.danger()
-        if sum(len(line.text.split()) for line in (*danger, *counted)) > MOST_WORDS:
+        many = sum(len(line.text.split()) for line in (*danger, *counted)) > MOST_WORDS
+        if many and not self.root.is_check():
             danger = []
         more = [*danger, *how]
         if lesson.others:
@@ -312,6 +335,12 @@ class _Teller:
             "check": self._check,
             "undone": self._undone,
             "early": self._early,
+            "took": self._took,
+            "into": self._into,
+            "piece": self._piece,
+            "only guard": self._only_guard,
+            "trade": self._trade,
+            "escaped": self._escaped,
             "material": self._material,
             "answer": self._answer,
             "threat": self._threat,
@@ -362,9 +391,18 @@ class _Teller:
         lesson = self.lesson
         assert lesson.left and lesson.left.target
         piece = lesson.left.target[0]
-        how = [self.say("reply", self.replied)]
+        square = lesson.left.target[1]
+        if self.replied[1].to_square != square:
+            taken = lesson.played_line[: PLIES + 2]
+            capture = move_words(after(self.root, taken[:-1]), taken[-1], self.you)
+            how = [
+                self.say("first reply", self.replied),
+                self.say("then can", taken, move=capture),
+            ]
+        else:
+            how = [self.say("reply", self.replied)]
         # You can win something back for the piece, or lose more after it.
-        if lesson.kind == "tactical":
+        if lesson.kind == "tactical" and len(how) == 1:
             loss = self.loss()
             if loss != ("the queen" if piece == chess.QUEEN else f"a {chess.piece_name(piece)}"):
                 how.append(self.doing("lets", lesson.lost, _win(loss)))
@@ -398,10 +436,22 @@ class _Teller:
             move = move_words(there, undone.shown[-1], self.you)
             how.append(self.say("then can", undone.shown, move=move))
         elif lesson.kind == "tactical":
-            how.append(self.say("wins", lesson.lost, loss=self.loss()))
+            how.append(self.wins())
+        elif hits := self.hits():
+            how.append(hits)
         elif lesson.answer:
             how += self.follow(lesson.answer)
         return happened, [*how, self.better()]
+
+    def hits(self) -> Sentence | None:
+        """What the reply attacks from its new square, all of it."""
+        there, square = after(self.root, self.replied), self.replied[1].to_square
+        pieces = [p for p in attacked(there, square, king=True) if p[0] != chess.PAWN]
+        if not pieces:
+            return None
+        targets = listed("your king" if p[0] == chess.KING else f"your {at(*p)}" for p in pieces)
+        squares = tuple(square for _, square in pieces)
+        return self.say("there attacks", self.replied, squares, target=targets)
 
     def _check(self) -> tuple[Sentence, list[Sentence]]:
         lesson = self.lesson
@@ -409,7 +459,7 @@ class _Teller:
         blocks = self.say("blocks", self.replied, (lesson.blocked[1],), target=at(*lesson.blocked))
         how = [blocks]
         if lesson.kind == "tactical":
-            how.append(self.say("wins", lesson.lost, loss=self.loss()))
+            how.append(self.wins())
         return self.say("check helped", self.replied), [*how, self.better()]
 
     def _early(self) -> tuple[Sentence, list[Sentence]]:
@@ -428,8 +478,85 @@ class _Teller:
             target=at(*taken),
             facts={"keeper": at(*standing(there, lesson.best.to_square))} if guards else {},
         )
-        how = [self.say("now reply", self.replied)] if len(self.replied) > 1 else []
+        # A piece that is given up is taken back in both lines, so that says nothing.
+        how = [self.say("now reply", self.replied)] if wins(there, lesson.played) else []
         return self.say("early", self.replied), [*how, first]
+
+    def _took(self) -> tuple[Sentence, list[Sentence]]:
+        square = self.lesson.played.to_square
+        kind, guard = standing(self.root, square)[0], self.replied[1].from_square
+        happened = self.say("took", self.replied, piece=chess.piece_name(kind))
+        how = [self.takes()]
+        if guard in self.root.attackers(not self.you, square):
+            words = {"guard": at(*standing(self.root, guard)), "target": at(kind, square)}
+            how.insert(0, self.say("was guarding", self.replied, facts=words))
+        return happened, [*how, self.better()]
+
+    def _into(self) -> tuple[Sentence, list[Sentence]]:
+        played = self.lesson.played
+        square, there = played.to_square, after(self.root, (played,))
+        kind = standing(self.root, played.from_square)[0]
+        name = chess.square_name(square)
+        happened = self.say("into", self.replied, piece=chess.piece_name(kind), square=name)
+        how = [self.takes()]
+        attackers = len(there.attackers(not self.you, square))
+        guards = len(there.attackers(self.you, square))
+        # The check that the player had to answer is worth more words than the count.
+        if attackers > guards > 0 and not self.root.is_check():
+            counted = self.say(
+                "counts",
+                self.replied,
+                attackers=_count(attackers, "piece"),
+                guards=f"only {_count(guards, 'guard')}",
+                target=f"your {at(kind, square)}",
+            )
+            how.append(counted)
+        return happened, [*how, self.better()]
+
+    def _piece(self) -> tuple[Sentence, list[Sentence]]:
+        """Another piece should have taken."""
+        lesson = self.lesson
+        right, wrong = (standing(self.root, m.from_square) for m in (lesson.best, lesson.played))
+        if right[0] == wrong[0]:
+            words = {"right": at(*right), "wrong": f"one on {chess.square_name(wrong[1])}"}
+        else:
+            words = {"right": chess.piece_name(right[0]), "wrong": chess.piece_name(wrong[0])}
+        happened = self.say("other piece", self.replied, facts=words)
+        how = (
+            [self.say("now reply", self.replied)]
+            if reply_hits(self.root, self.lesson.played_line)
+            else []
+        )
+        if lesson.kind == "tactical":
+            how.append(self.wins())
+        return happened, [*how, self.better()]
+
+    def _only_guard(self) -> tuple[Sentence, list[Sentence]]:
+        lesson = self.lesson
+        assert lesson.guard
+        guard, target = lesson.guard
+        move = move_words(after(self.root, lesson.won[:2]), lesson.won[2], self.you)
+        words = {"guard": at(*guard), "target": at(*target)}
+        gained = material(self.root, lesson.best_line, self.you)
+        return self.say("only guard", lesson.won, piece=chess.piece_name(target[0])), [
+            self.say("one guard", lesson.won[:1], facts=words),
+            self.say("then take", lesson.won, move=move, do=_win(gained)[0]),
+        ]
+
+    def _trade(self) -> tuple[Sentence, list[Sentence]]:
+        assert self.lesson.trade
+        (kind, square), target = self.lesson.trade
+        happened = self.say(
+            "trade", self.replied, piece=chess.piece_name(kind), square=chess.square_name(square)
+        )
+        hits = self.say("there attacks", self.replied, (target[1],), target=f"your {at(*target)}")
+        return happened, [self.say("reply", self.replied), hits, self.better()]
+
+    def _escaped(self) -> tuple[Sentence, list[Sentence]]:
+        assert self.lesson.escaped
+        name = chess.piece_name(self.lesson.escaped[0])
+        how = [self.say("now reply", self.replied), self.better()]
+        return self.say("escaped", self.replied, piece=name), how
 
     def _material(self) -> tuple[Sentence, list[Sentence]]:
         lesson = self.lesson
@@ -521,7 +648,12 @@ class _Teller:
         shown = lesson.best_line[: 2 if runs else 1]
         happened = self.doing("could", shown, deed(threat, lesson.best, runs, self.you, self.you))
         does = effect(threat, lesson.best, self.you, self.you)
-        return happened, [self.say("best threatens", shown, _marks(lesson), Effect=does)]
+        how = [self.say("best threatens", shown, _marks(lesson), Effect=does)]
+        if lesson.late and len(self.replied) > 1:
+            do = deed(threat, lesson.best, runs, self.you, self.you)[0]
+            happened = self.say("now", shown, do=do, facts={"Do": do[0].upper() + do[1:]})
+            how.append(self.say("gave time", self.replied))
+        return happened, how
 
     def _motif(self) -> tuple[Sentence, list[Sentence]]:
         lesson = self.lesson
