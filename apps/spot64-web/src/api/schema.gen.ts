@@ -2557,6 +2557,21 @@ export interface components {
             /** Students */
             students: components["schemas"]["CoachStudentSummary"][];
         };
+        /**
+         * CoachLessonRead
+         * @description The experimental coach's lesson for one played move.
+         */
+        CoachLessonRead: {
+            also: components["schemas"]["SentenceEvidence"] | null;
+            chance: components["schemas"]["LessonMovesRead"] | null;
+            /** Habit */
+            habit: string | null;
+            headline: components["schemas"]["SentenceEvidence"];
+            question: components["schemas"]["LessonQuestionRead"] | null;
+            /** Text */
+            text: components["schemas"]["SentenceEvidence"][];
+            threat: components["schemas"]["LessonMovesRead"] | null;
+        };
         /** CoachStudentDetail */
         CoachStudentDetail: {
             evidence: components["schemas"]["EvidenceReport"];
@@ -3738,6 +3753,26 @@ export interface components {
             /** Ply */
             ply: number;
         };
+        /**
+         * LessonMovesRead
+         * @description Moves of one side to draw on the board, in order, and the squares they go for.
+         */
+        LessonMovesRead: {
+            /** Moves */
+            moves: string[];
+            /** Squares */
+            squares: string[];
+        };
+        /**
+         * LessonQuestionRead
+         * @description What a beginner asks next. The answer shows on demand.
+         */
+        LessonQuestionRead: {
+            /** Answer */
+            answer: string;
+            /** Text */
+            text: string;
+        };
         /** LessonRead */
         LessonRead: {
             /** Author */
@@ -3785,17 +3820,6 @@ export interface components {
             source: components["schemas"]["Source"];
             verification: components["schemas"]["Verification"];
         } & (unknown & unknown & unknown);
-        /**
-         * LessonThreatRead
-         * @description What the opponent can do after the played move, to draw on that board: their moves in
-         *     order, and the squares they go for.
-         */
-        LessonThreatRead: {
-            /** Moves */
-            moves: string[];
-            /** Squares */
-            squares: string[];
-        };
         /**
          * LicenceRead
          * @description The author's declaration that applies, worked out for display, never written back.
@@ -5837,9 +5861,7 @@ export interface components {
         };
         /** ReviewComparisonRead */
         ReviewComparisonRead: {
-            /** Lesson */
-            lesson: components["schemas"]["SentenceEvidence"][] | null;
-            lesson_threat: components["schemas"]["LessonThreatRead"] | null;
+            lesson: components["schemas"]["CoachLessonRead"] | null;
             played: components["schemas"]["ReviewBranchRead"];
             preferred: components["schemas"]["ReviewBranchRead"] | null;
             /**

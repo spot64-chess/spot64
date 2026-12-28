@@ -1700,6 +1700,83 @@
         "title": "CoachDashboard",
         "type": "object"
       },
+      "CoachLessonRead": {
+        "description": "The experimental coach's lesson for one played move.",
+        "properties": {
+          "also": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SentenceEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LessonMovesRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "habit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Habit"
+          },
+          "headline": {
+            "$ref": "#/components/schemas/SentenceEvidence"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LessonQuestionRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "items": {
+              "$ref": "#/components/schemas/SentenceEvidence"
+            },
+            "title": "Text",
+            "type": "array"
+          },
+          "threat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LessonMovesRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "headline",
+          "text",
+          "also",
+          "habit",
+          "question",
+          "threat",
+          "chance"
+        ],
+        "title": "CoachLessonRead",
+        "type": "object"
+      },
       "CoachStudentDetail": {
         "properties": {
           "evidence": {
@@ -5075,6 +5152,50 @@
         "title": "LessonContext",
         "type": "object"
       },
+      "LessonMovesRead": {
+        "description": "Moves of one side to draw on the board, in order, and the squares they go for.",
+        "properties": {
+          "moves": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "squares": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Squares",
+            "type": "array"
+          }
+        },
+        "required": [
+          "moves",
+          "squares"
+        ],
+        "title": "LessonMovesRead",
+        "type": "object"
+      },
+      "LessonQuestionRead": {
+        "description": "What a beginner asks next. The answer shows on demand.",
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "answer"
+        ],
+        "title": "LessonQuestionRead",
+        "type": "object"
+      },
       "LessonRead": {
         "properties": {
           "author": {
@@ -5327,31 +5448,6 @@
           "mastery"
         ],
         "title": "LessonSpec",
-        "type": "object"
-      },
-      "LessonThreatRead": {
-        "description": "What the opponent can do after the played move, to draw on that board: their moves in\norder, and the squares they go for.",
-        "properties": {
-          "moves": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Moves",
-            "type": "array"
-          },
-          "squares": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Squares",
-            "type": "array"
-          }
-        },
-        "required": [
-          "moves",
-          "squares"
-        ],
-        "title": "LessonThreatRead",
         "type": "object"
       },
       "LicenceRead": {
@@ -11141,21 +11237,7 @@
           "lesson": {
             "anyOf": [
               {
-                "items": {
-                  "$ref": "#/components/schemas/SentenceEvidence"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lesson"
-          },
-          "lesson_threat": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LessonThreatRead"
+                "$ref": "#/components/schemas/CoachLessonRead"
               },
               {
                 "type": "null"
@@ -11190,8 +11272,7 @@
           "review_id",
           "played",
           "preferred",
-          "lesson",
-          "lesson_threat"
+          "lesson"
         ],
         "title": "ReviewComparisonRead",
         "type": "object"
