@@ -16,7 +16,14 @@ from spot64.explanations.motifs.change import (
 from spot64.explanations.motifs.lesson import PLIES, Lesson, describe
 from spot64.explanations.motifs.lines import MATE, MISTAKE, after
 from spot64.explanations.motifs.material import material
-from spot64.explanations.motifs.plain import at, deed, effect, mate_words, move_words
+from spot64.explanations.motifs.plain import (
+    at,
+    deed,
+    effect,
+    mate_words,
+    move_words,
+    takes_back,
+)
 from spot64.explanations.motifs.threats import Threat
 from spot64.explanations.motifs.wording import FACTS, LESSON, TACTICS, Tone, fill, listed
 
@@ -152,7 +159,10 @@ class _Teller:
         self.replied = lesson.played_line[:PLIES]
         if len(self.replied) > 1:
             there = after(self.root, self.replied[:1])
-            self.facts["reply"] = move_words(there, self.replied[1], self.you)
+            reply = self.replied[1]
+            self.facts["reply"] = move_words(there, reply, self.you)
+            if self.root.is_capture(lesson.played) and reply.to_square == lesson.played.to_square:
+                self.facts["reply"] = takes_back(there, reply)
 
     def say(
         self,
