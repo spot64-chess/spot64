@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from spot64.api.insights import PositionAnalysisMove
-from spot64.api.review_coach import read_coach_lesson
+from spot64.api.review_coach import LessonThreatRead, read_coach_lesson
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview
 from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game
@@ -71,6 +71,8 @@ class ReviewComparisonRead(BaseModel):
     # The experimental coach's lesson; only a request that names that coach gets one. The first
     # sentence says what happened, the others why, what else was good and which move was best.
     lesson: list[SentenceEvidence] | None = None
+    # What the opponent can do after the played move, if the lesson is about that.
+    lesson_threat: LessonThreatRead | None = None
 
 
 def _review_line(board: chess.Board, line: ScoredLine) -> Branch:
@@ -293,15 +295,15 @@ async def coach_review_comparison(
     comparison: ReviewComparison, manager: EnginePoolManager, tone: Tone
 ) -> ReviewComparisonRead:
     """The plain description of both lines, and the experimental coach's lesson."""
-    lesson = await read_coach_lesson(manager, comparison.fen, comparison.played.moves[0], tone)
-    return _comparison_read(comparison, {}, lesson)
+    lesson, threat = await read_coach_lesson(
+        manager, comparison.fen, comparison.played.moves[0], tone
+    )
+    return _comparison_read(comparison, {}).model_copy(
+        update={"lesson": lesson, "lesson_threat": threat}
+    )
 
 
-def _comparison_read(
-    comparison: ReviewComparison,
-    claims: _ReviewClaims,
-    lesson: list[SentenceEvidence] | None = None,
-) -> ReviewComparisonRead:
+def _comparison_read(comparison: ReviewComparison, claims: _ReviewClaims) -> ReviewComparisonRead:
     return ReviewComparisonRead(
         source_fen=comparison.fen,
         review_id=comparison.review_id,
@@ -311,5 +313,4 @@ def _comparison_read(
             if comparison.preferred
             else None
         ),
-        lesson=lesson,
     )

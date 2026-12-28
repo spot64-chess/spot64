@@ -5,6 +5,7 @@ from collections.abc import Sequence
 import chess
 import chess.engine
 from fastapi import HTTPException
+from pydantic import BaseModel
 
 from spot64.explanations.motifs.lesson import Lesson
 from spot64.explanations.motifs.search import LessonTooSlowError, coach_lesson
@@ -37,9 +38,27 @@ def lesson_evidence(lesson: Lesson, tone: Tone) -> list[SentenceEvidence]:
     return [_evidence(lesson.root, sentence) for sentence in tell(lesson, tone).sentences]
 
 
+class LessonThreatRead(BaseModel):
+    """What the opponent can do after the played move, to draw on that board: their moves in
+    order, and the squares they go for."""
+
+    moves: list[str]
+    squares: list[str]
+
+
+def lesson_threat(lesson: Lesson) -> LessonThreatRead | None:
+    threat = tell(lesson).threat
+    if threat is None:
+        return None
+    return LessonThreatRead(
+        moves=[move.uci() for move in threat.moves],
+        squares=[chess.square_name(square) for square in threat.squares],
+    )
+
+
 async def read_coach_lesson(
     manager: EnginePoolManager, fen: str, played: str, tone: Tone
-) -> list[SentenceEvidence]:
+) -> tuple[list[SentenceEvidence], LessonThreatRead | None]:
     try:
         lesson = await coach_lesson(manager, fen, chess.Move.from_uci(played))
     except TimeoutError:
@@ -56,4 +75,4 @@ async def read_coach_lesson(
             status_code=503,
             detail="The analysis engine could not analyze this position; try again shortly",
         ) from None
-    return lesson_evidence(lesson, tone)
+    return lesson_evidence(lesson, tone), lesson_threat(lesson)
