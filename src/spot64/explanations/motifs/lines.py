@@ -92,9 +92,14 @@ def threat_board(board: chess.Board) -> chess.Board | None:
     return passed
 
 
+def _changes_a_mate(best: Line, reply: Line) -> bool:
+    """Whether the played move missed a mate or allowed one that the best move doesn't."""
+    return best.score >= FORCED_MATE > -reply.score or -reply.score <= -FORCED_MATE < best.score
+
+
 def decided(best: Line, reply: Line) -> Literal["lost", "won"] | None:
     """Whether the game was over in all but name. A missed or allowed mate always counts."""
-    if best.score >= FORCED_MATE or -reply.score <= -FORCED_MATE:
+    if _changes_a_mate(best, reply):
         return None
     if best.win < OPEN[0]:
         return "lost"
@@ -105,5 +110,4 @@ def is_mistake(played: chess.Move, best: Line, reply: Line) -> bool:
     """Whether the played move lowered the chance to win enough, or missed or allowed a mate."""
     if best.moves[0] == played:
         return False
-    mate = best.score >= FORCED_MATE > -reply.score or -reply.score <= -FORCED_MATE < best.score
-    return mate or best.win - (1 - reply.win) >= MISTAKE
+    return _changes_a_mate(best, reply) or best.win - (1 - reply.win) >= MISTAKE
