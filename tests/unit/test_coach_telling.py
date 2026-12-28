@@ -97,9 +97,9 @@ def test_the_moves_of_a_material_lesson_show_the_material() -> None:
             "on g4 had no safe square to go to.",
         ),
         (
-            "x5gszz4i",
-            "You could have attacked White's queen. Move your bishop from f5 to c2. It attacks "
-            "the queen on d1, so White has to respond.",
+            "6oaznx42",
+            "You could have chased White's queen away. Move your knight from c6 to b4. It "
+            "attacks the queen on d3, so White has to respond.",
         ),
         (
             "xrzn2h4d",
@@ -134,16 +134,16 @@ def test_the_moves_of_a_material_lesson_show_the_material() -> None:
         ),
         (
             "11384e14",
-            "Right idea, wrong order. Now White can use the king on e1 to take your bishop on "
-            "f2. First move your queen from d8 to b6. Then your bishop on c5 can take the pawn "
-            "on f2, and your queen on b6 protects it.",
+            "Right idea, wrong order. Now White can take back on f2 with the king from e1. "
+            "First move your queen from d8 to b6. Then your bishop on c5 can take the pawn on "
+            "f2, and your queen on b6 protects it.",
         ),
         (
             "7b0k1kyu",
             "Your pawn was protecting your king. Now Black can move the knight from f6 to h5. "
-            "Then Black can move the queen from d8 to h4 with check, and your king has to move."
-            " Better: use your knight on e2 to take the pawn on f4. Also good: move your pawn "
-            "from d2 to d3 or move your pawn from a2 to a3.",
+            "Then Black can move the queen from d8 to h4 with check. Better: use your knight on"
+            " e2 to take the pawn on f4. Also good: move your pawn from d2 to d3 or move your "
+            "pawn from a2 to a3.",
         ),
         (
             "rubbg18o",
@@ -250,19 +250,19 @@ def test_the_board_marks_what_the_better_move_attacks() -> None:
         return [line.squares for line in lesson_evidence(lesson_of(game), "serious")]
 
     # The pawn that moves attacks the knight on g3.
-    assert marked("x5gszz4i")[1] == ["d1"]
+    assert marked("6oaznx42")[1] == ["d3"]
     # The reply attacks the bishop, and so does the better move.
     assert marked("hr4bnpwm")[2:4] == [["d5"], ["g3"]]
 
-    # The rook attacks f7 from f1, and it isn't there before White castles.
-    board = chess.Board("r1bqk1nr/pppp1ppp/2n5/8/8/8/PPPP2PP/RNBQK2R w KQkq - 0 1")
+    # The rook attacks f6 from f1, and it isn't there before White castles.
+    board = chess.Board("r1b1k2r/pppp3p/2n2n2/q7/8/8/PPPP2PP/RNBQK2R w KQkq - 0 1")
     lines = Lines(
-        _line("e1g1 a7a6", cp=300),
+        _line("e1g1 f6d5", cp=300),
         _line("a7a6", cp=0),
-        threat_best=_line("f1f7 a7a6", cp=400),
+        threat_best=_line("f1f6 a7a6", cp=400),
     )
     castles = explain_move(board, chess.Move.from_uci("a2a3"), lines)
-    assert lesson_evidence(castles, "serious")[1].squares == ["f7"]
+    assert lesson_evidence(castles, "serious")[1].squares == ["f6"]
 
 
 def test_a_tone_changes_the_words_and_never_a_fact() -> None:

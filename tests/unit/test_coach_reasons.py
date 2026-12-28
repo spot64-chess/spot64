@@ -1,8 +1,12 @@
 """The reference lessons: which reason each of them gives, and what it must not say."""
 
+import re
+
 import chess
 import pytest
 
+from benchmarks.coach_faults.count import FOLDER
+from benchmarks.coach_faults.stored import read
 from spot64.explanations.motifs.change import (
     attacked,
     check_answered,
@@ -11,10 +15,11 @@ from spot64.explanations.motifs.change import (
     still_works,
     too_early,
 )
-from spot64.explanations.motifs.lesson import Why, kind_of
-from spot64.explanations.motifs.lines import FORCED_MATE, Line, decided
+from spot64.explanations.motifs.lesson import Why, explain_move, kind_of
+from spot64.explanations.motifs.lines import FORCED_MATE, Line, Lines, after, decided
+from spot64.explanations.motifs.material import gain
 from spot64.explanations.motifs.telling import tell
-from tests.unit.coach_mistakes import CHECKED, explain, lesson_of
+from tests.unit.coach_mistakes import CHECKED, MISTAKES, explain, lesson_of
 
 LOST = "That changed little: {} was winning already."
 NONE = "There was a better move, but the coach finds no clear reason."
@@ -151,3 +156,62 @@ def test_a_missed_win_has_to_hold_against_every_good_defence() -> None:
     assert kind_of(root, _move("e1e2"), best, reply, lines) == "missed tactic"
     lost = tuple(_move(uci) for uci in ("e1d2", "d5b4"))
     assert kind_of(root, _move("e1e2"), best, reply, (*lines, lost)) == "positional"
+
+
+def test_a_guard_is_kept_only_where_a_piece_still_stands() -> None:
+    """The better move can be the guarded piece leaving. Then nothing is guarded there."""
+    seen = 0
+    for entry in (*MISTAKES, *CHECKED, *read(FOLDER / "check.json")):
+        lesson = explain(entry)
+        for keeper, square in re.findall(
+            r"(?:on ([a-h][1-8])|There it) still guards (?:your \w+ on )?([a-h][1-8])",
+            tell(lesson).text,
+        ):
+            seen += 1
+            board = after(lesson.root, (lesson.best,))
+            start = chess.parse_square(keeper) if keeper else lesson.best.to_square
+            assert chess.parse_square(square) in board.attacks(start), entry["site"]
+            assert lesson.best.from_square != chess.parse_square(square), entry["site"]
+    assert seen > 10
+
+
+def test_lost_or_won_material_is_the_reason_only_if_the_good_moves_differ() -> None:
+    seen = 0
+    for entry in (*MISTAKES, *read(FOLDER / "check.json")):
+        lesson = explain(entry)
+        if lesson.why != "material":
+            continue
+        seen += 1
+        side = lesson.root.turn
+        others = [gain(lesson.root, line, side) for line in lesson.others]
+        if lesson.kind == "tactical":
+            assert all(other > gain(lesson.root, lesson.played_line, side) for other in others)
+        else:
+            assert all(other >= 1 for other in others)
+    assert seen > 100
+
+
+def test_a_position_that_is_mate_either_way_is_not_called_good() -> None:
+    root = chess.Board("k7/8/8/8/8/1q6/2r5/K6N w - - 0 1")
+    lines = Lines(
+        Line((_move("h1g3"), _move("b3b2")), mate=-1),
+        Line((_move("b3b2"),), mate=1),
+    )
+    told = tell(explain_move(root, _move("h1f2"), lines))
+    assert told.happened.text == LOST.format("Black")
+
+
+def test_a_check_leaves_no_king_to_take() -> None:
+    """The pawn becomes a queen with check. The next move can't take the king."""
+    root = chess.Board("4k3/7p/8/8/8/8/3N2p1/R3K3 b - - 0 1")
+    best = tuple(_move(uci) for uci in ("g2g1q", "e1e2", "g1a1", "d2f3", "h7h6"))
+    lines = Lines(Line(best, cp=900), Line((_move("e1f2"), _move("h6h5")), cp=0))
+    assert "take the king" not in tell(explain_move(root, _move("h7h6"), lines)).text
+
+
+def test_an_attack_that_the_opponent_can_ignore_is_no_reason() -> None:
+    """The best move attacks the queen, and Black gives a check first."""
+    lesson = lesson_of("x5gszz4i")
+    target = attacked(after(lesson.root, (lesson.best,)), lesson.best.to_square)[0]
+    assert lesson.best_line[1].from_square != target[1]
+    assert lesson.why is None and lesson.threat is None
