@@ -59,8 +59,8 @@ def _file(path: Path, items: list[Item], answers: dict[str, Any]) -> Path:
 
 
 def test_a_lesson_without_a_reason_is_not_judged() -> None:
-    assert not gives_a_reason(lesson_of("fl7asfa0"))
-    assert all(gives_a_reason(lesson_of(game)) for game in ("5q8tchf7", "xrzn2h4d", "vaa06ch4"))
+    assert not gives_a_reason(lesson_of("vaa06ch4"))
+    assert all(gives_a_reason(lesson_of(game)) for game in ("5q8tchf7", "xrzn2h4d", "rpzrf8yk"))
 
 
 def test_the_sheet_names_no_group_and_no_game(items: list[Item]) -> None:

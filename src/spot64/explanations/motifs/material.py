@@ -11,6 +11,7 @@ from spot64.explanations.motifs.wording import listed
 MINOR = chess.BISHOP  # stands for a knight too: a lesson calls both "a piece"
 VALUE = {chess.PAWN: 1, MINOR: 3, chess.ROOK: 5, chess.QUEEN: 9}
 NUMBER = {1: "a", 2: "two", 3: "three"}
+MOST_TRADED = 3  # pieces; a beginner can't judge "a rook and two pawns for two pieces"
 
 
 @dataclass(frozen=True)
@@ -28,11 +29,26 @@ def pieces_ahead(board: chess.Board, player: chess.Color) -> dict[int, int]:
     return {k: ahead(k) + (ahead(chess.KNIGHT) if k == MINOR else 0) for k in VALUE}
 
 
+def settled(root: chess.Board, moves: Sequence[chess.Move]) -> int:
+    """How many moves of the line to count, so that it doesn't stop in the middle of an exchange."""
+    board = root.copy()
+    for i, move in enumerate(moves):
+        if i + 1 > COUNTED and not board.is_capture(move):
+            return i
+        board.push(move)
+        if i + 1 == COUNTED and (i + 1 == len(moves) or not board.is_capture(moves[i + 1])):
+            return COUNTED
+    return len(moves)
+
+
 def quiet_boards(
     root: chess.Board, moves: Sequence[chess.Move], player: chess.Color
 ) -> list[Balance]:
-    """The player's material after each move of a line that no capture answers, first to last."""
-    board, line = root.copy(), moves[:COUNTED]
+    """The player's material after each move of a line that no capture answers, first to last.
+
+    An exchange that is still going on after the counted moves is read to its end.
+    """
+    board, line = root.copy(), moves[: settled(root, moves)]
     captures, counts = [], []
     for move in line:
         captures.append(board.is_capture(move) or move.promotion is not None)
@@ -43,6 +59,11 @@ def quiet_boards(
         last = i + 1 == len(line)
         if (last and not capture) or (not last and not captures[i + 1]):
             quiet.append(Balance(i + 1, counts[i]))
+        elif last and len(line) < len(moves):
+            # The next move takes nothing, so the exchange is over. But a pawn so far down the line
+            # proves little: it would hide what happened on the board.
+            if abs(worth(difference(quiet[-1].pieces, counts[i]))) > 1:
+                quiet.append(Balance(i + 1, counts[i]))
     return quiet
 
 
@@ -50,11 +71,12 @@ def change(
     root: chess.Board,
     moves: Sequence[chess.Move],
     player: chess.Color,
-    within: int = COUNTED,
+    within: int | None = None,
 ) -> dict[int, int]:
     """Pieces won (or lost, below zero) by the player in the first moves of a line, by kind."""
     quiet = quiet_boards(root, moves, player)
-    return difference(quiet[0].pieces, [at.pieces for at in quiet if at.moves <= within][-1])
+    counted = [at.pieces for at in quiet if within is None or at.moves <= within]
+    return difference(quiet[0].pieces, counted[-1])
 
 
 def difference(first: dict[int, int], last: dict[int, int]) -> dict[int, int]:
@@ -73,11 +95,25 @@ def proof(
     return moves[: next(at.moves for at in quiet if at.pieces == quiet[-1].pieces)]
 
 
+def exchange(
+    root: chess.Board, moves: Sequence[chess.Move], player: chess.Color
+) -> tuple[chess.Move, ...]:
+    """The start of a line, up to the end of the exchange that the second move belongs to."""
+    quiet = quiet_boards(root, moves, player)
+    return tuple(moves[: next((at.moves for at in quiet if at.moves >= 2), len(moves))])
+
+
+def balance(root: chess.Board, moves: Sequence[chess.Move], player: chess.Color) -> int:
+    """What these moves win for the player, counted right after the last one."""
+    end = after(root, moves)
+    return worth(difference(pieces_ahead(root, player), pieces_ahead(end, player)))
+
+
 def gain(
     root: chess.Board,
     moves: Sequence[chess.Move],
     player: chess.Color,
-    within: int = COUNTED,
+    within: int | None = None,
 ) -> int:
     return worth(change(root, moves, player, within))
 
@@ -103,7 +139,11 @@ def won(root: chess.Board, end: chess.Board, player: chess.Color) -> str:
             if (n := gained[kind] * sign) > 0
         )
 
-    return f"{say(1)} for {say(-1)}" if min(gained.values()) < 0 else say(1)
+    if min(gained.values()) >= 0:
+        return say(1)
+    if sum(abs(n) for n in gained.values()) > MOST_TRADED:
+        return "the better side of a trade"
+    return f"{say(1)} for {say(-1)}"
 
 
 def _minor(root: chess.Board, end: chess.Board, player: chess.Color) -> str:

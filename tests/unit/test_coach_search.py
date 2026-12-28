@@ -68,8 +68,10 @@ async def test_a_long_line_is_searched_once() -> None:
     ("game", "searches"),
     [
         ("4gx4mkad", 2),  # the best move
-        ("vaa06ch4", 4),  # a lost pawn: what was threatened before the move and after the reply
-        ("r5urywfn", 4),  # a missed win: the lines after two other defences
+        # A lost bishop: what was threatened before the move and after the reply, and the lines
+        # after two other answers.
+        ("scss3c5n", 6),
+        ("r5urywfn", 8),  # a missed win: the lines after two other defences, and the threats
         ("evvfluof", 6),  # the best move threatens something; does the played one?
         ("xrzn2h4d", 6),  # the reply threatens something; does the reply to the best move?
         ("4op0p4eh", 5),  # neither
@@ -94,6 +96,9 @@ async def test_a_lesson_searches_only_what_it_can_use(game: str, searches: int) 
     others = recorded.defences[1:]
     for line in others:
         known[after(board, line[:2]).fen()] = Line(line[2:], cp=0)
+    escapes = recorded.escapes[1:]
+    for line in escapes:
+        known[after(board, line[:3]).fen()] = Line(line[3:], cp=0)
     searched = []
 
     async def search(at: chess.Board, nodes: int) -> Line:
@@ -101,12 +106,15 @@ async def test_a_lesson_searches_only_what_it_can_use(game: str, searches: int) 
         return known[at.fen()]
 
     async def several(at: chess.Board, nodes: int) -> tuple[Line, ...]:
+        if at.fen() == after(board, bad[:2]).fen():
+            return tuple(Line(line[2:], cp=0) for line in (bad, *escapes))
         assert at.fen() == after(board, good[:1]).fen()
         return tuple(Line(line[1:], cp=0) for line in (good, *others))
 
     lines = await search_lines(search, several, board, played, 300)
     assert len(searched) == searches
-    assert explain_move(board, played, replace(lines, choices=recorded.choices)) == explain(entry)
+    told = replace(lines, choices=recorded.choices, offers=recorded.offers)
+    assert explain_move(board, played, told) == explain(entry)
 
 
 async def test_a_good_move_needs_only_its_own_lines() -> None:

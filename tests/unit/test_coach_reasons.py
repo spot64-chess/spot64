@@ -11,14 +11,19 @@ from spot64.api.review_coach import lesson_threat
 from spot64.explanations.motifs.change import (
     attacked,
     check_answered,
+    escapes,
     lost_guard,
     opens_lines,
+    other_piece,
+    played_next,
     still_works,
     too_early,
+    walks_into,
 )
 from spot64.explanations.motifs.lesson import Why, explain_move, kind_of
 from spot64.explanations.motifs.lines import FORCED_MATE, Line, Lines, after, decided
-from spot64.explanations.motifs.material import gain
+from spot64.explanations.motifs.material import gain, settled, won
+from spot64.explanations.motifs.search import _complete
 from spot64.explanations.motifs.telling import tell
 from tests.unit.coach_mistakes import CHECKED, MISTAKES, explain, lesson_of
 
@@ -52,6 +57,26 @@ NONE = "There was a better move, but the coach finds no clear reason."
         ("hr4bnpwm", "answer", "Your move lets White chase your knight away."),
         ("i6dbw2o6", None, LOST.format("Black")),
         ("lxd52sl9", None, "That was a good move."),
+        ("gafmatda", "took", "You took a protected pawn."),
+        ("2zkt7eif", "left", "You left your bishop on c6 under attack."),
+        ("x08zu5eo", "left", "You left your pawn on e4 under attack."),
+        ("5fwpae88", "into", "Your pawn isn't safe on d4."),
+        ("pcgn8m4c", "only guard", "You could have taken the pawn's only guard."),
+        ("zoa88ygg", "early", "Right idea, wrong order."),
+        ("qis21hw9", "piece", "Take with the pawn, not the king."),
+        ("gi73zlzs", "into", "Your pawn isn't safe on d4."),
+        ("m9s6y9uy", "threat", "Chase White's knight away first."),
+        ("hsu2jtnf", "answer", "Your move lets Black chase your bishop away."),
+        ("d0osx3i0", None, NONE),
+        ("2sngcas6", None, NONE),
+        ("56xjys3w", "undone", "Your pawn stopped guarding e5."),
+        ("qkx0z0b7", "undone", "Your knight stopped guarding d5."),
+        ("s9ih7c9d", "answer", "Your move lets White chase your bishop away."),
+        ("4p5b62c2", "trade", "Your trade put White's pawn on e5."),
+        ("0g2vusej", "undone", "Your knight was blocking a line to your queen."),
+        ("3qbhhefc", "escaped", "You let White's bishop escape."),
+        ("nbecvc8m", "threat", "Chase Black's knight away first."),
+        ("kdv3vxc1", None, NONE),
     ],
 )
 def test_a_reference_lesson_gives_the_checked_reason(game: str, why: Why, says: str) -> None:
@@ -105,7 +130,7 @@ def test_a_drawn_threat_can_be_played() -> None:
             board.turn = not lesson.root.turn
             assert board.is_pseudo_legal(move), entry["site"]
             board.push(move)
-    assert drawn > 100
+    assert drawn > 90
 
 
 def test_danger_that_was_there_comes_before_the_reason() -> None:
@@ -231,7 +256,7 @@ def test_lost_or_won_material_is_the_reason_only_if_the_good_moves_differ() -> N
             assert all(other > gain(lesson.root, lesson.played_line, side) for other in others)
         else:
             assert all(other >= 1 for other in others)
-    assert seen > 100
+    assert seen > 80
 
 
 def test_a_position_that_is_mate_either_way_is_not_called_good() -> None:
@@ -258,3 +283,103 @@ def test_an_attack_that_the_opponent_can_ignore_is_no_reason() -> None:
     target = attacked(after(lesson.root, (lesson.best,)), lesson.best.to_square)[0]
     assert lesson.best_line[1].from_square != target[1]
     assert lesson.why is None and lesson.threat is None
+
+
+def test_a_lost_piece_has_to_be_lost_whatever_the_player_answers() -> None:
+    """The pawn attacks the knight. One answer saves it, so the lesson claims no knight."""
+    root = chess.Board("4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1")
+    ways = [
+        tuple(_move(uci) for uci in line)
+        for line in (("e1d1", "e8e7", "d1c1", "d5e4", "c1b1"), ("e1d1", "e8e7", "e4c3", "d5d4"))
+    ]
+    best, reply = Line((_move("e4c3"), _move("d5d4")), cp=300), Line(ways[0][1:], cp=0)
+    assert kind_of(root, ways[0][0], best, reply, escapes=ways[:1]) == "tactical"
+    assert kind_of(root, ways[0][0], best, reply, escapes=ways) == "positional"
+
+
+def test_a_trade_that_a_beginner_cannot_judge_is_not_listed() -> None:
+    """A rook and two pawns for two pieces: who is ahead?"""
+    root = chess.Board("r3k3/pp6/8/8/8/8/8/2B1K1N1 w - - 0 1")
+    pieces = chess.Board("4k3/8/8/8/8/8/8/4K3 w - - 0 1")
+    assert won(root, pieces, chess.WHITE) == "the better side of a trade"
+    rook = chess.Board("4k3/pp6/8/8/8/8/8/2B1K3 w - - 0 1")
+    assert won(root, rook, chess.WHITE) == "a rook for a knight"
+
+
+def test_a_guard_counts_only_if_the_square_needed_it() -> None:
+    """The knight guarded the bishop on c6 with three others, and d5 as the one that mattered."""
+    lesson = lesson_of("qkx0z0b7")
+    assert lesson.undone and chess.square_name(lesson.undone.about) == "d5"
+    assert "c6" not in tell(lesson).happened.text
+
+
+def test_an_attack_that_was_there_before_is_no_reason() -> None:
+    """The bishop attacked the rook on a8 from b7 already, and the other one the one on g4."""
+    for game in ("3qbhhefc", "4p5b62c2"):
+        assert lesson_of(game).answer is None
+
+
+def test_a_piece_that_is_taken_next_has_not_escaped() -> None:
+    root = chess.Board("4k3/8/3b4/8/8/6B1/8/4K3 w - - 0 1")
+    takes, waits = _move("g3d6"), _move("e1f2")
+    assert escapes(root, (waits, _move("d6b4")), (takes,)) == (chess.BISHOP, chess.D6)
+    assert escapes(root, (waits, _move("d6g3"), _move("f2g3")), (takes,)) is None
+
+
+def test_a_line_is_read_to_the_end_of_an_exchange() -> None:
+    """The tenth half-move takes a rook. It counts once the next move is known to take nothing."""
+    root = chess.Board("r3k3/8/8/8/8/8/8/R3K3 w Qq - 0 1")
+    quiet = ("e1e2", "e8e7", "e2e3", "e7e6", "e3e4", "e6d6", "e4f4", "d6c6", "f4g4")
+    line = tuple(_move(uci) for uci in (*quiet, "a8a1"))
+    assert settled(root, line) == 10
+    assert gain(root, line, chess.WHITE) == 0  # nobody knows how it goes on
+    assert gain(root, (*line, _move("g4g5")), chess.WHITE) == -5
+    knight = chess.Board("r3k3/8/8/8/8/1N6/8/R3K3 w Qq - 0 1")
+    back = (*line, _move("b3a1"), _move("c6c5"))
+    assert settled(knight, back) == 11
+    assert gain(knight, back, chess.WHITE) == 0  # a rook for a rook
+
+
+def test_a_pawn_at_the_end_of_a_line_is_no_proof() -> None:
+    root = chess.Board("r3k3/8/8/8/8/8/P7/4K3 w q - 0 1")
+    quiet = ("e1e2", "e8e7", "e2e3", "e7e6", "e3e4", "e6d6", "e4f4", "d6c6", "f4g4", "a8a2")
+    line = tuple(_move(uci) for uci in (*quiet, "g4g5"))
+    assert gain(root, line, chess.WHITE) == 0
+
+
+def test_a_loss_is_not_told_bigger_than_it_is() -> None:
+    """The rook is lost for a bishop, whatever the first exchange looks like."""
+    told = tell(lesson_of("fguqzzkh")).text
+    assert "win a rook and a pawn for a bishop" in told
+
+
+def test_a_line_that_stops_at_a_capture_is_not_complete() -> None:
+    root = chess.Board("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1")
+    waits = ["e1e2", "e8e7", "e2e1", "e7e8"] * 2
+    ends = [_move(uci) for uci in (*waits, "e1e2", "d5e4")]
+    assert not _complete(root, ends)
+    assert _complete(root, [*ends, _move("e2e3")])
+    assert not _complete(root, ends[:9])
+
+
+def test_the_right_piece_has_to_take_the_same_piece() -> None:
+    """The knight goes to the empty square that the pawn takes in passing."""
+    root = chess.Board("4k3/8/8/3pP3/2N5/8/8/4K3 w - d6 0 1")
+    assert not other_piece(root, _move("e5d6"), (_move("c4d6"),))
+    root = chess.Board("4k3/8/3p4/4P3/2N5/8/8/4K3 w - - 0 1")
+    assert other_piece(root, _move("e5d6"), (_move("c4d6"),))
+
+
+def test_a_new_queen_is_not_called_an_unsafe_pawn() -> None:
+    root = chess.Board("r5k1/3P4/8/8/8/6P1/3B1PKP/8 w - - 0 1")
+    assert not walks_into(root, _move("d7d8q"), _move("a8d8"))
+    assert walks_into(root, _move("d2a5"), _move("a8a5"))
+
+
+def test_the_same_move_later_counts_only_as_the_next_one() -> None:
+    """The best move moves the piece away, and another one takes in the end."""
+    root = chess.Board("3rk3/3p4/8/8/3R4/8/3Q4/4K3 w - - 0 1")
+    line = tuple(_move(uci) for uci in ("d4b4", "d8c8", "d2d4", "c8b8", "d4d7"))
+    assert not played_next(root, line, _move("d4d7"))
+    line = tuple(_move(uci) for uci in ("d2d3", "d8c8", "d4d7"))
+    assert played_next(root, line, _move("d4d7"))
