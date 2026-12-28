@@ -34,7 +34,6 @@ from spot64.explanations.motifs.change import (
     Undone,
     attacked,
     attacker,
-    blocked_way_out,
     check_answered,
     lost_guard,
     opened_line,
@@ -408,7 +407,6 @@ def _undone(
     good: Sequence[chess.Move],
     lost_line: Sequence[chess.Move],
     kind: Kind,
-    lines: Lines,
     answer: Threat | None,
 ) -> Undone | None:
     """What the moved piece did where it stood, if the lines show that the opponent uses it."""
@@ -420,10 +418,6 @@ def _undone(
     found = opened_line(root, played, good, played_line, answer, lost=lost)
     if found and (found.what == "line" or not lost):
         return found
-    if answer and lines.answer_played:
-        found = blocked_way_out(root, played, played_line[1], lines.answer_played.moves)
-        if found:
-            return found
     return opens_lines(root, played, good[0]) if kind == "positional" and len(good) == 1 else None
 
 
@@ -452,7 +446,7 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
     if kind in ("tactical", "positional") and gain_played - gain_best <= 1:
         left = _left(root, lines, played_line)
         answer = _answer(root, lines, played_line, good)
-        undone = _undone(root, played_line, good, lost_line, kind, lines, answer)
+        undone = _undone(root, played_line, good, lost_line, kind, answer)
         blocked = check_answered(root, played, played_line[1] if len(played_line) > 1 else None)
         early = too_early(root, played, best_line[0])
         threat = _threat(root, lines, played, best_line, good)
