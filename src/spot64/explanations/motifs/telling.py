@@ -47,9 +47,18 @@ class Sentence:
 
 
 @dataclass(frozen=True)
+class Drawn:
+    """What the opponent does on the board after the played move, and the squares they go for."""
+
+    moves: tuple[chess.Move, ...]
+    squares: tuple[chess.Square, ...]
+
+
+@dataclass(frozen=True)
 class Telling:
     happened: Sentence  # shows at once
     more: tuple[Sentence, ...]  # why, what you could have played and which move was best
+    threat: Drawn | None = None  # if the played move allows something
 
     @property
     def sentences(self) -> tuple[Sentence, ...]:
@@ -255,7 +264,44 @@ class _Teller:
                     choices=lesson.others if len(lesson.others) > 1 else (),
                 )
             )
-        return Telling(happened, tuple(more))
+        return Telling(happened, tuple(more), self.threat())
+
+    def threat(self) -> Drawn | None:
+        """What the opponent does with the played move, to draw before the better move."""
+        lesson, undone, answer = self.lesson, self.lesson.undone, self.lesson.answer
+        allows = lesson.why in ("mate threat", "left", "check", "undone", "answer") or (
+            lesson.kind == "tactical" and lesson.why in ("mate", "material")
+        )
+        if not allows or len(self.replied) < PLIES:
+            return None
+        if lesson.why == "undone" and undone and undone.what == "lines":
+            return None
+        reply, there = self.replied[1], after(self.root, self.replied)
+        there.turn = not self.you
+        then = None
+        if lesson.why == "undone" and undone and len(undone.shown) > PLIES:
+            then = undone.shown[-1]
+        elif lesson.why in ("mate threat", "answer", "undone") and answer:
+            then = answer.move if answer.mate in (None, 1) else None
+        elif lesson.why == "material" and len(lesson.lost) > PLIES + 1:
+            goes_on = lesson.lost[PLIES + 1]
+            then = goes_on if goes_on.from_square == reply.to_square else None
+        if then is not None and not there.is_legal(then):
+            then = None  # it needs the player's next move
+        squares = set[chess.Square]()
+        for board, move in ((after(self.root, self.replied[:1]), reply), (there, then)):
+            if move is not None:
+                if board.color_at(move.to_square) == self.you:
+                    squares.add(move.to_square)
+                squares |= {square for _, square in forked(board, move)}
+                king = board.king(self.you)
+                if king is not None and board.gives_check(move):
+                    squares.add(king)
+        if lesson.why == "check" and lesson.blocked:
+            squares.add(lesson.blocked[1])
+        if lesson.why == "undone" and undone:
+            squares.add(undone.about)
+        return Drawn((reply, then) if then else (reply,), tuple(sorted(squares)))
 
     def reason(self) -> tuple[Sentence, list[Sentence]]:
         """What happened, and how it works up to the better move."""

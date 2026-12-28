@@ -34,12 +34,11 @@ class Undone:
     """Something that the moved piece did where it stood, and does no longer.
 
     `guard`: it guarded `about`. `king`: it stood between its king and the check at the end of
-    `shown`. `line`: it stood between an opposing piece and `about`. `way out`: now it stands on the
-    square that the piece on `about` needed. `lines`: another pawn could have taken instead, and
-    that would have opened lines for `pieces`.
+    `shown`. `line`: it stood between an opposing piece and `about`. `lines`: another pawn could
+    have taken instead, and that would have opened lines for `pieces`.
     """
 
-    what: Literal["guard", "king", "line", "way out", "lines"]
+    what: Literal["guard", "king", "line", "lines"]
     piece: Standing  # the moved piece, where it stood
     about: chess.Square
     shown: tuple[chess.Move, ...] = ()  # the moves that show it, from the played one on
@@ -257,45 +256,6 @@ def opened_line(
         if start in between and root.color_at(move.to_square) == root.turn:
             return Undone("line", piece, move.to_square, tuple(line[:2]))
     return None
-
-
-def blocked_way_out(
-    root: chess.Board, played: chess.Move, reply: chess.Move, winning: Sequence[chess.Move]
-) -> Undone | None:
-    """A piece that the opponent's threat wins, whose only way out the played move took.
-
-    `winning` is the line of the threat, from the board after the reply if the player passed.
-    """
-    board = to_move(after(root, (played, reply)), not root.turn)
-    trapping = after(board, winning[:1])
-    stood: dict[chess.Square, chess.Square] = {}
-    for move in winning[:4]:
-        if board.turn == root.turn:
-            stood[move.to_square] = stood.pop(move.from_square, move.from_square)
-        elif board.is_capture(move) and board.piece_type_at(move.to_square) != chess.PAWN:
-            square = stood.get(move.to_square, move.to_square)
-            break
-        board.push(move)
-    else:
-        return None
-    if square == played.to_square or root.color_at(square) != root.turn:
-        return None
-    if root.is_capture(played) or played.to_square not in root.attacks(square):
-        return None
-    if _safe_squares(trapping, square):
-        return None
-    trapping.remove_piece_at(played.to_square)
-    if played.to_square not in _safe_squares(trapping, square):
-        return None
-    return Undone("way out", standing(root, played.from_square), square, (played, reply))
-
-
-def _safe_squares(board: chess.Board, square: chess.Square) -> chess.SquareSet:
-    return chess.SquareSet(
-        move.to_square
-        for move in board.generate_legal_moves(chess.BB_SQUARES[square])
-        if static_exchange(board, move) >= 0
-    )
 
 
 def opens_lines(root: chess.Board, played: chess.Move, best: chess.Move) -> Undone | None:

@@ -247,7 +247,7 @@ describe('owned move-by-move review', () => {
       outcome: { kind: 'not_attempted', model: null, reason: null },
     });
     const explain = vi.spyOn(ApiClient, 'explainReviewMove').mockResolvedValue({
-      lesson: null, review_id: 'review-1', source_fen: fen,
+      lesson: null, lesson_threat: null, review_id: 'review-1', source_fen: fen,
       played: { analysis_id: 'after', explanation: 'White takes back.', moves: [
         { uci: capture.lan, san: capture.san }, { uci: recapture.lan, san: recapture.san },
       ], outcome: { kind: 'not_attempted', model: null, reason: null },

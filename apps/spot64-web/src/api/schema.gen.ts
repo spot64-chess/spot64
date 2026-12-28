@@ -3786,6 +3786,17 @@ export interface components {
             verification: components["schemas"]["Verification"];
         } & (unknown & unknown & unknown);
         /**
+         * LessonThreatRead
+         * @description What the opponent can do after the played move, to draw on that board: their moves in
+         *     order, and the squares they go for.
+         */
+        LessonThreatRead: {
+            /** Moves */
+            moves: string[];
+            /** Squares */
+            squares: string[];
+        };
+        /**
          * LicenceRead
          * @description The author's declaration that applies, worked out for display, never written back.
          */
@@ -5828,6 +5839,7 @@ export interface components {
         ReviewComparisonRead: {
             /** Lesson */
             lesson: components["schemas"]["SentenceEvidence"][] | null;
+            lesson_threat: components["schemas"]["LessonThreatRead"] | null;
             played: components["schemas"]["ReviewBranchRead"];
             preferred: components["schemas"]["ReviewBranchRead"] | null;
             /**

@@ -373,7 +373,6 @@ LESSON: dict[Tone, dict[str, str]] = {
         "undone guard": "Your {piece} stopped guarding {guarded}.",
         "undone king": "Your {piece} was protecting your king.",
         "undone line": "Your {piece} was blocking a line to your {target}.",
-        "undone way out": "Your {piece} blocked your {target}'s way out.",
         "undone lines": "You could have opened lines for your {pieces}.",
     },
     "cheerful": {
@@ -397,7 +396,6 @@ LESSON: dict[Tone, dict[str, str]] = {
         "undone guard": "Oops! Your {piece} stopped guarding {guarded}.",
         "undone king": "Oops! Your {piece} was protecting your king.",
         "undone line": "Oops! Your {piece} was blocking a line to your {target}.",
-        "undone way out": "Oops! Your {piece} blocked your {target}'s way out.",
         "undone lines": "Next time, look for this: you could have opened lines for your {pieces}.",
     },
     "child": {
@@ -421,7 +419,6 @@ LESSON: dict[Tone, dict[str, str]] = {
         "undone guard": "Your {piece} doesn't guard {guarded} any more.",
         "undone king": "Your {piece} was keeping your king safe.",
         "undone line": "Your {piece} no longer stands in front of your {target}.",
-        "undone way out": "Your {piece} is in the way of your {target}.",
         "undone lines": "Here you could make room for your {pieces}.",
     },
     "drama": {
@@ -445,7 +442,6 @@ LESSON: dict[Tone, dict[str, str]] = {
         "undone guard": "The guard left its post: your {piece} no longer watches {guarded}.",
         "undone king": "Your {piece} was your king's shield, and it is gone.",
         "undone line": "Your {piece} was the shield of your {target}, and it is gone.",
-        "undone way out": "Trapped by a friend: your {piece} blocked your {target}'s way out.",
         "undone lines": "It was within reach: open lines for your {pieces}.",
     },
 }

@@ -84,6 +84,24 @@ describe('the experimental coach in a game review', () => {
     expect(coach.getByRole('button', { name: 'd4' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('shows what the opponent can do on the board after the move', async () => {
+    const threat = { moves: ['b8c6', 'c6d4'], squares: ['d4'] };
+    answers(() => Promise.resolve({ ...lesson, lesson_threat: threat }));
+    render(<AnalysisScreen gameId="game-1" initialPly={3} />);
+    await reviewTool('Explain my move');
+    const drawn = within(await screen.findByRole('list', { name: 'Board annotations' }));
+    expect(drawn.getByText('1. What your opponent can do (b8 to c6)')).toBeInTheDocument();
+    expect(drawn.getByText('2. What comes next (c6 to d4)')).toBeInTheDocument();
+    expect(drawn.getByText(/What it goes for/)).toHaveTextContent('d4');
+    expect(drawn.queryByText(/Better move/)).not.toBeInTheDocument();
+    expect(screen.getByText(/After your move\./)).toBeInTheDocument();
+    // The better move is one click away.
+    const coach = within(screen.getByRole('region', { name: 'Experimental coach' }));
+    fireEvent.click(coach.getByText('Why, and what was better'));
+    fireEvent.click(coach.getAllByRole('button', { name: 'Show on the board' }).at(-1)!);
+    expect(screen.queryByText('1. What your opponent can do (b8 to c6)')).not.toBeInTheDocument();
+  });
+
   it('keeps the arrow keys on the game while only the better move shows', async () => {
     answers(() => Promise.resolve(lesson));
     render(<AnalysisScreen gameId="game-1" initialPly={3} />);

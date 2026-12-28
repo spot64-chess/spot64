@@ -7,6 +7,7 @@ import pytest
 
 from benchmarks.coach_faults.count import FOLDER
 from benchmarks.coach_faults.stored import read
+from spot64.api.review_coach import lesson_threat
 from spot64.explanations.motifs.change import (
     attacked,
     check_answered,
@@ -63,6 +64,48 @@ def test_a_move_is_called_good_only_close_to_the_best_one() -> None:
     for game, move in (("n9fy1zxi", "d6d5"), ("p0j9myl6", "f6e4"), ("7b0k1kyu", "d2d4")):
         assert chess.Move.from_uci(move) not in {line[0] for line in lesson_of(game).others}
     assert any(explain(entry).others for entry in CHECKED)
+
+
+@pytest.mark.parametrize(
+    ("game", "moves", "squares"),
+    [
+        ("k4g1iapp", ["b8c6", "c5b4"], ["c3"]),  # the knight, then mate on the king
+        ("hr3699v2", ["e1e7"], ["e7", "f7"]),  # the square that the knight guarded, and a check
+        ("8t0sgc4p", ["d2b4", "d1d4"], ["d4"]),  # the bishop opens the queen's line
+        ("7b0k1kyu", ["f6h5", "d8h4"], ["e1"]),
+        ("kflqun9h", ["d6d5"], ["c4"]),
+        ("ouq9iixh", ["c3b5", "b5c7"], ["a8", "c7", "e6", "e8"]),
+        ("ge2p3nb9", ["b4b2", "b2a1"], ["a1", "b2", "c3", "e1"]),
+        ("2hd11apg", None, None),  # what the better move does
+        ("11384e14", None, None),
+        ("dh55n5xj", None, None),  # no reason
+    ],
+)
+def test_the_board_shows_what_the_move_allows(
+    game: str, moves: list[str] | None, squares: list[str] | None
+) -> None:
+    drawn = lesson_threat(lesson_of(game))
+    if moves is None or squares is None:
+        assert drawn is None
+    else:
+        assert drawn and drawn.moves == moves and sorted(drawn.squares) == squares
+
+
+def test_a_drawn_threat_can_be_played() -> None:
+    """The second move is the opponent's next one, whatever the player does in between."""
+    drawn = 0
+    for entry in (*MISTAKES, *CHECKED):
+        lesson = explain(entry)
+        threat = tell(lesson).threat
+        if threat is None:
+            continue
+        drawn += 1
+        board = after(lesson.root, (lesson.played,))
+        for move in threat.moves:
+            board.turn = not lesson.root.turn
+            assert board.is_pseudo_legal(move), entry["site"]
+            board.push(move)
+    assert drawn > 100
 
 
 def test_danger_that_was_there_comes_before_the_reason() -> None:

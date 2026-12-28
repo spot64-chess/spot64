@@ -209,7 +209,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       try {
         const line = commitAnalysisMoves(tree, preview.from ?? selected, preview.moves);
         const previewLabel = !preview.moves.length
-          ? (preview.from !== undefined ? 'Before your move.' : 'Start of the example.')
+          ? (preview.from === selected ? 'After your move.' : preview.from !== undefined ? 'Before your move.' : 'Start of the example.')
           : `Preview after ${analysisMoveLabel(line.tree, line.selected)}.`;
         return { ...analysisReplay(line.tree, line.selected), previewLabel };
       } catch { /* An illegal line is not shown. */ }
@@ -354,7 +354,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     </div>
     {detail.coach && <CoachLesson key={selectedMove.ply} gameId={gameId} move={selectedMove} board={boardFrame}
       pinnedSentence={preview?.from === selected - 1 ? preview.sentence : undefined}
-      onReady={marks => setPreview(current => current ?? { id: selected, from: selected - 1, moves: [], marks, auto: true })}
+      onReady={(marks, shown) => setPreview(current => current ?? { id: selected, from: shown === 'after' ? selected : selected - 1, moves: [], marks, auto: true })}
       onPreview={(moves, marks, sentence) => setPreview(moves && { id: selected, from: selected - 1, moves, marks, sentence })} />}
     {detail.response
       ? <ReviewMoveExplanation response={detail.response} move={selectedMove} board={boardFrame}

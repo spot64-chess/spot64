@@ -5329,6 +5329,31 @@
         "title": "LessonSpec",
         "type": "object"
       },
+      "LessonThreatRead": {
+        "description": "What the opponent can do after the played move, to draw on that board: their moves in\norder, and the squares they go for.",
+        "properties": {
+          "moves": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "squares": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Squares",
+            "type": "array"
+          }
+        },
+        "required": [
+          "moves",
+          "squares"
+        ],
+        "title": "LessonThreatRead",
+        "type": "object"
+      },
       "LicenceRead": {
         "description": "The author's declaration that applies, worked out for display, never written back.",
         "properties": {
@@ -11127,6 +11152,16 @@
             ],
             "title": "Lesson"
           },
+          "lesson_threat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LessonThreatRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "played": {
             "$ref": "#/components/schemas/ReviewBranchRead"
           },
@@ -11155,7 +11190,8 @@
           "review_id",
           "played",
           "preferred",
-          "lesson"
+          "lesson",
+          "lesson_threat"
         ],
         "title": "ReviewComparisonRead",
         "type": "object"

@@ -143,7 +143,7 @@ So nearly half of these lessons now give no reason, and most of the vague ones a
 
 - **What the played move allows** is a reason only if no good move allows it too. The coach plays the same reply after each good move and looks whether it still threatens the same.
 - **What the better move attacks** is a reason only if every good move attacks something, and the attacked piece has to move away, without a capture or a check.
-- **What the moved piece did where it stood** is a new reason: it guarded a square, kept a line closed, or left another piece its way out. So are a check that the opponent blocks with an attack, a capture that works only after the better move, and a threat of mate, which comes before lost material.
+- **What the moved piece did where it stood** is a new reason: it guarded a square, or kept a line closed. So are a check that the opponent blocks with an attack, a capture that works only after the better move, and a threat of mate, which comes before lost material.
 - **A motif** has to be made by the move or the reply, and it names a piece and its square. Motifs that weigh one piece against another are gone.
 - **A good move** is within 4 points of the best one, each scored by a search of its own. One search that compares eight moves had put some of them up to 8 points too close, and 4 of the 5 untrue lessons called such a move good.
 - **An open game** is one where the better move leaves a chance to win from 30% to 90%. The checked lessons that came too late, in a lost game, had 20% to 26%; the next one had 37%. A mate that is missed or allowed always gets a lesson, and so does a move that throws a won game away.
