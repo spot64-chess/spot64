@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- When your move let your opponent do something, the experimental coach shows that on the board first, with numbered arrows and a mark on every piece they go for. Before, it always showed only the better move.
 - The experimental coach explains what your move changed: a piece that stopped guarding a square, a line it opened to your king, a check that helped your opponent, or the right idea in the wrong order. It says how that works and names the pieces. It gives a reason only if every good move shares it, and it no longer explains moves in a game that was already decided ([where the reasons come from](docs/evaluation/coach-faults.md#where-the-reasons-come-from)).
 - The board shows the experimental coach's better move as an arrow as soon as the lesson appears, and marks the piece it attacks.
 - The experimental coach talks in plain words. It names the piece, where it stands, where it goes and what it attacks ("Move your pawn from f5 to f4. It attacks the knight on g3"), and it says what the move you played did instead. Only the buttons that play a line still use chess notation.
