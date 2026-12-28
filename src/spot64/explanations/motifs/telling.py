@@ -183,7 +183,7 @@ class _Teller:
         lesson, line = self.lesson, self.lesson.best_line
         better, best = self.say("better", line), lesson.best
         undone = lesson.undone if lesson.why == "undone" else None
-        if undone and undone.what == "guard":
+        if undone and undone.what == "guard" and best.from_square != undone.about:
             guarded = _undone_words(lesson, undone)["guarded"]
             stays = best.from_square != undone.piece[1]
             key = "still guards" if stays else "guards"
@@ -330,12 +330,12 @@ class _Teller:
         happened = self.say(f"undone {undone.what}", undone.shown, facts=words)
         now = "now reply"
         if undone.what == "king":
-            if len(undone.shown) == PLIES:
-                return happened, [self.say("now reply runs", self.replied), self.better()]
-            there = after(self.root, undone.shown[:-1])
-            check = move_words(there, undone.shown[-1], self.you)
-            runs = self.say("then runs", undone.shown, move=check)
-            return happened, [self.say(now, self.replied), runs, self.better()]
+            how = [self.say(now, self.replied)]
+            if len(undone.shown) > PLIES:
+                there = after(self.root, undone.shown[:-1])
+                check = move_words(there, undone.shown[-1], self.you)
+                how.append(self.say("then can", undone.shown, move=check))
+            return happened, [*how, self.better()]
         how = [self.say(now, self.replied)]
         if len(undone.shown) > PLIES:
             there = after(self.root, undone.shown[:-1])
@@ -426,6 +426,8 @@ class _Teller:
         if lesson.kind != "missed tactic":
             return []
         there = after(self.root, (lesson.best,))
+        if there.is_check():
+            return []
         there.turn = self.you
         for move in there.generate_legal_moves(chess.BB_SQUARES[lesson.best.to_square]):
             if targets := _fork(there, move, self.you):

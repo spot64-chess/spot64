@@ -316,7 +316,7 @@ MOTIFS: dict[int, tuple[str, str]] = {
 TACTICS: dict[int, str] = {
     23: "That is a double check: only a king move helps.",
     10: "The {victim} had no safe square to go to.",
-    13: "That is a pin: the {victim} can't move, because the king stands behind it.",
+    13: "That is a pin: the {victim} can't leave that line, because the king stands behind it.",
     1: "Nothing protected it.",
 }
 
@@ -333,9 +333,7 @@ FACTS: dict[str, str] = {
     "reply": "{Foe} can {reply}.",
     "first reply": "First, {Foe} can {reply}.",
     "now reply": "Now {Foe} can {reply}.",
-    "now reply runs": "Now {Foe} can {reply}, and your king has to move.",
     "then": "{Effect}.",
-    "then runs": "Then {Foe} can {move}, and your king has to move.",
     "then can": "Then {Foe} can {move}.",
     "threatens fork": "Then you threaten to {move}. There it would attack {targets} at once.",
     "then mates": "Then {Foe} can {move}. That is checkmate.",
