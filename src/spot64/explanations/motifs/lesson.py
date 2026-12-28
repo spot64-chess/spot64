@@ -340,21 +340,20 @@ def _threat(
 ) -> Threat | None:
     """What the best move threatens, if the played move threatens nothing.
 
-    Every other good move has to attack something too. The attacked piece must not get away with a
-    capture or a check, and the piece that attacks must not be taken.
+    Every other good move has to attack something too. The attacked piece has to move away, without
+    a capture or a check: an attack that the opponent can ignore gains nothing.
     """
     threat = read_threat(after(root, best_line[:1]), lines.threat_best)
     if threat is None or read_threat(after(root, (played,)), lines.threat_played):
         return None
     if not all(attacked(after(root, (move,)), move.to_square) for move in good[1:]):
         return None
-    if len(best_line) > 1 and best_line[1].to_square == best_line[0].to_square:
+    if threat.target is None:
+        return threat
+    if len(best_line) < PLIES or best_line[1].from_square != threat.target[1]:
         return None
-    if threat.target and len(best_line) > 1 and best_line[1].from_square == threat.target[1]:
-        board = after(root, best_line[:1])
-        if board.is_capture(best_line[1]) or board.gives_check(best_line[1]):
-            return None
-    return threat
+    board = after(root, best_line[:1])
+    return None if board.is_capture(best_line[1]) or board.gives_check(best_line[1]) else threat
 
 
 def kind_of(
