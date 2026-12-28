@@ -10,7 +10,11 @@ import pytest
 
 from benchmarks.coach_faults.count import FOLDER
 from benchmarks.coach_faults.stored import lines_from, read
-from spot64.explanations.motifs.lesson import Lesson, explain_move
+from spot64.explanations.motifs.lesson import (
+    Lesson,
+    explain_move,
+    good_others,
+)
 from spot64.explanations.motifs.lines import FORCED_MATE, GOOD, Line, Lines, after
 from spot64.explanations.motifs.motif_rules import View
 from spot64.explanations.motifs.threats import Threat, read_threat
@@ -139,16 +143,20 @@ def _start(*choices: tuple[str, int], played: str = "a2a3") -> Lesson:
             line("e2e4", 40),
             line("e7e5", 30),
             choices=tuple(line(*choice) for choice in choices),
+            offers=tuple(line(*choice) for choice in choices[1:]),
         ),
     )
 
 
 def test_a_lesson_offers_only_moves_that_are_about_as_good() -> None:
-    lesson = _start(("e2e4", 40), ("d2d4", 5), ("g2g4", -20))
+    lesson = _start(("e2e4", 40), ("d2d4", 10), ("g2g4", 5))
     assert [line[0].uci() for line in lesson.others] == ["d2d4"]
-    # The played move is no advice, even when the first moves of the search hold it.
-    assert _start(("e2e4", 40), ("d2d4", 35), played="d2d4").others == ()
     assert _start().others == ()
+    # The played move is no advice, even when the first moves of the search hold it.
+    best, other = (Line((chess.Move.from_uci(uci),), cp=40) for uci in ("e2e4", "d2d4"))
+    lines = Lines(best, best, choices=(best, other))
+    assert good_others(lines, chess.Move.from_uci("a2a3")) == (other.moves,)
+    assert good_others(lines, chess.Move.from_uci("d2d4")) == ()
 
 
 def test_only_a_real_drop_in_the_chance_to_win_is_a_mistake() -> None:
