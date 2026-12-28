@@ -198,7 +198,7 @@ async def lesson_lines(
     lines = await search_lines(search, several, board, played, nodes)
     if kind_of(board, played, lines.best, lines.reply) == "fine":
         return lines
-    found = await several(board, nodes)
+    found = await several(board, nodes // 3)
     return replace(lines, choices=await scored(search, board.copy(), found, nodes // 3))
 
 
