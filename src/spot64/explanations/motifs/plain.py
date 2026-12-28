@@ -15,7 +15,14 @@ def _whose(side: chess.Color, you: chess.Color) -> str:
 
 
 def move_words(board: chess.Board, move: chess.Move, you: chess.Color) -> str:
-    """The move as an instruction: "move your pawn from f5 to f4"."""
+    """The move as an instruction: "move your pawn from f5 to f4 with check"."""
+    words = _move_words(board, move, you)
+    after = board.copy(stack=False)
+    after.push(move)
+    return f"{words} with check" if after.is_check() and not after.is_checkmate() else words
+
+
+def _move_words(board: chess.Board, move: chess.Move, you: chess.Color) -> str:
     mine, theirs = ("your", "the") if board.turn == you else ("the", "your")
     if board.is_castling(move):
         return f"castle on the {'king' if board.is_kingside_castling(move) else 'queen'}side"
