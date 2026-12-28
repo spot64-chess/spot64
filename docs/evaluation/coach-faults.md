@@ -1,10 +1,35 @@
 # Faults in the experimental coach's reasons
 
-For a mistake that loses no material and allows no mate, the experimental coach names what changed on the board: something the opponent gets, or something the better move keeps ([how it works](../system-design.md#lessons-review-and-transfer)). Whether that is the real reason needs a strong player. Some faults don't: the board shows them. This page counts those.
+The experimental coach says why a move was a mistake ([how it works](../system-design.md#lessons-review-and-transfer)). Whether that is the real reason needs a strong player. Some faults don't: the board shows them. This page counts those, and says where the reasons come from.
 
 Fewer faults here doesn't prove that the reasons are right. It removes reasons that can't be right.
 
-## What is counted
+## Where the reasons come from
+
+A lesson gives the first of these reasons that passes its tests ([changes](#changes)). Moves in a game that was already decided are no real mistakes here.
+
+| | Tuning | Check |
+|---|---:|---:|
+| real mistakes in open games | 200 of 228 | 160 of 198 |
+| a mate | 0 of 200 | 0 of 160 |
+| a threat of mate | 1 of 200 | 0 of 160 |
+| a piece left under attack | 9 of 200 | 7 of 160 |
+| a check that helps the opponent | 1 of 200 | 0 of 160 |
+| what the moved piece did before | 10 of 200 | 7 of 160 |
+| the right idea in the wrong order | 3 of 200 | 0 of 160 |
+| material won or lost | 87 of 200 | 64 of 160 |
+| what the opponent's reply attacks | 19 of 200 | 15 of 160 |
+| what the better move attacks | 1 of 200 | 2 of 160 |
+| something else on the board | 1 of 200 | 3 of 160 |
+| no clear reason | 68 of 200 | 62 of 160 |
+| no clear reason when no material is lost | 64 of 90 | 55 of 76 |
+| changes at 1 million | 38 of 228 | 36 of 198 |
+
+Run `uv run python -m benchmarks.coach_faults.count tuning check` for these counts. It starts no engine. "Changes at 1 million" counts lessons with another kind or another reason when the engine searches 1 million positions instead of 300,000.
+
+## Faults of the earlier versions
+
+These counts end with the change that made nearly all of these faults impossible: since then a motif is a reason only if it is new on the board, stays there and isn't there after the other move.
 
 | Fault | What it means |
 |---|---|
@@ -30,9 +55,9 @@ The other games in those ranges have no mistake that fits the rule (7), or were 
 
 The sets were fixed before any change to how the coach picks its reason. No position from them may appear in the coach's blind test or among lessons that are checked by hand.
 
-## Counts
+## Earlier counts
 
-Run `uv run python -m benchmarks.coach_faults.count tuning`. It starts no engine.
+The columns are the versions of the coach, oldest first. The program no longer counts these faults.
 
 ### Tuning
 
@@ -113,3 +138,17 @@ Otherwise the lesson shows the better move and says that the coach finds no clea
 | no clear reason | 5 of 86 | 38 of 86 | 2 of 75 | 32 of 75 |
 
 So nearly half of these lessons now give no reason, and most of the vague ones are gone. The sets were recorded once more for this change, because a lesson now also reads the opponent's threats and eight first moves instead of three. The mistakes are the same.
+
+**Reasons that every good move shares.** 20 lessons were checked one by one with an engine. No strong player has checked them yet. All 20 moves were real mistakes, but only 10 reasons were the real one, and 5 lessons said something untrue. The worst reason was "You could have attacked ...": right in 1 of 7. The better move happened to attack something, and another good move attacked nothing. So:
+
+- **What the played move allows** is a reason only if no good move allows it too. The coach plays the same reply after each good move and looks whether it still threatens the same.
+- **What the better move attacks** is a reason only if every good move attacks something, and the attacked piece has to move away, without a capture or a check.
+- **What the moved piece did where it stood** is a new reason: it guarded a square, kept a line closed, or left another piece its way out. So are a check that the opponent blocks with an attack, a capture that works only after the better move, and a threat of mate, which comes before lost material.
+- **A motif** has to be made by the move or the reply, and it names a piece and its square. Motifs that weigh one piece against another are gone.
+- **A good move** is within 4 points of the best one, each scored by a search of its own. One search that compares eight moves had put some of them up to 8 points too close, and 4 of the 5 untrue lessons called such a move good.
+- **An open game** is one where the better move leaves a chance to win from 30% to 90%. The checked lessons that came too late, in a lost game, had 20% to 26%; the next one had 37%. A mate that is missed or allowed always gets a lesson, and so does a move that throws a won game away.
+- **A missed win** has to hold against the opponent's other good replies. The lesson names the smallest one.
+
+More lessons say that the coach finds no clear reason: 68 of 200 in the tuning set and 62 of 160 in the check set. Without lost or won material it was 38 of 86 and is 64 of 90, and it was 32 of 75 and is 55 of 76. In about half of those nothing is attacked at all. Lessons change less with a longer search: 47 of 228 before and 38 now, 43 of 198 before and 36 now.
+
+The 20 lessons and three earlier ones are [test cases](../../tests/unit/test_coach_reasons.py). They helped to build this version, so they don't show how good it is. Lessons of the check set were read while it was built too, so its counts are no independent check of this change. The sets were recorded once more, because a lesson reads other lines now. The mistakes are the same.

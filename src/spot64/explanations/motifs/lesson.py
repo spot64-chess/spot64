@@ -1,16 +1,21 @@
 """One lesson for one move: what it cost, what to play instead, and the reason.
 
-The reason is the first of these that the lines show:
+The reason is the first of these that the lines show (`Why`):
 
-1. mate or material, won or lost;
-2. a piece that was under attack before the move, if the best move deals with it and the reply to
-   the played move takes it;
-3. what the best move threatens, if the played move threatens nothing;
-4. what the opponent's reply to the played move threatens, if the reply to the best move
-   threatens nothing or less;
-5. a motif that is on the board after one of the two moves and not after the other.
+1. a mate, allowed or missed;
+2. a threat of mate that the played move allows;
+3. a piece that was under attack before the move and stays there;
+4. a check that the opponent blocks with an attack;
+5. something that the moved piece did where it stood (`change.py`);
+6. a capture that works only after the best move;
+7. material, won or lost;
+8. what the opponent's reply to the played move threatens;
+9. what the best move threatens;
+10. a motif that is on the board after one of the two moves and not after the other.
 
-A motif is the weakest reason, so it has to pass more tests (`_own`, `_themes`).
+What the played move allows is a reason only if no good move allows it too, and what the best move
+does only if every good move does it. Without that test the coach named whatever the best move
+happened to attack. A motif is the weakest reason, so it has to pass more tests (`_own`, `_themes`).
 
 Pure: the caller searches the lines (`search.py`) and this module starts no engine.
 """
@@ -24,14 +29,28 @@ from typing import Literal
 
 import chess
 
+from spot64.explanations.motifs.change import (
+    Standing,
+    Undone,
+    attacked,
+    attacker,
+    blocked_way_out,
+    check_answered,
+    lost_guard,
+    opened_line,
+    opens_lines,
+    still_works,
+    too_early,
+)
 from spot64.explanations.motifs.commonness import SIDES_WITH_MOTIF
 from spot64.explanations.motifs.lines import (
     COUNTED,
     FORCED_MATE,
-    MISTAKE,
+    GOOD,
     Line,
     Lines,
     after,
+    decided,
     is_mistake,
 )
 from spot64.explanations.motifs.material import gain, proof
@@ -40,19 +59,31 @@ from spot64.explanations.motifs.motif_rules import Hit, View, names
 from spot64.explanations.motifs.tactic_rules import NAMES as TACTICAL
 from spot64.explanations.motifs.tactic_rules import classify
 from spot64.explanations.motifs.threats import Threat, read_threat
-from spot64.explanations.motifs.wording import SQUARE, motif
+from spot64.explanations.motifs.wording import NAMED, motif
 
-DECIDED = 0.15  # with a smaller chance than this, the game is lost
-RECOVERS = 0.7  # share of the lost chance to win that another move with the same motif takes back
 PLIES = 2  # compare the boards after the move and the reply
 OFFERED = 2  # other good moves that a lesson offers
 SHOWN = 6  # half-moves of a line in which tactics are named
-# Motifs that judge the whole position. The score already says that, so no lesson names them.
-JUDGEMENT = {*range(91, 101), *range(106, 116)}
+MATES = 3  # moves; a beginner can't see a longer mate coming
+# Motifs that weigh one thing against another: 2 to 4 compare a knight and a bishop, the others
+# judge the whole position. A player can't see that on the board, so no lesson names them.
+JUDGEMENT = {2, 3, 4, *range(91, 101), *range(106, 116)}
 
 UNPROTECTED = {1, 2}  # tactics about how well one piece is protected
 
 type Kind = Literal["fine", "missed tactic", "tactical", "positional"]
+type Why = Literal[
+    "mate",
+    "mate threat",
+    "left",
+    "undone",
+    "check",
+    "early",
+    "material",
+    "answer",
+    "threat",
+    "motif",
+]
 type MotifKey = tuple[int, bool]
 
 
@@ -62,7 +93,6 @@ class Motif:
     name: str
     yours: bool
     squares: str
-    before: bool = False  # it was on the board before the move too
     rank: tuple[int, ...] = ()  # the motif with the lowest rank gives the reason
 
 
@@ -72,6 +102,8 @@ class Lesson:
 
     root: chess.Board
     kind: Kind
+    why: Why | None  # the reason that the lesson gives; no reason is better than a wrong one
+    decided: Literal["lost", "won"] | None  # the game, before the move
     played: chess.Move
     best: chess.Move
     win_best: float  # the player's chance to win after the best move, from 0 to 1
@@ -82,9 +114,14 @@ class Lesson:
     played_line: tuple[chess.Move, ...]
     won: tuple[chess.Move, ...]  # the start of the best line that shows what it wins
     lost: tuple[chess.Move, ...]  # the start of the played line that shows what it loses
+    # The opponent's piece that gave check before the move, or attacked the piece that moved.
+    danger: tuple[Standing, Standing] | None
     left: Threat | None  # of the opponent before the move, on a piece that the reply takes
+    undone: Undone | None
+    blocked: Standing | None  # attacked by the piece that blocks the check of the played move
+    early: bool  # the played capture works after the best move, and not before it
     threat: Threat | None  # of the best move, if the played move has none
-    answer: Threat | None  # of the opponent's reply, if the reply to the best move has less
+    answer: Threat | None  # of the opponent's reply, if it threatens nothing after a good move
     others: tuple[tuple[chess.Move, ...], ...]  # lines of other moves that are about as good
     tactics: tuple[Motif, ...]
     # What the opponent has only after the played move, and what is yours only after the best move.
@@ -113,8 +150,9 @@ def _own(
     A motif that the other line's board shows too, after its reply or at its end, is no difference
     between the two moves.
 
-    Their rank puts first what the line's first move changed, then what was there before the
-    reply, then what is nearest to the move and the reply, then what is rarest on real boards.
+    One of the two moves must have made it, on a square that they touch. Their rank puts first what
+    the line's first move changed, then what is nearest to the two moves, then what is rarest on
+    real boards.
     """
     before, at_once, now, later, end = (
         tuple(View(after(root, moves[:plies])).hits())
@@ -133,15 +171,14 @@ def _own(
             continue
         if not (_present(hit, later) and _present(hit, end)):
             continue
-        was_there = _present(hit, before)
+        if _present(hit, before) or not touched & hit.focus:
+            continue
         found[key] = Motif(
             hit.number,
             POSITIONAL[hit.number],
             hit.side == player,
             names(hit.focus),
-            before=was_there,
             rank=(
-                int(was_there),
                 int(not _present(hit, at_once)),
                 -len(touched & hit.focus),
                 SIDES_WITH_MOTIF.get(hit.number, 0),
@@ -185,28 +222,15 @@ def _tactics(
 
 
 def _others(lines: Lines, played: chess.Move) -> tuple[tuple[chess.Move, ...], ...]:
-    """Up to two other moves of the first few that are about as good as the best of them."""
+    """The other moves that are about as good as the best one, best first."""
     top = max((line.win for line in lines.choices), default=0.0)
     mates = any(line.score >= FORCED_MATE for line in lines.choices)
     return tuple(
         line.moves
         for line in lines.choices
         if line.moves[0] not in (played, lines.best.moves[0])
-        and top - line.win < MISTAKE
+        and top - line.win <= GOOD
         and (line.score >= FORCED_MATE or not mates)
-    )[:OFFERED]
-
-
-def _good_boards(
-    root: chess.Board, played: chess.Move, lines: Lines, lost: float
-) -> tuple[set[MotifKey], ...]:
-    """The motifs after each other move that takes back most of the lost chance to win."""
-    top = max((line.win for line in lines.choices), default=0.0)
-    return tuple(
-        {(hit.number, hit.side) for hit in View(after(root, line.moves[:PLIES])).hits()}
-        for line in lines.choices
-        if line.moves[0] not in (played, lines.best.moves[0])
-        and top - line.win <= (1 - RECOVERS) * lost
     )
 
 
@@ -221,15 +245,15 @@ def _themes(
     root: chess.Board,
     played_line: Sequence[chess.Move],
     best_line: Sequence[chess.Move],
-    lines: Lines,
-    lost: float,
+    others: Sequence[Sequence[chess.Move]],
 ) -> tuple[Motif, ...]:
     """The motifs that can be the reason, the best one first.
 
-    Each names a piece or a square, and at least one other move that changes it too is a good
-    move. If such moves are all bad, the motif isn't what was wrong with the played move; if
-    there are none, nothing shows that it was.
+    Each names a piece and its square, and every other good move changes it too. Without another
+    good move nothing shows that it matters.
     """
+    if not others:
+        return ()
     player = root.turn
     found = [
         (reason, line)
@@ -240,15 +264,18 @@ def _themes(
         for reason in _own(root, line, other, player)
         if reason.yours == yours
     ]
-    good = _good_boards(root, played_line[0], lines, lost) if found else ()
+    good = [
+        {(hit.number, hit.side) for hit in View(after(root, line[:PLIES])).hits()}
+        for line in (others if found else ())
+    ]
     passed = (
         reason
         for reason, line in found
-        if any(
+        if all(
             reason.yours == ((reason.number, player if reason.yours else not player) in there)
             for there in good
         )
-        and SQUARE.search(" ".join(describe(root, line, reason)))
+        and NAMED.search(" ".join(describe(root, line, reason)))
     )
     return tuple(sorted(passed, key=lambda m: (m.rank, m.number, m.yours)))
 
@@ -271,9 +298,77 @@ def _left(root: chess.Board, lines: Lines, played_line: Sequence[chess.Move]) ->
     return threat if taken and deals else None
 
 
-def kind_of(root: chess.Board, played: chess.Move, best: Line, reply: Line) -> Kind:
-    """Whether mate or material explains the move. The two lines alone decide that."""
-    if not is_mistake(played, best, reply):
+def _material_counts(
+    root: chess.Board,
+    kind: Kind,
+    played_line: Sequence[chess.Move],
+    others: Sequence[Sequence[chess.Move]],
+) -> bool:
+    """Whether no other good move loses as much, or every one of them wins something too."""
+    if kind == "tactical":
+        lost = gain(root, played_line, root.turn)
+        return all(gain(root, line, root.turn) > lost for line in others)
+    return kind == "missed tactic" and all(gain(root, line, root.turn) >= 1 for line in others)
+
+
+def _answer(
+    root: chess.Board,
+    lines: Lines,
+    played_line: Sequence[chess.Move],
+    good: Sequence[chess.Move],
+) -> Threat | None:
+    """What the reply to the played move threatens, if it threatens that after no good move."""
+    threat = read_threat(after(root, played_line[:PLIES]), lines.answer_played)
+    if threat is None or (threat.mate or 0) > MATES:
+        return None
+    if not threat.beats(read_threat(after(root, lines.best.moves[:PLIES]), lines.answer_best)):
+        return None
+    played, reply = played_line[:PLIES]
+    if len(played_line) > PLIES and played_line[PLIES].to_square == reply.to_square:
+        return None  # the piece that attacks is taken
+    if any(still_works(root, move, played, reply, threat) for move in good):
+        return None
+    return threat
+
+
+def _threat(
+    root: chess.Board,
+    lines: Lines,
+    played: chess.Move,
+    best_line: Sequence[chess.Move],
+    good: Sequence[chess.Move],
+) -> Threat | None:
+    """What the best move threatens, if the played move threatens nothing.
+
+    Every other good move has to attack something too. The attacked piece has to move away, without
+    a capture or a check: an attack that the opponent can ignore gains nothing.
+    """
+    threat = read_threat(after(root, best_line[:1]), lines.threat_best)
+    if threat is None or read_threat(after(root, (played,)), lines.threat_played):
+        return None
+    if not all(attacked(after(root, (move,)), move.to_square) for move in good[1:]):
+        return None
+    if threat.target is None:
+        return threat
+    if len(best_line) < PLIES or best_line[1].from_square != threat.target[1]:
+        return None
+    board = after(root, best_line[:1])
+    return None if board.is_capture(best_line[1]) or board.gives_check(best_line[1]) else threat
+
+
+def kind_of(
+    root: chess.Board,
+    played: chess.Move,
+    best: Line,
+    reply: Line,
+    defences: Sequence[Sequence[chess.Move]] = (),
+) -> Kind:
+    """Whether mate or material explains the move.
+
+    `defences` are the best line and the ones after other good replies to the best move. The best
+    move wins something only if it does in each of them.
+    """
+    if not is_mistake(played, best, reply) or decided(best, reply):
         return "fine"
     if -reply.score <= -FORCED_MATE:
         return "tactical"
@@ -285,11 +380,51 @@ def kind_of(root: chess.Board, played: chess.Move, best: Line, reply: Line) -> K
     in_time = len(proof(root, played_line, player))
     if lost <= -1 and lost < gain(root, best_line, player, in_time):
         return "tactical"
-    won = gain(root, best_line, player)
-    in_time = len(proof(root, best_line, player))
-    if won >= 1 and won > gain(root, played_line, player, in_time):
-        return "missed tactic"
-    return "positional"
+    for line in defences or (best_line,):
+        won, in_time = gain(root, line, player), len(proof(root, tuple(line), player))
+        if won < 1 or won <= gain(root, played_line, player, in_time):
+            return "positional"
+    return "missed tactic"
+
+
+def _danger(root: chess.Board, played: chess.Move) -> tuple[Standing, Standing] | None:
+    """What the player had to deal with: a check, or an attack on the piece that then moved."""
+    king = root.king(root.turn)
+    if root.is_check() and king is not None:
+        return attacker(root, king), (chess.KING, king)
+    piece = root.piece_type_at(played.from_square)
+    if piece in (None, chess.PAWN, chess.KING):
+        return None
+    for square in root.attackers(not root.turn, played.from_square):
+        target = next((t for t in attacked(root, square) if t[1] == played.from_square), None)
+        if target:
+            return attacker(root, played.from_square), target
+    return None
+
+
+def _undone(
+    root: chess.Board,
+    played_line: Sequence[chess.Move],
+    good: Sequence[chess.Move],
+    lost_line: Sequence[chess.Move],
+    kind: Kind,
+    lines: Lines,
+    answer: Threat | None,
+) -> Undone | None:
+    """What the moved piece did where it stood, if the lines show that the opponent uses it."""
+    played = played_line[0]
+    shown = lost_line if kind == "tactical" else played_line[:PLIES]
+    if found := lost_guard(root, played, good, shown, answer):
+        return found
+    lost = kind == "tactical"
+    found = opened_line(root, played, good, played_line, answer, lost=lost)
+    if found and (found.what == "line" or not lost):
+        return found
+    if answer and lines.answer_played:
+        found = blocked_way_out(root, played, played_line[1], lines.answer_played.moves)
+        if found:
+            return found
+    return opens_lines(root, played, good[0]) if kind == "positional" and len(good) == 1 else None
 
 
 def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
@@ -297,34 +432,51 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
     player, best, reply = root.turn, lines.best, lines.reply
     best_line, played_line = best.moves, (played, *reply.moves)
     win_best, win_played = best.win, best.win if best_line[0] == played else 1 - reply.win
-    gain_best = gain(root, best_line, player)
-    gain_played = gain(root, played_line, player)
+    kind = kind_of(root, played, best, reply, lines.defences)
+    if kind == "missed tactic" and lines.defences:
+        best_line = min(lines.defences, key=lambda line: gain(root, line, player))
+    gain_best, gain_played = gain(root, best_line, player), gain(root, played_line, player)
     won_line = proof(root, best_line, player)
     lost_line = proof(root, played_line, player)
-    kind = kind_of(root, played, best, reply)
+    others = _others(lines, played) if kind != "fine" else ()
+    good = (best_line[0], *(line[0] for line in others))
     tactics: tuple[Motif, ...] = ()
     if kind == "tactical":
         tactics = _tactics(root, played_line, lost_line, decision=1)
     elif kind == "missed tactic":
         tactics = _tactics(root, best_line, won_line, decision=0)
-    threat = read_threat(after(root, best_line[:1]), lines.threat_best)
-    if read_threat(after(root, played_line[:1]), lines.threat_played):
-        threat = None
-    answer = read_threat(after(root, played_line[:PLIES]), lines.answer_played)
-    if answer and not answer.beats(read_threat(after(root, best_line[:PLIES]), lines.answer_best)):
-        answer = None
-    left = None if kind == "missed tactic" else _left(root, lines, played_line)
+    left = undone = blocked = threat = answer = None
+    early = False
     # A lesson must not hide that the played move wins more. A pawn at the end of a line is no proof
     # against a threat, but it is against a motif.
-    if gain_played - gain_best > 1:
-        left = threat = answer = None
+    if kind in ("tactical", "positional") and gain_played - gain_best <= 1:
+        left = _left(root, lines, played_line)
+        answer = _answer(root, lines, played_line, good)
+        undone = _undone(root, played_line, good, lost_line, kind, lines, answer)
+        blocked = check_answered(root, played, played_line[1] if len(played_line) > 1 else None)
+        early = too_early(root, played, best_line[0])
+        threat = _threat(root, lines, played, best_line, good)
     reasons: tuple[Motif, ...] = ()
-    concrete = left or threat or answer
+    concrete = left or undone or blocked or early or threat or answer
     if kind == "positional" and not concrete and gain_played <= gain_best:
-        reasons = _themes(root, played_line, best_line, lines, win_best - win_played)
+        reasons = _themes(root, played_line, best_line, others)
+    found: tuple[tuple[Why, object], ...] = (
+        ("mate", max(best.score, reply.score) >= FORCED_MATE),
+        ("mate threat", answer and answer.mate),
+        ("left", left),
+        ("check", blocked),
+        ("undone", undone),
+        ("early", early),
+        ("material", _material_counts(root, kind, played_line, others)),
+        ("answer", answer),
+        ("threat", threat),
+        ("motif", reasons),
+    )
     return Lesson(
         root=root.copy(),
         kind=kind,
+        why=None if kind == "fine" else next((why for why, fact in found if fact), None),
+        decided=decided(best, reply),
         played=played,
         best=best_line[0],
         win_best=win_best,
@@ -335,10 +487,14 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
         played_line=played_line,
         won=won_line,
         lost=lost_line,
+        danger=None if kind == "fine" else _danger(root, played),
         left=left,
+        undone=undone,
+        blocked=blocked,
+        early=early,
         threat=threat,
         answer=answer,
-        others=_others(lines, played),
+        others=others[:OFFERED],
         tactics=tactics,
         reasons=reasons,
     )

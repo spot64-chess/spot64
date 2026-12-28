@@ -1,33 +1,22 @@
-"""The published counts of the coach's faults are the ones the code has now."""
+"""The published counts of the coach's reasons are the ones the code has now."""
 
 import re
 from pathlib import Path
 
 import pytest
 
-from benchmarks.coach_faults.count import FAULTS, FOLDER, count, table
+from benchmarks.coach_faults.count import FOLDER, count, rows
 from benchmarks.coach_faults.stored import read, write
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _published(name: str) -> dict[str, str]:
-    """The last column of a set's table."""
-    text = (ROOT / "docs/evaluation/coach-faults.md").read_text(encoding="utf-8")
-    section = text.split(f"### {name}\n")[1].split("\n#")[0]
-    rows = [[cell.strip() for cell in line.split("|")[1:-1]] for line in section.splitlines()]
-    return {row[0]: row[-1] for row in rows if row and re.match(r"\d+ of \d+$", row[-1])}
-
-
 def test_the_published_tuning_counts_are_current() -> None:
-    found = table(count(read(FOLDER / "tuning.json")))
-    current = {
-        fault: next(line for line in found.splitlines() if line.startswith(f"| {fault} |"))
-        for fault, _ in FAULTS
-    }
-    assert {fault: row.split("|")[2].strip() for fault, row in current.items()} == _published(
-        "Tuning"
-    )
+    page = (ROOT / "docs/evaluation/coach-faults.md").read_text(encoding="utf-8")
+    current = page.split("## Where the reasons come from\n")[1].split("\n## ")[0]
+    cells = (line.split("|")[1:3] for line in current.splitlines() if re.search(r"\d of \d", line))
+    published = {name.strip(): tuning.strip() for name, tuning in cells}
+    assert published == rows(count(read(FOLDER / "tuning.json")))
 
 
 def test_the_two_sets_share_no_game() -> None:

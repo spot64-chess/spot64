@@ -21,23 +21,12 @@ from typing import Literal
 
 import chess
 
-SQUARE = re.compile(r"\b[a-h][1-8]\b")
+# A piece with its square: "knight on f3".
+NAMED = re.compile(r"\b(king|queen|rook|bishop|knight|pawn) on [a-h][1-8]\b")
 MOST_SQUARES = 3  # more squares than this in one sentence are too many to read
 
 MOTIFS: dict[int, tuple[str, str]] = {
     1: ("the pair of bishops", "Together two bishops cover squares of both colours."),
-    2: (
-        "the better bishop[ on {B}]",
-        "{Their} own pawns stand in the way of the bishop[ on {b}].",
-    ),
-    3: (
-        "a knight[ on {N}] that is better than {their} bishop[ on {b}]",
-        "{Their} own pawns stand in the way of that bishop, and the knight can attack them.",
-    ),
-    4: (
-        "a bishop[ on {B}] that is better than {their} knight[ on {n}]",
-        "The bishop reaches both sides of the board, and the knight has few squares.",
-    ),
     5: (
         "a bishop[ on {B}] that reaches both sides of the board",
         "It can attack on one side and defend on the other.",
@@ -325,27 +314,43 @@ MOTIFS: dict[int, tuple[str, str]] = {
 
 # What a tactic is, by its number in `tactical_motifs.md`. The first one that fits is named.
 TACTICS: dict[int, str] = {
-    5: "That is a fork: one piece attacks two pieces at once.",
-    6: "That is a fork: one piece attacks the king and the queen at once.",
-    7: "That is a fork: one pawn attacks two pieces at once.",
     23: "That is a double check: only a king move helps.",
-    22: "That is a discovered check: one piece moves away and opens the line of another.",
-    21: "That is a discovered attack: one piece moves away and opens the line of another.",
-    18: "That is a skewer: when the front piece moves, the one behind it falls.",
     10: "The {victim} had no safe square to go to.",
-    13: "That is a pin: the {victim} can't move, because the king stands behind it.",
-    14: "That is a pin: if the piece in front moves, the one behind it falls.",
-    26: "That takes away the piece that protected another one.",
-    27: "That pulls a protector away from its job.",
-    29: "One protector had two jobs at once.",
+    13: "That is a pin: the {victim} can't leave that line, because the king stands behind it.",
     1: "Nothing protected it.",
-    2: "It was attacked more often than it was protected.",
 }
 
 type Tone = Literal["serious", "cheerful", "child", "drama"]
 TONES: tuple[Tone, ...] = ("serious", "cheerful", "child", "drama")
 
-# The sentences of a lesson. A tone has its own words for each of them and the same facts.
+# Sentences that only state facts. They are the same in every tone.
+FACTS: dict[str, str] = {
+    "was checking": "{Foe}'s {attacker} was checking your king.",
+    "was attacking": "{Foe}'s {attacker} was attacking your {target}.",
+    "best": "{Best}.",
+    "best threatens": "{Best}. {Effect}, so {Foe} has to respond.",
+    "best opens": "{Best}. That opens lines for {opened}.",
+    "reply": "{Foe} can {reply}.",
+    "first reply": "First, {Foe} can {reply}.",
+    "now reply": "Now {Foe} can {reply}.",
+    "then": "{Effect}.",
+    "then can": "Then {Foe} can {move}.",
+    "threatens fork": "Then you threaten to {move}. There it would attack {targets} at once.",
+    "then mates": "Then {Foe} can {move}. That is checkmate.",
+    "then forks": "Then the {piece} can {deed} and attack {targets} at once.",
+    "forks": "There it attacks {targets} at once.",
+    "you can fork": "Then you can {move}. There it attacks {targets} at once.",
+    "foe can fork": "Then {Foe} can {move}. There it attacks {targets} at once.",
+    "blocks": "{Foe} can {reply}. That blocks the check and attacks your {target}.",
+    "wins": "{Foe} wins {loss} that way.",
+    "first": "First {best}. "
+    "Then your {piece} can take the {target}[, and your {keeper} protects it].",
+    "guards": "There it still guards {guarded}.",
+    "still guards": "Your {keeper} still guards {guarded}.",
+    "attacks": "It attacks {target}.",
+}
+
+# The sentences that carry the tone. Each tone has its own words for the same facts.
 LESSON: dict[Tone, dict[str, str]] = {
     "serious": {
         "best move": "That was the best move.",
@@ -356,22 +361,20 @@ LESSON: dict[Tone, dict[str, str]] = {
         "could": "You could have {done}.",
         "lets": "Your move lets {Foe} {do}.",
         "left": "You left your {piece} under attack.",
-        "best": "{Best}.",
         "best mates": "{Best}. That is checkmate.",
-        "best threatens": "{Best}. {Effect}, so {Foe} has to respond.",
-        "reply": "{Foe} can {reply}.",
-        "first reply": "First, {Foe} can {reply}.",
         "reply mates": "{Foe} can {reply}. That is checkmate.",
-        "reply threatens": "{Foe} can {reply}. {Effect}, so you have to respond.",
-        "contrast": "The move you played {does}.",
-        "contrast lets": "The move you played {does}, and it lets {Foe} {do} instead.",
         "better": "Better: {best}.",
         "also": "Also good: {others}.",
         "has": "Your move gives {Foe} {idea}.",
-        "still has": "After your move, {Foe} keeps {idea}.",
         "missed idea": "You could have had {idea}.",
-        "gives up": "Your move gives up {idea}.",
         "no reason": "There was a better move, but the coach finds no clear reason.",
+        "early": "Right idea, wrong order.",
+        "check helped": "Your check helped {Foe}.",
+        "undone guard": "Your {piece} stopped guarding {guarded}.",
+        "undone king": "Your {piece} was protecting your king.",
+        "undone line": "Your {piece} was blocking a line to your {target}.",
+        "undone way out": "Your {piece} blocked your {target}'s way out.",
+        "undone lines": "You could have opened lines for your {pieces}.",
     },
     "cheerful": {
         "best move": "That was the best move. Well done!",
@@ -382,22 +385,20 @@ LESSON: dict[Tone, dict[str, str]] = {
         "could": "So close! You could have {done}.",
         "lets": "Watch out: your move lets {Foe} {do}.",
         "left": "Oops! You left your {piece} under attack.",
-        "best": "{Best}.",
         "best mates": "{Best}. That is checkmate!",
-        "best threatens": "{Best}. {Effect}, so {Foe} has to respond.",
-        "reply": "{Foe} can {reply}.",
-        "first reply": "First, {Foe} can {reply}.",
         "reply mates": "{Foe} can {reply}. That is checkmate.",
-        "reply threatens": "{Foe} can {reply}. {Effect}, so you have to respond.",
-        "contrast": "The move you played {does}.",
-        "contrast lets": "The move you played {does}, and it lets {Foe} {do} instead.",
         "better": "Next time, try this: {best}.",
         "also": "These were good too: {others}.",
         "has": "Watch out: your move gives {Foe} {idea}.",
-        "still has": "After your move, {Foe} is happy to keep {idea}.",
         "missed idea": "Next time, look for this: you could have had {idea}.",
-        "gives up": "Your move lets go of {idea}.",
         "no reason": "There was a better move, but the coach can't find a clear reason either.",
+        "early": "So close! Right idea, wrong order.",
+        "check helped": "A check isn't always good: yours helped {Foe}.",
+        "undone guard": "Oops! Your {piece} stopped guarding {guarded}.",
+        "undone king": "Oops! Your {piece} was protecting your king.",
+        "undone line": "Oops! Your {piece} was blocking a line to your {target}.",
+        "undone way out": "Oops! Your {piece} blocked your {target}'s way out.",
+        "undone lines": "Next time, look for this: you could have opened lines for your {pieces}.",
     },
     "child": {
         "best move": "That was the best move. Great!",
@@ -408,22 +409,20 @@ LESSON: dict[Tone, dict[str, str]] = {
         "could": "Here you had a chance to {do}.",
         "lets": "Careful! Now {Foe} can {do}.",
         "left": "Your {piece} was in danger, and you left it there.",
-        "best": "{Best}.",
         "best mates": "{Best}. That is checkmate, and you win!",
-        "best threatens": "{Best}. {Effect}. Now {Foe} has to do something about it.",
-        "reply": "{Foe} can {reply}.",
-        "first reply": "First, {Foe} can {reply}.",
         "reply mates": "{Foe} can {reply}. That is checkmate, and the game is over.",
-        "reply threatens": "{Foe} can {reply}. {Effect}. Now you have to do something about it.",
-        "contrast": "Your move {does}.",
-        "contrast lets": "Your move {does}. Now {Foe} can {do} instead.",
         "better": "This is better: {best}.",
         "also": "These moves are good too: {others}.",
         "has": "Now {Foe} has {idea}.",
-        "still has": "{Foe} still has {idea}.",
         "missed idea": "Here you could get {idea}.",
-        "gives up": "With your move you give away {idea}.",
         "no reason": "There is a better move, but the coach can't say why.",
+        "early": "Good idea, but too early.",
+        "check helped": "Your check helped {Foe}, not you.",
+        "undone guard": "Your {piece} doesn't guard {guarded} any more.",
+        "undone king": "Your {piece} was keeping your king safe.",
+        "undone line": "Your {piece} no longer stands in front of your {target}.",
+        "undone way out": "Your {piece} is in the way of your {target}.",
+        "undone lines": "Here you could make room for your {pieces}.",
     },
     "drama": {
         "best move": "The best move on the board, and you found it.",
@@ -434,22 +433,20 @@ LESSON: dict[Tone, dict[str, str]] = {
         "could": "A chance slipped away: you could have {done}.",
         "lets": "Danger! Your move lets {Foe} {do}.",
         "left": "Your {piece} stood in the line of fire, and you left it there.",
-        "best": "{Best}.",
         "best mates": "{Best}. Checkmate. The king falls.",
-        "best threatens": "{Best}. {Effect}, and {Foe} has no time for anything else.",
-        "reply": "{Foe} can {reply}.",
-        "first reply": "It begins like this: {Foe} can {reply}.",
         "reply mates": "{Foe} can {reply}. Checkmate. The king falls.",
-        "reply threatens": "{Foe} can {reply}. {Effect}, and you have no time for anything else.",
-        "contrast": "The move you played {does}.",
-        "contrast lets": "The move you played {does}, and it lets {Foe} {do} instead.",
         "better": "The hero's choice: {best}.",
         "also": "The board offered more: {others}.",
         "has": "Your move hands {Foe} {idea}.",
-        "still has": "Your move changes nothing: {Foe} keeps {idea}.",
         "missed idea": "It was within reach: you could have had {idea}.",
-        "gives up": "Your move throws away {idea}.",
         "no reason": "There was a better move, but the coach finds no clear reason.",
+        "early": "The right idea, one move too soon.",
+        "check helped": "A check that struck back: it helped {Foe}.",
+        "undone guard": "The guard left its post: your {piece} no longer watches {guarded}.",
+        "undone king": "Your {piece} was your king's shield, and it is gone.",
+        "undone line": "Your {piece} was the shield of your {target}, and it is gone.",
+        "undone way out": "Trapped by a friend: your {piece} blocked your {target}'s way out.",
+        "undone lines": "It was within reach: open lines for your {pieces}.",
     },
 }
 

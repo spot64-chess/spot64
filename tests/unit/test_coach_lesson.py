@@ -8,12 +8,13 @@ from collections.abc import Sequence
 import chess
 import pytest
 
-from benchmarks.coach_faults.stored import lines_from
+from benchmarks.coach_faults.count import FOLDER
+from benchmarks.coach_faults.stored import lines_from, read
 from spot64.explanations.motifs.lesson import Lesson, explain_move
-from spot64.explanations.motifs.lines import FORCED_MATE, Line, Lines, after
+from spot64.explanations.motifs.lines import FORCED_MATE, GOOD, Line, Lines, after
 from spot64.explanations.motifs.motif_rules import View
-from spot64.explanations.motifs.threats import Threat
-from tests.unit.coach_mistakes import MISTAKES, explain, lesson_of
+from spot64.explanations.motifs.threats import Threat, read_threat
+from tests.unit.coach_mistakes import MISTAKES, entry_of, explain, lesson_of
 
 
 def test_material_that_falls_late_in_the_line_is_the_reason() -> None:
@@ -40,23 +41,28 @@ def _threatened(threat: Threat | None) -> tuple[int, str, str] | None:
     return piece, chess.square_name(square), threat.won
 
 
+def _best_threat(game: str) -> Threat | None:
+    """What the best move threatens, whether or not the lesson gives it as the reason."""
+    entry = entry_of(game)
+    lines = lines_from(entry["300000"])
+    return read_threat(after(chess.Board(entry["fen"]), lines.best.moves[:1]), lines.threat_best)
+
+
 def test_a_threat_is_something_that_the_next_move_wins() -> None:
     """After Nb4, Nxc2+ wins a pawn at once, and the queen two moves later. Only the pawn counts."""
-    assert _threatened(lesson_of("v1qe2gmv").threat) == (chess.PAWN, "c2", "a pawn")
+    assert _threatened(_best_threat("v1qe2gmv")) == (chess.PAWN, "c2", "a pawn")
 
 
 def test_a_threat_counts_when_the_capture_is_taken_back() -> None:
-    """f4 attacks a protected knight and c4 a protected bishop, each with a pawn."""
-    knight, bishop = lesson_of("hr4bnpwm"), lesson_of("i6dbw2o6")
-    assert _threatened(knight.threat) == (chess.KNIGHT, "g3", "a knight for a pawn")
-    assert _threatened(bishop.threat) == (chess.BISHOP, "d5", "a bishop for a pawn")
+    """A pawn on f4 attacks a protected knight."""
+    assert _threatened(_best_threat("hr4bnpwm")) == (chess.KNIGHT, "g3", "a knight for a pawn")
     # A bishop that takes a protected bishop wins nothing: that is an even trade.
-    assert lesson_of("8tay8u2x").threat is None
+    assert _best_threat("8tay8u2x") is None
 
 
 def test_a_threat_counts_the_trades_until_they_stop() -> None:
     """Nd5 threatens Bxg5. White takes the knight on d5 first, so the pieces look even at once."""
-    assert _threatened(lesson_of("a9qyi70u").threat) == (chess.BISHOP, "g5", "a knight")
+    assert _threatened(_best_threat("a9qyi70u")) == (chess.BISHOP, "g5", "a knight")
 
 
 def test_the_reply_can_attack_a_piece_with_a_free_move() -> None:
@@ -68,21 +74,20 @@ def test_the_reply_can_attack_a_piece_with_a_free_move() -> None:
 
 def test_a_theme_is_the_reason_only_if_nothing_concrete_is() -> None:
     """A theme is on the board after one of the two moves and at the end of its line, not after the
-    other one, and another move that changes it is good too."""
+    other one, and every other good move changes it too."""
     themes = 0
-    for entry in MISTAKES:
+    for entry in (*MISTAKES, *read(FOLDER / "check.json")):
         lesson = explain(entry)
         if not lesson.reasons:
             continue
         themes += 1
         assert lesson.kind == "positional" and not lesson.threat and not lesson.answer
-        lost = lesson.win_best - lesson.win_played
         choices = lines_from(entry["300000"]).choices
         good = [
             line.moves
             for line in choices
             if line.moves[0] not in (lesson.played, lesson.best)
-            and choices[0].win - line.win <= 0.3 * lost
+            and choices[0].win - line.win <= GOOD
         ]
         for reason in lesson.reasons:
             side = lesson.root.turn if reason.yours else not lesson.root.turn
@@ -96,8 +101,8 @@ def test_a_theme_is_the_reason_only_if_nothing_concrete_is() -> None:
 
             assert there(own[:2]) and there(own[:10]), entry["site"]
             assert not there(other[:2]) and not there(other[:10]), entry["site"]
-            assert any(there(moves[:2]) == reason.yours for moves in good), entry["site"]
-    assert themes > 5
+            assert good and all(there(moves[:2]) == reason.yours for moves in good), entry["site"]
+    assert themes >= 3
 
 
 def test_a_tactic_is_named_only_if_it_hits_a_piece_that_falls() -> None:
