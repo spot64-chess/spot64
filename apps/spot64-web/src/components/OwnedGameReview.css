@@ -40,6 +40,10 @@
 .review-retry__head > button { flex: none; }
 .review-retry__actions, .review-explanation__moves { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .review-coach, .review-explanation, .review-explanation [role='group'] { display: grid; gap: var(--space-2); justify-items: start; }
+.review-coach__headline { font-weight: 650; }
+.review-coach__habit { margin: 0; padding-inline-start: var(--space-2); border-inline-start: 3px solid var(--accent); }
+.review-coach details p { margin: var(--space-1) 0 0; }
+.review-coach__also { color: var(--muted); font-size: var(--type-note); }
 .review-explanation__moves [aria-pressed='true'] { font-weight: 650; text-decoration: underline; }
 
 .review-move-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-height: calc(var(--control) + var(--space-1)); padding-inline: var(--space-2); }

@@ -7,8 +7,9 @@ import { ExplanationSentences } from './ExplanationSentences';
 import { Button, LoadingLine } from './Primitives';
 import { BUSY_RETRY_DELAYS_MS } from './useEngine';
 
-type LessonThreat = NonNullable<ReviewComparisonRead['lesson_threat']>;
-type Lesson = { told: SentenceEvidence[]; threat: LessonThreat | null } | { error: ReactNode };
+type Told = NonNullable<ReviewComparisonRead['lesson']>;
+type Drawn = NonNullable<Told['threat']>;
+type Lesson = { told: Told | null } | { error: ReactNode };
 
 /** The engine serves one request at a time, so a busy answer is tried again before it shows. */
 async function readLesson(gameId: string, move: GameMoveReviewRead, signal: AbortSignal): Promise<Lesson | undefined> {
@@ -16,7 +17,7 @@ async function readLesson(gameId: string, move: GameMoveReviewRead, signal: Abor
     try {
       const read = await ApiClient.explainReviewMove(gameId, move.ply, { coach: 'experimental', tone: readCoachTone(), signal });
       const current = read?.source_fen === move.source_fen && read.played.moves[0]?.uci === move.move_uci;
-      return { told: current ? read.lesson ?? [] : [], threat: current ? read.lesson_threat : null };
+      return { told: current ? read.lesson : null };
     } catch (caught) {
       if (signal.aborted) return undefined;
       if (caught instanceof ApiRequestError && caught.status === 503 && tries < BUSY_RETRY_DELAYS_MS.length) {
@@ -29,25 +30,23 @@ async function readLesson(gameId: string, move: GameMoveReviewRead, signal: Abor
   }
 }
 
-/** The better move as an arrow, with the pieces its sentence names. The moves of every sentence
- * start with the played move or with a better one, and the best one comes first. */
-function betterMove(told: SentenceEvidence[], played: string): Visualization[] {
-  const best = told.find(sentence => sentence.moves.length > 0 && sentence.moves[0] !== played)?.moves[0];
-  if (!best) return [];
-  const squares = told.flatMap(sentence => sentence.moves[0] === best ? sentence.squares : []);
+/** The moves as arrows, numbered when there are several, and the pieces they go for. */
+function drawn({ moves, squares }: Drawn, intent: 'better' | 'played', first: string, target: string): Visualization[] {
   return [
-    { command: 'draw_arrow', intent: 'better', origin: best.slice(0, 2), target: best.slice(2, 4), description: 'Better move' },
-    ...squares.map(square => ({ command: 'highlight_square' as const, square, description: 'The attack' })),
+    ...moves.map((move, index) => ({ command: 'draw_arrow' as const, intent, origin: move.slice(0, 2), target: move.slice(2, 4),
+      description: index === 0 ? first : 'What comes next' })),
+    ...squares.map(square => ({ command: 'highlight_square' as const, square, description: target })),
   ];
 }
 
-/** What the opponent can do with the played move: numbered arrows on the board after it, and what they go for. */
-function threatened({ moves, squares }: LessonThreat): Visualization[] {
-  return [
-    ...moves.map((move, index) => ({ command: 'draw_arrow' as const, intent: 'played' as const, origin: move.slice(0, 2), target: move.slice(2, 4),
-      description: index === 0 ? 'What your opponent can do' : 'What comes next' })),
-    ...squares.map(square => ({ command: 'highlight_square' as const, square, description: 'What it goes for' })),
-  ];
+/** The sentences up to and with each one that plays on the board, so its button ends a paragraph. */
+function steps(text: SentenceEvidence[]): SentenceEvidence[][] {
+  const found: SentenceEvidence[][] = [[]];
+  for (const sentence of text) {
+    found.at(-1)!.push(sentence);
+    if (sentence.moves.length > 0) found.push([]);
+  }
+  return found.filter(step => step.length > 0);
 }
 
 interface Props {
@@ -67,10 +66,10 @@ export function CoachLesson({ gameId, move, pinnedSentence, onPreview, onReady, 
   const [lesson, setLesson] = useState<Lesson>();
   const arrived = useEffectEvent((read: Lesson | undefined) => {
     setLesson(read);
-    if (!read || !('told' in read)) return;
-    const better = betterMove(read.told, move.move_uci);
-    if (read.threat) onReady(threatened(read.threat), 'after');
-    else if (better.length > 0) onReady(better, 'before');
+    if (!read || !('told' in read) || !read.told) return;
+    const { threat, chance } = read.told;
+    if (threat) onReady(drawn(threat, 'played', 'What your opponent can do', 'What it goes for'), 'after');
+    else if (chance) onReady(drawn(chance, 'better', 'Better move', 'The attack'), 'before');
   });
   useEffect(() => {
     const controller = new AbortController();
@@ -79,7 +78,8 @@ export function CoachLesson({ gameId, move, pinnedSentence, onPreview, onReady, 
   }, [gameId, move, attempt]);
 
   // The lines below say what happened when the coach has nothing to add.
-  if (lesson && 'told' in lesson && !lesson.told.length) return null;
+  if (lesson && 'told' in lesson && !lesson.told) return null;
+  const told = lesson && 'told' in lesson ? lesson.told : null;
   const sentences = (shown: SentenceEvidence[]) => <ExplanationSentences sentences={shown} selected={pinnedSentence}
     label="Evidence: Experimental coach" returnLabel="Return to game" board={board}
     onPreview={(moves, sentence, marks) => onPreview(moves, marks, sentence)} />;
@@ -87,12 +87,15 @@ export function CoachLesson({ gameId, move, pinnedSentence, onPreview, onReady, 
     <h4>Experimental coach</h4>
     {!lesson ? <LoadingLine>Looking for the reason…</LoadingLine>
       : 'error' in lesson ? <>{lesson.error}<Button onClick={() => { setLesson(undefined); setAttempt(count => count + 1); }}>Try again</Button></>
-        : <>
-          {sentences(lesson.told.slice(0, 1))}
-          {lesson.told.length > 1 && <details>
-            <summary>Why, and what was better</summary>
-            {lesson.told.slice(1).map((sentence, index) => <div key={index}>{sentences([sentence])}</div>)}
+        : told && <>
+          <div className="review-coach__headline">{sentences([told.headline])}</div>
+          {steps(told.text).map((step, index) => <div key={index}>{sentences(step)}</div>)}
+          {told.habit && <p className="review-coach__habit">{told.habit}</p>}
+          {told.question && <details>
+            <summary>{told.question.text}</summary>
+            <p>{told.question.answer}</p>
           </details>}
+          {told.also && <div className="review-coach__also">{sentences([told.also])}</div>}
         </>}
   </section>;
 }

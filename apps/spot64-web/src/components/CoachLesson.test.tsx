@@ -19,12 +19,18 @@ const busy = () => new ApiRequestError('Analysis capacity is busy; try again sho
 function withLesson(source_fen: string): ReviewComparisonRead {
   const line = (text: string, moves: string[], detail: string, premises: SentenceEvidence[] = []): SentenceEvidence =>
     ({ kind: 'line', text, detail, origin_fen: source_fen, moves, squares: [], premises });
-  return { ...reviewComparison(source_fen), lesson: [
-    line('After Bc4, Black has a knight in the centre on c6.', ['f1c4', 'b8c6'], 'Bc4 Nc6'),
-    { kind: 'advice', text: 'From there it reaches both sides of the board.', detail: null, origin_fen: null, moves: [], squares: [], premises: [] },
-    line('You could have played Nf3 or d4.', ['g1f3'], 'Nf3', [line('Nf3', ['g1f3'], 'Nf3'), line('d4', ['d2d4'], 'd4')]),
-    { ...line('Nf3 was best: it takes that away.', ['g1f3'], 'Nf3'), squares: ['e5'] },
-  ] };
+  return { ...reviewComparison(source_fen), lesson: {
+    headline: line('After Bc4, Black has a knight in the centre on c6.', ['f1c4', 'b8c6'], 'Bc4 Nc6'),
+    text: [
+      { kind: 'advice', text: 'From there it reaches both sides of the board.', detail: null, origin_fen: null, moves: [], squares: [], premises: [] },
+      line('Better: move your knight from g1 to f3.', ['g1f3'], 'Nf3'),
+    ],
+    also: line('Also good: move your pawn from d2 to d4 or move your pawn from c2 to c4.', ['d2d4'], 'd4', [line('d4', ['d2d4'], 'd4'), line('c4', ['c2c4'], 'c4')]),
+    habit: 'Next time: before you move a piece, ask what it was guarding.',
+    question: { text: "Can't I take the knight on c6?", answer: "No: Black's pawn on b7 protects it." },
+    threat: null,
+    chance: { moves: ['g1f3', 'f3e5'], squares: ['e5'] },
+  } };
 }
 
 describe('the experimental coach in a game review', () => {
@@ -69,24 +75,29 @@ describe('the experimental coach in a game review', () => {
     // The board shows the better move at once, from before the player's move.
     const drawn = within(screen.getByRole('list', { name: 'Board annotations' }));
     expect(drawn.getByText('1. Better move (g1 to f3)')).toBeInTheDocument();
+    expect(drawn.getByText('2. What comes next (f3 to e5)')).toBeInTheDocument();
     expect(drawn.getByText(/The attack/)).toHaveTextContent('e5');
     expect(screen.getByRole('button', { name: 'Before your move' })).toHaveAttribute('aria-pressed', 'true');
     // The moves behind the sentence show on the review board.
     fireEvent.click(coach.getAllByRole('button', { name: 'Show on the board' })[0]);
     expect(coach.getByText('Bc4 Nc6')).toBeVisible();
     expect(coach.getByRole('group', { name: 'Example: Evidence: Experimental coach' })).toBeVisible();
-    // The rest is one click away, and every move it offers plays on the board.
-    expect(coach.getByText('You could have played Nf3 or d4.')).not.toBeVisible();
-    fireEvent.click(coach.getByText('Why, and what was better'));
+    // The reason, the better move and the habit show at once; the answer to the question on demand.
     expect(coach.getByText('From there it reaches both sides of the board.')).toBeVisible();
-    fireEvent.click(coach.getAllByRole('button', { name: 'Show on the board' })[0]);
-    fireEvent.click(coach.getByRole('button', { name: 'd4' }));
-    expect(coach.getByRole('button', { name: 'd4' })).toHaveAttribute('aria-pressed', 'true');
+    expect(coach.getByText('Better: move your knight from g1 to f3.')).toBeVisible();
+    expect(coach.getByText('Next time: before you move a piece, ask what it was guarding.')).toBeVisible();
+    expect(coach.getByText("No: Black's pawn on b7 protects it.")).not.toBeVisible();
+    fireEvent.click(coach.getByText("Can't I take the knight on c6?"));
+    expect(coach.getByText("No: Black's pawn on b7 protects it.")).toBeVisible();
+    // Every other move that it offers plays on the board.
+    fireEvent.click(coach.getAllByRole('button', { name: 'Show on the board' }).at(-1)!);
+    fireEvent.click(coach.getByRole('button', { name: 'c4' }));
+    expect(coach.getByRole('button', { name: 'c4' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('shows what the opponent can do on the board after the move', async () => {
     const threat = { moves: ['b8c6', 'c6d4'], squares: ['d4'] };
-    answers(() => Promise.resolve({ ...lesson, lesson_threat: threat }));
+    answers(() => Promise.resolve({ ...lesson, lesson: { ...lesson.lesson!, threat } }));
     render(<AnalysisScreen gameId="game-1" initialPly={3} />);
     await reviewTool('Explain my move');
     const drawn = within(await screen.findByRole('list', { name: 'Board annotations' }));
@@ -97,7 +108,6 @@ describe('the experimental coach in a game review', () => {
     expect(screen.getByText(/After your move\./)).toBeInTheDocument();
     // The better move is one click away.
     const coach = within(screen.getByRole('region', { name: 'Experimental coach' }));
-    fireEvent.click(coach.getByText('Why, and what was better'));
     fireEvent.click(coach.getAllByRole('button', { name: 'Show on the board' }).at(-1)!);
     expect(screen.queryByText('1. What your opponent can do (b8 to c6)')).not.toBeInTheDocument();
   });

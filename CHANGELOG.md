@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- A lesson of the experimental coach shows everything at once: how the mistake works, what the better move does about it, and one habit for your next games. Some answer the question you may ask next, such as "Can't I just take back?". The board numbers both moves of a missed chance and marks every piece that a threat goes for.
 - The experimental coach names simple reasons first: you took a protected piece, moved to an unsafe square, took with the wrong piece, let a piece escape or missed a piece with only one guard. It checks that an attack is new and that lost material can't be saved, and offers another move only after a longer search. It says more often that it finds no clear reason.
 - When your move let your opponent do something, the experimental coach shows that on the board first, with numbered arrows and a mark on every piece they go for. Before, it always showed only the better move.
 - The experimental coach explains what your move changed: a piece that stopped guarding a square, a line it opened to your king, a check that helped your opponent, or the right idea in the wrong order. It says how that works and names the pieces. It gives a reason only if every good move shares it, and it no longer explains moves in a game that was already decided ([where the reasons come from](docs/evaluation/coach-faults.md#where-the-reasons-come-from)).

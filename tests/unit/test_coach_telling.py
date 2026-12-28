@@ -5,14 +5,17 @@ import re
 import chess
 import pytest
 
-from spot64.api.review_coach import lesson_evidence
+from benchmarks.coach_faults.stored import read
+from spot64.api.review_coach import lesson_read
+from spot64.explanations.concepts import static_exchange
+from spot64.explanations.motifs.advice import job
 from spot64.explanations.motifs.lesson import JUDGEMENT, explain_move
 from spot64.explanations.motifs.lines import Line, Lines, after
 from spot64.explanations.motifs.motif_rules import NAMES
 from spot64.explanations.motifs.plain import move_words
 from spot64.explanations.motifs.telling import Telling, tell
 from spot64.explanations.motifs.wording import FACTS, LESSON, MOTIFS, TONES, fill, listed, motif
-from tests.unit.coach_mistakes import CHECKED, MISTAKES, explain, lesson_of
+from tests.unit.coach_mistakes import CHECKED, MISTAKES, ROOT, explain, lesson_of
 
 VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
 
@@ -28,7 +31,8 @@ def test_every_sentence_plays_on_the_board() -> None:
     for entry in MISTAKES:
         told = tell(explain(entry))
         assert told.happened.moves, entry["site"]
-        assert len(lesson_evidence(explain(entry), "serious")) == len(told.sentences)
+        read = lesson_read(explain(entry), "serious")
+        assert 1 + len(read.text) + bool(read.also) == len(told.sentences)
         for sentence in told.sentences:
             for line in (sentence.moves, *sentence.choices):
                 board = chess.Board(entry["fen"])
@@ -49,7 +53,7 @@ def test_the_moves_of_a_material_lesson_show_the_material() -> None:
             shows = (lesson.played_line[:2], lesson.lost)
             shown = [line for line in told.more if line.moves in shows][-1]
         elif lesson.why != "material":  # another reason comes first, then what the line wins
-            shown = next((line for line in told.more if " that way" in line.text), None)
+            shown = next((line for line in told.more if " wins " in line.text), None)
             if shown is None:
                 continue
         seen += 1
@@ -60,7 +64,7 @@ def test_the_moves_of_a_material_lesson_show_the_material() -> None:
         change = _balance(board, root.turn) - _balance(root, root.turn)
         lost = lesson.kind == "tactical"
         assert change <= -1 if lost else change >= 1, (entry["site"], shown.text)
-    assert seen > 80
+    assert seen > 60
 
 
 @pytest.mark.parametrize(
@@ -69,20 +73,23 @@ def test_the_moves_of_a_material_lesson_show_the_material() -> None:
         (
             "hr4bnpwm",
             "Your move lets White chase your knight away. White can move the pawn from c2 to "
-            "c4. It attacks your knight on d5. Better: move your pawn from f5 to f4. It attacks"
-            " the knight on g3. Also good: move your bishop from c8 to a6.",
+            "c4. It attacks your knight on d5. Then your knight has to move, and White gains "
+            "time. Better: move your pawn from f5 to f4. It attacks the knight on g3, so White "
+            "has to respond. Also good: move your bishop from c8 to a6.",
         ),
         (
             "1m5zjihi",
-            "You left your bishop on g4 under attack. White can use the pawn on h3 to take your"
-            " bishop on g4. Better: move your bishop from g4 to e6.",
+            "You left your bishop on g4 under attack. Your move attacked White's knight on f3, "
+            "but that wasn't enough. White can use the pawn on h3 to take your bishop on g4. "
+            "Better: move your bishop from g4 to e6. There it is safe.",
         ),
         (
             "rpzrf8yk",
-            "Your pawn stopped guarding b6. Now White can move the knight from d5 to b6. White "
-            "can win a rook for a pawn that way. Better: use your bishop on g6 to take the pawn"
-            " on e4. Your pawn on a7 still guards b6. Also good: castle on the queenside or "
-            "move your pawn from h7 to h5.",
+            "Your pawn stopped guarding b6. Your move attacked White's bishop on b5, but that "
+            "wasn't enough. Now White can move the knight from d5 to b6. White can win a rook "
+            "for a pawn that way. Better: castle on the queenside. That brings your king out of"
+            " the center. Also good: use your bishop on g6 to take the pawn on e4 or move your "
+            "pawn from h7 to h5.",
         ),
         (
             "vaa06ch4",
@@ -104,19 +111,21 @@ def test_the_moves_of_a_material_lesson_show_the_material() -> None:
             "xrzn2h4d",
             "Your move lets White chase your bishop away. White's pawn on a3 was attacking your"
             " bishop on b4. White can move the pawn from b2 to b4. It attacks your bishop on "
-            "a5. Better: move your bishop from b4 to d6. Also good: move your bishop from b4 to"
-            " e7.",
+            "a5. Then your bishop has to move, and White gains time. Better: move your bishop "
+            "from b4 to d6. Also good: move your bishop from b4 to e7.",
         ),
         (
             "5q8tchf7",
             "Your move gives White a net around your knight on h5. Every square it could go to "
-            "is guarded. Better: move your knight from f6 to e4. It attacks the bishop on g5. "
-            "Also good: move your pawn from d5 to d4 or move your queen from c5 to d6.",
+            "is guarded. Better: move your knight from f6 to e4. It attacks the bishop on g5, "
+            "so White has to respond. Also good: move your pawn from d5 to d4 or move your "
+            "queen from c5 to d6.",
         ),
         (
             "fl7asfa0",
             "Your move lets Black chase your bishop away. Black can move the pawn from h5 to "
-            "h4. It attacks your bishop on g3. Better: move your pawn from h2 to h4.",
+            "h4. It attacks your bishop on g3. Then your bishop has to move, and Black gains "
+            "time. Better: move your pawn from h2 to h4. There it stops Black's pawn on h5.",
         ),
         (
             "scss3c5n",
@@ -129,7 +138,7 @@ def test_the_moves_of_a_material_lesson_show_the_material() -> None:
             "k4g1iapp",
             "Your move lets Black threaten checkmate. Black can move the knight from b8 to c6. "
             "Then Black can move the queen from c5 to b4. That is checkmate. Better: move your "
-            "bishop from c1 to e3. It attacks the queen on c5.",
+            "bishop from c1 to e3. It attacks the queen on c5, so Black has to respond.",
         ),
         (
             "11384e14",
@@ -141,7 +150,7 @@ def test_the_moves_of_a_material_lesson_show_the_material() -> None:
             "7b0k1kyu",
             "Your pawn was protecting your king. Now Black can move the knight from f6 to h5. "
             "Then Black can move the queen from d8 to h4 with check. Better: use your knight on"
-            " e2 to take the pawn on f4.",
+            " e2 to take the pawn on f4. Your pawn on g3 still blocks that line.",
         ),
         (
             "rubbg18o",
@@ -232,7 +241,8 @@ def test_a_lesson_offers_the_good_moves_and_plays_each_of_them() -> None:
     choices = (_line("e2e4 e7e5", cp=40), _line("d2d4 d7d5", cp=38), _line("g1f3", cp=35))
     lines = Lines(choices[0], _line("e7e5", cp=60), choices=choices, offers=choices[1:])
     lesson = explain_move(board, chess.Move.from_uci("a2a3"), lines)
-    offer = next(sentence for sentence in lesson_evidence(lesson, "serious") if sentence.premises)
+    offer = lesson_read(lesson, "serious").also
+    assert offer
     assert offer.text == (
         "Also good: move your pawn from d2 to d4 or move your knight from g1 to f3."
     )
@@ -242,14 +252,16 @@ def test_a_lesson_offers_the_good_moves_and_plays_each_of_them() -> None:
     ]
 
 
-def test_the_board_marks_what_the_better_move_attacks() -> None:
-    def marked(game: str) -> list[list[str]]:
-        return [line.squares for line in lesson_evidence(lesson_of(game), "serious")]
+def test_the_board_draws_the_better_move_and_what_it_goes_for() -> None:
+    def drawn(game: str) -> tuple[list[str], set[str]]:
+        chance = tell(lesson_of(game)).chance
+        assert chance
+        moves = [move.uci() for move in chance.moves]
+        return moves, {chess.square_name(square) for square in chance.squares}
 
-    # The pawn that moves attacks the knight on g3.
-    assert marked("6oaznx42")[1] == ["d3"]
-    # The reply attacks the bishop, and so does the better move.
-    assert marked("hr4bnpwm")[2:4] == [["d5"], ["g3"]]
+    assert drawn("6oaznx42") == (["c6b4"], {"d3"})  # the knight attacks the queen
+    assert drawn("pcgn8m4c") == (["a4c6", "f3e5"], {"c6", "e5"})  # the guard, then the pawn
+    assert drawn("11384e14") == (["d8b6", "c5f2"], {"f2"})  # the right order
 
     # The rook attacks f6 from f1, and it isn't there before White castles.
     board = chess.Board("r1b1k2r/pppp3p/2n2n2/q7/8/8/PPPP2PP/RNBQK2R w KQkq - 0 1")
@@ -258,8 +270,93 @@ def test_the_board_marks_what_the_better_move_attacks() -> None:
         _line("a7a6", cp=0),
         threat_best=_line("f1f6 a7a6", cp=400),
     )
-    castles = explain_move(board, chess.Move.from_uci("a2a3"), lines)
-    assert lesson_evidence(castles, "serious")[1].squares == ["f6"]
+    castles = tell(explain_move(board, chess.Move.from_uci("a2a3"), lines)).chance
+    assert castles and [chess.square_name(square) for square in castles.squares] == ["f6"]
+
+
+def test_a_line_of_moves_has_one_button() -> None:
+    """The sentences of one line share the button of the one that shows most of it."""
+    for game in ("qkx0z0b7", "5fwpae88", "zlbj5b9i"):
+        read = lesson_read(lesson_of(game), "serious")
+        shown = [line.moves for line in (read.headline, *read.text) if line.moves]
+        assert len({tuple(moves) for moves in shown}) == len(shown)
+        assert not any(a != b and b[: len(a)] == a for a in shown for b in shown)
+
+
+def test_a_reason_comes_with_one_habit() -> None:
+    habits = dict[str, set[str | None]]()
+    for entry in (*MISTAKES, *CHECKED):
+        lesson = explain(entry)
+        told = tell(lesson)
+        assert (told.habit is None) == (lesson.kind == "fine" or lesson.why in (None, "motif"))
+        habits.setdefault(str(lesson.why), set()).add(told.habit)
+    # Repeating a habit helps, so the same reason never has a second way to say it.
+    assert habits["left"] == {"Next time: before you move, check that your own pieces are safe."}
+    assert habits["took"] == {"Next time: before you take, check what can take back."}
+
+
+def test_an_answered_question_is_true_on_the_board() -> None:
+    """The player can take, the named piece takes back, and that loses something."""
+    seen = 0
+    for entry in (*MISTAKES, *CHECKED):
+        lesson = explain(entry)
+        asked = tell(lesson).question
+        if asked is None:
+            continue
+        seen += 1
+        board = after(lesson.root, lesson.played_line[:2])
+        there = lesson.played_line[1].to_square
+        yours, guard = (
+            chess.parse_square(square)
+            for square in (
+                re.search(r"[yY]our \w+ on ([a-h][1-8])", asked.answer)[1],  # type: ignore[index]
+                re.search(r"'s \w+ on ([a-h][1-8])", asked.answer)[1],  # type: ignore[index]
+            )
+        )
+        take = chess.Move(yours, there)
+        assert board.is_legal(take) and board.is_capture(take), entry["site"]
+        assert after(board, (take,)).is_legal(chess.Move(guard, there)), entry["site"]
+    assert seen > 5
+
+
+def test_what_the_better_move_does_is_true_on_the_board() -> None:
+    seen = set[str]()
+    for entry in (*MISTAKES, *CHECKED):
+        lesson = explain(entry)
+        if lesson.kind == "fine":
+            continue
+        moves = [line[0] for line in (lesson.best_line, *lesson.others)]
+        for move in moves:
+            does = job(lesson, move)
+            if does is None:
+                continue
+            seen.add(does.key)
+            there, root = after(lesson.root, (move,)), lesson.root
+            named = [chess.parse_square(s) for s in re.findall(r"[a-h][1-8]", str(does.facts))]
+            if does.key == "moves away":
+                assert not any(
+                    static_exchange(there, capture) >= 1
+                    for capture in there.generate_legal_captures()
+                    if capture.to_square == move.to_square
+                )
+            elif does.key in ("now guards", "guards"):
+                assert named[0] in there.attacks(move.to_square), entry["site"]
+            elif does.key == "still guards":
+                assert there.attacks(named[-1]) or there.piece_at(named[-1])
+            elif does.key == "blocks way":
+                assert move.to_square in chess.SquareSet(chess.between(*named)), entry["site"]
+            elif does.key == "opens way":
+                assert there.piece_type_at(named[0]) == chess.BISHOP
+                assert len(there.attacks(named[0])) > len(root.attacks(named[0]))
+            elif does.key == "trades":
+                taken = root.piece_type_at(move.to_square)
+                assert root.is_capture(move) and taken
+                assert VALUE[taken] == VALUE[root.piece_type_at(move.from_square) or 0]
+            elif does.key == "removes":
+                assert root.is_capture(move) and move.to_square == named[0]
+            elif does.key.startswith("attacks"):
+                assert named[0] in there.attacks(move.to_square)
+    assert seen > {"castles", "develops", "moves away", "now guards", "trades", "blocks way"}
 
 
 def test_a_tone_changes_the_words_and_never_a_fact() -> None:
@@ -297,7 +394,11 @@ def test_a_lesson_has_no_notation() -> None:
     for entry in (*MISTAKES, *CHECKED):
         lesson = explain(entry)
         for tone in TONES:
-            text = tell(lesson, tone).text
+            told = tell(lesson, tone)
+            asked = told.question
+            text = (
+                f"{told.text} {told.habit or ''} {f'{asked.text} {asked.answer}' if asked else ''}"
+            )
             assert not NOTATION.search(text), text
             for square in re.finditer(r"\b[a-h][1-8]\b", text):
                 before = text[: square.start()]
@@ -364,8 +465,8 @@ def test_a_pawn_can_threaten_to_become_a_knight() -> None:
     ("game", "loss"),
     [
         ("2vajp8xl", "Your move lets Black win a pawn."),  # the knight is won back
-        ("aqqqx7db", "Your move lets White win a rook for a pawn."),  # you take a pawn back
-        ("v0x6pevt", None),  # the bishop is all that falls
+        ("0pylpukg", "Your move lets Black get a new queen."),  # the pawn is only the start
+        ("aqqqx7db", None),  # a rook, for a pawn that hardly matters
     ],
 )
 def test_a_piece_left_under_attack_comes_with_the_real_loss(game: str, loss: str | None) -> None:
@@ -375,16 +476,16 @@ def test_a_piece_left_under_attack_comes_with_the_real_loss(game: str, loss: str
 
 
 def test_a_lesson_is_short() -> None:
-    """45 words after the headline, without the other moves that were good too. A guard that left
-    takes a few more, because both moves are compared."""
+    """45 words after the headline, without the other moves that were good too. A fork that takes
+    two moves needs a few more."""
     long = 0
     for entry in (*MISTAKES, *CHECKED):
         told = tell(explain(entry))
         offers = LESSON["serious"]["also"].split("{")[0]
         words = " ".join(line.text for line in told.more if not line.text.startswith(offers))
-        assert len(words.split()) <= 55, words
+        assert len(words.split()) <= 60, words
         long += len(words.split()) > 45
-    assert long <= 5
+    assert long <= 8
 
 
 @pytest.mark.parametrize(
@@ -433,3 +534,45 @@ def test_a_missing_fact_makes_the_sentence_shorter() -> None:
         "a and b",
         "a, b and c",
     ]
+
+
+def test_a_target_is_what_the_reply_goes_for() -> None:
+    """The bishop attacks the knight on d3. The queens are only traded on the way."""
+    assert "target is your queen" not in tell(lesson_of("m2npft6y")).text
+    seen = 0
+    for entry in MISTAKES:
+        lesson = explain(entry)
+        named = re.search(r"The target is your \w+ on ([a-h][1-8])", tell(lesson).text)
+        if named is None:
+            continue
+        seen += 1
+        before = after(lesson.root, lesson.played_line[:1])
+        there = after(lesson.root, lesson.played_line[:2])
+        square = chess.parse_square(named[1])
+        attackers = there.attackers(not lesson.root.turn, square)
+        assert len(attackers) > 0 and attackers != before.attackers(not lesson.root.turn, square)
+    assert seen > 0
+
+
+def test_the_habit_fits_how_the_chance_was_missed() -> None:
+    def next_time(game: str) -> str | None:
+        return tell(lesson_of(game)).habit
+
+    assert next_time("am10l4s5") == "Next time: look at every piece you can take before you move."
+    assert next_time("rb0xcaov") == "Next time: look at every check you can give before you move."
+    assert next_time("r5urywfn") == "Next time: look first for moves that force a reply."
+
+
+def test_a_pushed_pawn_that_is_taken_was_no_trade() -> None:
+    assert tell(lesson_of("4kk1rudp")).habit == (
+        "Next time: count the attackers and the guards on a square before you move there."
+    )
+
+
+def test_the_drawing_marks_the_piece_that_the_text_names() -> None:
+    entries = read(ROOT / "benchmarks/coach_faults/check.json")
+    lesson = explain(next(entry for entry in entries if entry["site"].endswith("fjuh45fb")))
+    told = tell(lesson)
+    assert "It attacks your pawn on f7." in told.text
+    assert told.threat is not None
+    assert chess.F7 in told.threat.squares

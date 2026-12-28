@@ -53,7 +53,7 @@ export function makeGameReview(overrides: Partial<GameReviewRead> = {}): GameRev
 /** The explanation of 2.Bc4 in makeGameReview; each branch has an extra ply beyond the sentence. */
 export function reviewComparison(source_fen: string): ReviewComparisonRead {
   return {
-    review_id: 'review-1', source_fen, lesson: null, lesson_threat: null,
+    review_id: 'review-1', source_fen, lesson: null,
     played: {
       analysis_id: 'after',
       outcome: { kind: 'not_attempted', model: null, reason: null },
