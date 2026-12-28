@@ -7,7 +7,6 @@ import pytest
 
 from benchmarks.coach_faults.count import FOLDER
 from benchmarks.coach_faults.stored import read
-from spot64.api.review_coach import lesson_threat
 from spot64.explanations.motifs.change import (
     attacked,
     check_answered,
@@ -109,11 +108,12 @@ def test_a_move_is_called_good_only_close_to_the_best_one() -> None:
 def test_the_board_shows_what_the_move_allows(
     game: str, moves: list[str] | None, squares: list[str] | None
 ) -> None:
-    drawn = lesson_threat(lesson_of(game))
+    drawn = tell(lesson_of(game)).threat
     if moves is None or squares is None:
         assert drawn is None
     else:
-        assert drawn and drawn.moves == moves and sorted(drawn.squares) == squares
+        assert drawn and [move.uci() for move in drawn.moves] == moves
+        assert sorted(chess.square_name(square) for square in drawn.squares) == squares
 
 
 def test_a_drawn_threat_can_be_played() -> None:

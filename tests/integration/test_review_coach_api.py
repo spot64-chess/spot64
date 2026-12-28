@@ -76,8 +76,8 @@ def test_the_same_mistake_gets_the_same_lesson_and_nothing_is_saved(
     assert first.status_code == 200, first.text
     assert first.json() == second.json()
     lesson = first.json()["lesson"]
-    assert lesson[0]["moves"]
-    for sentence in lesson:
+    assert lesson["headline"]["moves"]
+    for sentence in (lesson["headline"], *lesson["text"]):
         assert sentence["moves"] or sentence["kind"] == "advice"
         board = chess.Board(FEN)
         for uci in sentence["moves"]:
@@ -85,8 +85,9 @@ def test_the_same_mistake_gets_the_same_lesson_and_nothing_is_saved(
     # The tone changes the words and not the moves.
     dramatic = client.post(endpoint, headers=headers, json={**EXPERIMENTAL, "tone": "drama"})
     told = dramatic.json()["lesson"]
-    assert told[0]["text"] != lesson[0]["text"]
-    assert told[0]["moves"] == lesson[0]["moves"]
+    assert told["headline"]["text"] != lesson["headline"]["text"]
+    assert told["headline"]["moves"] == lesson["headline"]["moves"]
+    assert (told["habit"], told["chance"]) == (lesson["habit"], lesson["chance"])
     # The plain description of both lines comes with it.
     assert "takes the pawn on e5" in first.json()["played"]["explanation"]
     assert "takes the knight on d4" in first.json()["preferred"]["explanation"]
