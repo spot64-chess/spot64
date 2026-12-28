@@ -298,6 +298,19 @@ def _left(root: chess.Board, lines: Lines, played_line: Sequence[chess.Move]) ->
     return threat if taken and deals else None
 
 
+def _material_counts(
+    root: chess.Board,
+    kind: Kind,
+    played_line: Sequence[chess.Move],
+    others: Sequence[Sequence[chess.Move]],
+) -> bool:
+    """Whether no other good move loses as much, or every one of them wins something too."""
+    if kind == "tactical":
+        lost = gain(root, played_line, root.turn)
+        return all(gain(root, line, root.turn) > lost for line in others)
+    return kind == "missed tactic" and all(gain(root, line, root.turn) >= 1 for line in others)
+
+
 def _answer(
     root: chess.Board,
     lines: Lines,
@@ -455,7 +468,7 @@ def explain_move(root: chess.Board, played: chess.Move, lines: Lines) -> Lesson:
         ("check", blocked),
         ("undone", undone),
         ("early", early),
-        ("material", kind in ("tactical", "missed tactic")),
+        ("material", _material_counts(root, kind, played_line, others)),
         ("answer", answer),
         ("threat", threat),
         ("motif", reasons),

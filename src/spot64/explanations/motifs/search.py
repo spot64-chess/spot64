@@ -80,7 +80,11 @@ async def search_lines(
         return Lines(best, reply, defences=defences)
     good, bad = best.moves[:PLIES], (played, *reply.moves[: PLIES - 1])
     if kind == "tactical":
-        return Lines(best, reply, answer_played=await threat(*bad), before=await threat())
+        answer = await threat(*bad)
+        told = read_threat(after(board, bad), answer)
+        # Only a threat of mate comes before the lost material, so only then the best line matters.
+        same = await threat(*good) if told and told.mate else None
+        return Lines(best, reply, answer_best=same, answer_played=answer, before=await threat())
     # What the second line of a pair says counts only if the first one is a threat.
     threat_best, answer_played = await threat(good[0]), await threat(*bad)
     threat_played = answer_best = None
