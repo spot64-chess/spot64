@@ -1,0 +1,153 @@
+"""The reference lessons: which reason each of them gives, and what it must not say."""
+
+import chess
+import pytest
+
+from spot64.explanations.motifs.change import (
+    attacked,
+    check_answered,
+    lost_guard,
+    opens_lines,
+    still_works,
+    too_early,
+)
+from spot64.explanations.motifs.lesson import Why, kind_of
+from spot64.explanations.motifs.lines import FORCED_MATE, Line, decided
+from spot64.explanations.motifs.telling import tell
+from tests.unit.coach_mistakes import CHECKED, explain, lesson_of
+
+LOST = "That changed little: {} was winning already."
+NONE = "There was a better move, but the coach finds no clear reason."
+
+
+@pytest.mark.parametrize(
+    ("game", "why", "says"),
+    [
+        ("88id0ogy", None, NONE),
+        ("n9fy1zxi", "material", "You could have won a rook for a bishop."),
+        ("ge2p3nb9", "material", "Your move lets Black win a rook and a pawn."),
+        ("lt94gl52", None, LOST.format("White")),
+        ("qn5tkwfp", None, LOST.format("White")),
+        ("8t0sgc4p", "undone", "Your queen stopped guarding your knight on d4."),
+        ("1hioe8uf", None, NONE),
+        ("2hd11apg", "undone", "You could have opened lines for your queen and bishop."),
+        ("l0txwila", None, LOST.format("Black")),
+        ("dh55n5xj", None, NONE),
+        ("rubbg18o", "check", "Your check helped White."),
+        ("k4g1iapp", "mate threat", "Your move lets Black threaten checkmate."),
+        ("hr3699v2", "undone", "Your knight stopped guarding e7."),
+        ("v5czbxap", None, LOST.format("Black")),
+        ("p0j9myl6", "check", "Your check helped White."),
+        ("ouq9iixh", "answer", "Your move lets White threaten your king, queen and rook."),
+        ("11384e14", "early", "Right idea, wrong order."),
+        ("kflqun9h", "check", "Your check helped Black."),
+        ("7b0k1kyu", "undone", "Your pawn was protecting your king."),
+        ("ujejr1i3", None, NONE),
+        ("hr4bnpwm", "answer", "Your move lets White chase your knight away."),
+        ("i6dbw2o6", None, LOST.format("Black")),
+        ("lxd52sl9", None, "That was a good move."),
+    ],
+)
+def test_a_reference_lesson_gives_the_checked_reason(game: str, why: Why, says: str) -> None:
+    lesson = lesson_of(game)
+    assert (lesson.why, tell(lesson).happened.text) == (why, says)
+
+
+def test_a_move_is_called_good_only_close_to_the_best_one() -> None:
+    """The lessons offered these three, which a search of their own puts further behind."""
+    for game, move in (("n9fy1zxi", "d6d5"), ("p0j9myl6", "f6e4"), ("7b0k1kyu", "d2d4")):
+        assert chess.Move.from_uci(move) not in {line[0] for line in lesson_of(game).others}
+    assert any(explain(entry).others for entry in CHECKED)
+
+
+def test_danger_that_was_there_comes_before_the_reason() -> None:
+    checked = tell(lesson_of("88id0ogy")).more[0].text
+    assert checked == "White's rook on d8 was checking your king."
+    attack = tell(lesson_of("dh55n5xj")).more[0].text
+    assert attack == "White's knight on e6 was attacking your queen on d8."
+
+
+def test_a_decided_game_still_gets_a_lesson_about_a_mate() -> None:
+    move = (chess.Move.from_uci("e2e4"),)
+    assert decided(Line(move, cp=-300), Line(move, cp=600)) == "lost"
+    assert decided(Line(move, cp=700), Line(move, cp=-500)) == "won"
+    # From a won game to an even one is a real mistake, and so is a mate.
+    assert decided(Line(move, cp=700), Line(move, cp=0)) is None
+    assert decided(Line(move, cp=-600), Line(move, mate=2)) is None
+    assert decided(Line(move, mate=3), Line(move, cp=-900)) is None
+
+
+def _move(uci: str) -> chess.Move:
+    return chess.Move.from_uci(uci)
+
+
+def test_a_threat_works_only_if_the_player_has_nothing_to_take_first() -> None:
+    """c4 attacks the knight on d5. After f4 the pawn there takes the knight on g3 instead."""
+    lesson = lesson_of("hr4bnpwm")
+    assert lesson.answer
+    root, played, reply = lesson.root, lesson.played, lesson.played_line[1]
+    assert not still_works(root, _move("f5f4"), played, reply, lesson.answer)
+    # After a move that changes nothing, c4 attacks the knight just the same.
+    assert still_works(root, _move("h7h6"), played, reply, lesson.answer)
+    # Once the knight has left, there is nothing to attack.
+    assert not still_works(root, _move("d5f6"), played, reply, lesson.answer)
+
+
+def test_a_mate_still_threatens_only_if_it_is_mate() -> None:
+    lesson = lesson_of("k4g1iapp")
+    assert lesson.answer and lesson.answer.mate == 1 and lesson.answer.worth == FORCED_MATE
+    # With the pawn on a3, the queen on b4 doesn't mate.
+    args = (lesson.played, lesson.played_line[1], lesson.answer)
+    assert not still_works(lesson.root, _move("a2a3"), *args)
+
+
+def test_a_guard_that_a_good_move_gives_up_too_is_no_reason() -> None:
+    """The knight leaves f5, and the rook goes to e7 with check."""
+    lesson = lesson_of("hr3699v2")
+    line = lesson.lost
+    found = lost_guard(lesson.root, lesson.played, (_move("h8d8"),), line, None)
+    assert found and chess.square_name(found.about) == "e7"
+    leaves_too = (_move("h8d8"), _move("f5h4"))
+    assert lost_guard(lesson.root, lesson.played, leaves_too, line, None) is None
+
+
+def test_a_check_that_is_blocked_without_an_attack_is_no_reason() -> None:
+    board = chess.Board("rnbqkbnr/ppp2ppp/8/3pp3/4P3/3P4/PPP2PPP/RNBQKBNR b KQkq - 0 3")
+    check = _move("f8b4")
+    assert check_answered(board, check, _move("c2c3")) == (chess.BISHOP, chess.B4)
+    assert check_answered(board, check, _move("b1c3")) is None
+    assert check_answered(board, check, _move("e1e2")) is None
+
+
+def test_a_capture_came_too_early_only_if_the_best_move_makes_it_work() -> None:
+    lesson = lesson_of("11384e14")
+    assert too_early(lesson.root, lesson.played, _move("d8b6"))
+    assert not too_early(lesson.root, lesson.played, _move("h7h6"))
+    # A check only stops the recapture for one move.
+    board = chess.Board("4k3/3p4/2n5/8/3P4/8/8/3QKB2 w - - 0 1")
+    assert not too_early(board, _move("d4d5"), _move("f1b5"))
+
+
+def test_lines_open_only_when_another_pawn_could_take() -> None:
+    lesson = lesson_of("2hd11apg")
+    opened = opens_lines(lesson.root, _move("b2c3"), _move("d2c3"))
+    assert opened and [kind for kind, _ in opened.pieces] == [chess.QUEEN, chess.BISHOP]
+    assert opens_lines(lesson.root, _move("d2c3"), _move("b2c3")) is None
+    assert opens_lines(lesson.root, _move("e1g1"), _move("d2c3")) is None
+
+
+def test_a_piece_attacks_what_it_can_take_with_a_gain() -> None:
+    """The rook attacks a pawn that is protected and a knight that isn't."""
+    board = chess.Board("4k3/8/2p5/3p3R/8/8/8/4K2n w - - 0 1")
+    assert attacked(board, chess.H5) == ((chess.KNIGHT, chess.H1),)
+
+
+def test_a_missed_win_has_to_hold_against_every_good_defence() -> None:
+    """The pawn takes a knight. One defence wins it back, so the lesson claims no knight."""
+    root = chess.Board("4k3/8/8/3n4/4P3/8/8/4K3 w - - 0 1")
+    wins, quiet = ("e4d5", "e8e7"), ("e4d5", "e8d7")
+    lines = [tuple(_move(uci) for uci in line) for line in (wins, quiet)]
+    best, reply = Line(lines[0], cp=300), Line((_move("d5b4"),), cp=0)
+    assert kind_of(root, _move("e1e2"), best, reply, lines) == "missed tactic"
+    lost = tuple(_move(uci) for uci in ("e1d2", "d5b4"))
+    assert kind_of(root, _move("e1e2"), best, reply, (*lines, lost)) == "positional"
