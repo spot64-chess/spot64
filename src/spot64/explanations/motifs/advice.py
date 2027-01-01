@@ -374,7 +374,8 @@ def _hits(lesson: Lesson, move: chess.Move) -> Job | None:
         enough = target is None or VALUES[other[0]] >= VALUES[target[0]]
         if root.is_capture(lesson.played) and lesson.played.to_square == move.to_square:
             return None  # the played move takes it too
-        if wins(root, move) and tempting(lesson, move) is None and enough:
+        whole = static_exchange(root, move) >= VALUES[other[0]]  # nothing worth it is given back
+        if whole and tempting(lesson, move) is None and enough:
             return Job("wins it", {"prize": chess.piece_name(other[0])})
         if allows(lesson) and not _is_gone(lesson):
             return None
