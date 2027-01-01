@@ -10,6 +10,8 @@ export async function mockTodayReports(page: Page): Promise<void> {
   await page.route('**/v1/players/*/progress/pattern-recurrence', route => route.fulfill({ json: recurrenceReport({
     player_id: 'player-1', mistake_rates: mistakeRates({ games: 0, moves: 0, rates: [] }),
   }) }));
+  await page.route('**/v1/blind-test', route => route.fulfill({ json: { offer: null, rest: null, test: null } }));
+  await page.route('**/v1/blind-test/result', route => route.fulfill({ json: null }));
   await page.route('**/v1/players/*/insights', route => route.fulfill({ json: insightsFixture }));
   await page.route('**/v1/players/*/onboarding', route => route.fulfill({ json: { ...onboardingFixture, status: 'not_offered' } }));
   await page.route('**/v1/players/*/strength', route => route.fulfill({ json: strengthFixture }));

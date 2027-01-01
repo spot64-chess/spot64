@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { BlindTestApi } from '../api/blindTest';
 import { ApiClient, getActivePlayerId } from '../api/client';
-import type { AccuracyFigure, PatternsReport, PlayerProgressReport, ProfileInsightsRead, StrengthRead } from '../api/types';
+import type { AccuracyFigure, BlindTestResult, PatternsReport, PlayerProgressReport, ProfileInsightsRead, StrengthRead } from '../api/types';
 import { AppLink } from './AppLink';
+import { BlindTestAnswers, BlindTestResultPanel } from './BlindTestResult';
 import { errorNotice } from './ErrorNotice';
 import { HabitPanel } from './HabitPanel';
 import { Column } from './Layout';
@@ -95,28 +97,33 @@ interface ProgressReports {
   insights: ProfileInsightsRead | null;
   strength: StrengthRead | null;
   patterns: PatternsReport | null;
+  tests: BlindTestResult | null;
   errors: ReactNode[];
 }
 
 async function loadProgress(playerId: string): Promise<ProgressReports> {
-  const [insights, strength, patterns] = await Promise.allSettled([
-    ApiClient.getPlayerInsights(playerId), ApiClient.getPlayerStrength(playerId), ApiClient.getPlayerPatterns(playerId),
+  const [insights, strength, patterns, tests] = await Promise.allSettled([
+    ApiClient.getPlayerInsights(playerId), ApiClient.getPlayerStrength(playerId), ApiClient.getPlayerPatterns(playerId), BlindTestApi.result(),
   ]);
   const errors: ReactNode[] = [];
-  for (const [result, action] of [[insights, 'load your accuracy'], [strength, 'load your ratings'], [patterns, 'load your mistakes']] as const) {
+  for (const [result, action] of [[insights, 'load your accuracy'], [strength, 'load your ratings'], [patterns, 'load your mistakes'], [tests, 'load your test results']] as const) {
     if (result.status === 'rejected') errors.push(errorNotice(result.reason, action));
   }
   return { insights: insights.status === 'fulfilled' ? insights.value : null, strength: strength.status === 'fulfilled' ? strength.value : null,
-    patterns: patterns.status === 'fulfilled' ? patterns.value : null, errors };
+    patterns: patterns.status === 'fulfilled' ? patterns.value : null, tests: tests.status === 'fulfilled' ? tests.value : null, errors };
 }
 
-function hasFigures({ insights, strength, patterns }: ProgressReports): boolean {
-  return Boolean(strength?.puzzle_rated_count || strength?.bot_cohorts.length || patterns?.recurring_diagnoses.length ||
+function hasFigures({ insights, strength, patterns, tests }: ProgressReports): boolean {
+  return Boolean(tests || strength?.puzzle_rated_count || strength?.bot_cohorts.length || patterns?.recurring_diagnoses.length ||
     insights && (insights.overall.accuracy !== null || insights.time_pressure.share !== null ||
       ACCURACY_VIEWS.some(({ value }) => insights[value].some(figure => figure.accuracy !== null))));
 }
 
-export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => void } = {}) {
+export function ProfileScreen({ search = '', onNavigate }: { search?: string; onNavigate?: (path: string) => void } = {}) {
+  return new URLSearchParams(search).get('tests') === 'answers' ? <BlindTestAnswers onNavigate={onNavigate} /> : <YourProgress onNavigate={onNavigate} />;
+}
+
+function YourProgress({ onNavigate }: { onNavigate?: (path: string) => void }) {
   const playerId = getActivePlayerId();
   const [reports, setReports] = useState<ProgressReports | null>(null);
   const [request, setRequest] = useState(0);
@@ -127,7 +134,9 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
     return () => { cancelled = true; };
   }, [playerId, request]);
   useEffect(() => {
-    if (reports && window.location.hash === '#recurring-pattern') document.getElementById('recurring-pattern')?.scrollIntoView?.();
+    // The links to a part of this page, once that part is there.
+    const part = window.location.hash.slice(1);
+    if (reports && (part === 'recurring-pattern' || part === 'tests')) document.getElementById(part)?.scrollIntoView?.();
   }, [reports]);
   const empty = reports && !reports.errors.length && !hasFigures(reports);
   return <Column className="profile-screen" data-testid="profile-screen">
@@ -144,6 +153,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
       {reports.strength ? <BotResults strength={reports.strength} /> : null}
       {reports.patterns ? <PatternCard compact report={reports.patterns} onNavigate={onNavigate} /> : null}
       {reports.insights ? <AccuracyTable insights={reports.insights} /> : null}
+      {reports.tests ? <BlindTestResultPanel result={reports.tests} onNavigate={onNavigate} /> : null}
       <CountingRules />
       <details className="study-rules" onToggle={event => { if (event.currentTarget.open) setMore(true); }}>
         <summary>More progress</summary>

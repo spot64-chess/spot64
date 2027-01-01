@@ -582,7 +582,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   });
 
   it('paginates sparse owned mistake pages and links game and ply without hidden lessons', async () => {
-    const excluded = { no_review_schedule: 1, retired: 2, untrusted: 3, resting: 5, exhausted: 4 };
+    const excluded = { no_review_schedule: 1, retired: 2, untrusted: 3, resting: 0, exhausted: 4 };
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValueOnce({ items: [], excluded, offset: 0, limit: 20, has_more: true, skill_names: {} })
       .mockResolvedValueOnce({ items: [{ lesson_id: 'lesson-1', game_id: 'game-1', ply: 12, provisional: true, due: true, attempts_remaining: 2, diagnosis: 'threat_processing.missed_capture' }],
         excluded, offset: 20, limit: 20, has_more: false, skill_names: { 'threat_processing.missed_capture': 'Missed capture' } });
@@ -599,6 +599,16 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toContain('/games/game-1/analysis?ply=12');
     expect(screen.getByRole('button', { name: 'More mistakes' })).toBeDisabled();
   });
+  it('says when the missing mistakes only rest before the second test', async () => {
+    vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({ items: [], excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, resting: 2, exhausted: 0 },
+      offset: 0, limit: 20, has_more: false, skill_names: {} });
+    await mount(run({ state: 'solved' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Your mistakes' }));
+    expect(await screen.findByText(/2 lessons rest until your second test/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'See the resting ideas in Train' })).toHaveAttribute('href', '/training');
+    expect(screen.queryByText(/No mistakes to practise yet/)).not.toBeInTheDocument();
+  });
+
   it.each([1, 0, 2])('only offers a retry when a mistake has tries left (%i)', async count => {
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({ items: [{ lesson_id: 'lesson-1', game_id: 'game-1', ply: 12, provisional: false, due: true, attempts_remaining: count, diagnosis: 'threat_processing.missed_capture' }],
       excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, resting: 0, exhausted: 0 }, offset: 0, limit: 20, has_more: false,

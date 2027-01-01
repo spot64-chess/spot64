@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import App from './App';
+import { BlindTestApi } from './api/blindTest';
 import { ApiClient } from './api/client';
 import { FoundationsApi } from './api/foundations';
 import type { LessonSpec, PlaySessionRead, TrainingSessionRead, UnitRead } from './api/types';
@@ -472,6 +473,7 @@ describe('App', () => {
 
     const training = Promise.withResolvers<TrainingSessionRead>();
     vi.spyOn(ApiClient, 'getTrainingSession').mockReturnValue(training.promise);
+    vi.spyOn(BlindTestApi, 'state').mockResolvedValue({ offer: null, rest: null, test: null });
 
     render(<App />);
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Train' }));

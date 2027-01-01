@@ -38,7 +38,7 @@ An opened unit records:
 - `pack_id` and `unit_id`: the path and the unit.
 - `first_opened_at` and `last_opened_at`: when you first and last opened it. Nothing else about your reading is recorded.
 
-A unit names its idea and teaches it, so the coming [blind transfer test](evaluation/transfer-probes.md) counts that idea as trained from then on. Units opened before version 6 of the player archive were not recorded, and looking at the list of units doesn't count.
+A unit names its idea and teaches it, so the [blind transfer test](evaluation/transfer-probes.md) counts that idea as trained from then on. Units opened before version 6 of the player archive were not recorded, and looking at the list of units doesn't count.
 
 A checkpoint attempt records:
 

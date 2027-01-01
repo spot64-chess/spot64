@@ -4,8 +4,10 @@ import { errorNotice } from './ErrorNotice';
 import { Chess } from 'chess.js';
 
 import { ApiClient, getOrCreatePlayerId, LessonAttemptLimitError } from '../api/client';
-import type { LessonContext, LessonSpec, SafeOrBlunderChoice, TrainingMode, TrainingSessionRead, Visualization } from '../api/types';
+import { BlindTestApi } from '../api/blindTest';
+import type { BlindTestState, LessonContext, LessonSpec, SafeOrBlunderChoice, TrainingMode, TrainingSessionRead, Visualization } from '../api/types';
 import { AppLink } from './AppLink';
+import { BlindTest, RestingIdeas, testComesFirst } from './BlindTest';
 import { CoachBoard } from './CoachBoard';
 import { LessonTrustLabel } from './LessonTrustLabel';
 import { Mistake, useMistake } from './Mistake';
@@ -70,6 +72,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
   const [mode, setMode] = useState<TrainingMode>('review');
   const [hasGames, setHasGames] = useState(false);
   const [round, setRound] = useState(0);
+  const [test, setTest] = useState<BlindTestState | null>(null);
   const [moveChoices, setMoveChoices] = useState<Record<string, SafeOrBlunderChoice[]>>({});
   const [contexts, setContexts] = useState<Record<string, LessonContext>>({});
   const [wording, setWording] = useState<Pick<TrainingSessionRead, 'explanation_outcomes' | 'explanation_sentences'>>(NO_WORDING);
@@ -115,7 +118,8 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     let cancelled = false;
     void (async () => {
       try {
-        const session = await ApiClient.getTrainingSession(mode);
+        // A lesson trains its idea, so a test that comes first must be known before the lesson shows.
+        const [session, blindTest] = await Promise.all([ApiClient.getTrainingSession(mode), BlindTestApi.state()]);
         if (cancelled) return;
         if (mode === 'safe_or_blunder' && session.lessons.some(
           lesson => session.move_choices[lesson.lesson_id]?.length !== 2,
@@ -129,6 +133,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
           if (cancelled) return;
           setHasGames(Boolean(games?.items.length));
         }
+        setTest(blindTest);
         setSessionId(session.session_id);
         setSessionLessons(session.lessons);
         setMoveChoices(session.move_choices);
@@ -165,6 +170,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     setRound(value => value + 1);
     setLoading(true);
     setError(null);
+    setTest(null);
     setSessionId(null);
     setSessionLessons([]);
     setMoveChoices({});
@@ -176,26 +182,29 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     setSubmitting(false);
     resetLesson();
   };
+  const testFirst = test !== null && testComesFirst(test, sessionLessons.length > 0);
   const renderScreen = (content: React.ReactNode) => <Column className="daily-training-screen">
     <header className="training-heading">
       <h1 ref={heading} tabIndex={-1}>Train</h1>
       <AppLink className="btn btn--secondary" path="/library" onNavigate={onNavigate}>Library</AppLink>
     </header>
-    <SegmentedControl className="study-modes" label="Training mode" options={TRAINING_MODES} value={mode}
-      disabled={submitting} onChange={next => next === 'foundations' ? onNavigate(FOUNDATIONS_ROUTE) : loadSession(next)} />
+    {testFirst ? null : <SegmentedControl className="study-modes" label="Training mode" options={TRAINING_MODES} value={mode}
+      disabled={submitting} onChange={next => next === 'foundations' ? onNavigate(FOUNDATIONS_ROUTE) : loadSession(next)} />}
     {content}
   </Column>;
+  const resting = test?.rest?.agreed ? <RestingIdeas rest={test.rest} onEnded={() => loadSession(mode)} /> : null;
 
   if (loading) return renderScreen(<LoadingLine data-testid="loading-indicator">Loading your training…</LoadingLine>);
   if (error) return renderScreen(<div role="alert" data-testid="error-message">{error}</div>);
-  if (sessionLessons.length === 0) return renderScreen(<div className="study-empty" data-testid="no-eligible-lessons">
+  if (testFirst) return renderScreen(<BlindTest initial={test} onTrain={() => loadSession(mode)} onNavigate={onNavigate} />);
+  if (sessionLessons.length === 0) return renderScreen(<><div className="study-empty" data-testid="no-eligible-lessons">
     <p>{mode === 'safe_or_blunder' ? 'No safe-or-blunder drills yet.' : 'No lessons yet.'}</p>
     <Button variant="primary" onClick={() => onNavigate(hasGames ? '/games' : '/play')}>{hasGames ? 'Review a game' : 'Play a game'}</Button>
-  </div>);
-  if (currentIndex >= sessionLessons.length) return renderScreen(<div data-testid="session-complete" className="training-result">
+  </div>{resting}</>);
+  if (currentIndex >= sessionLessons.length) return renderScreen(<><div data-testid="session-complete" className="training-result">
     <p>{summary(Object.values(outcomes))}</p>
     <Button variant="primary" onClick={() => loadSession(mode)}>Practise again</Button>
-  </div>);
+  </div>{resting}</>);
 
   const drill = mode === 'safe_or_blunder';
   const hints = hintsByLevel(lesson.hints);
@@ -324,5 +333,6 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
         {revealGameMove && <> You played {gameMove(context)}.{' '}
           <AppLink className="study-link" path={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`} onNavigate={onNavigate}>Open the game</AppLink></>}</p>
     </Rules>}
+    {resting}
   </BoardWithPanel>);
 };
