@@ -7,6 +7,8 @@ from typing import Any
 import pytest
 
 from benchmarks.coach_blind_test.sheet import (
+    DECIDING,
+    MINIMUM,
     PASS_POSITIONAL,
     PASS_UNTRUE,
     REVISION,
@@ -16,6 +18,7 @@ from benchmarks.coach_blind_test.sheet import (
     Item,
     digest,
     gives_a_reason,
+    in_order,
     interval,
     item,
     page,
@@ -28,6 +31,7 @@ from benchmarks.coach_faults.count import FOLDER
 from benchmarks.coach_faults.stored import read
 from tests.unit.coach_mistakes import MISTAKES, explain, lesson_of
 
+BAD = {"true": "no", "reason": "no", "helps": "no"}
 PROTOCOL = Path(__file__).resolve().parents[2] / "docs/evaluation/coach-blind-test.md"
 
 
@@ -44,7 +48,32 @@ def items() -> list[Item]:
             left[found.group] -= 1
             chosen.append(found)
     assert not any(left.values())
-    return sorted(chosen, key=lambda found: found.id)
+    return in_order(chosen)
+
+
+def test_the_first_lessons_drawn_of_each_half_decide(items: list[Item]) -> None:
+    drawn = list(reversed(items))  # any order of drawing
+    shown = in_order(drawn)
+    for group, number in DECIDING.items():
+        first = [found for found in drawn if found.group == group][:number]
+        assert {f.id for f in first} == {f.id for f in shown[:MINIMUM] if f.group == group}
+    for part in (shown[:MINIMUM], shown[MINIMUM:]):
+        assert [found.id for found in part] == sorted(found.id for found in part)
+    assert len(shown) == sum(SAMPLE.values())
+
+
+def test_the_judge_can_stop_after_the_deciding_lessons(tmp_path: Path, items: list[Item]) -> None:
+    for answered in (MINIMUM, MINIMUM + 7, len(items)):
+        some = _answers(items[:answered])
+        saved = {number: answer.model_dump() for number, answer in some.items()}
+        read = read_answers(_file(tmp_path / f"{answered}.json", items, saved), items)
+        assert read == some
+        extra = [s for s in report(items, read) if s.startswith("Extra lessons")]
+        assert extra == (
+            []
+            if answered == MINIMUM
+            else [f"Extra lessons: {answered - MINIMUM}. They don't change the result."]
+        )
 
 
 def _answers(items: list[Item], **changes: str) -> dict[str, Answer]:
@@ -76,25 +105,32 @@ def test_a_good_move_is_no_mistake_to_judge() -> None:
 
 def test_the_limits_are_the_published_ones(items: list[Item]) -> None:
     text = PROTOCOL.read_text(encoding="utf-8")
-    assert f"**{PASS_POSITIONAL} of the {SAMPLE['positional']}**" in text
-    assert f"**{PASS_UNTRUE} of all {sum(SAMPLE.values())}**" in text
-    low, high = interval(PASS_POSITIONAL, SAMPLE["positional"])
+    assert f"**{PASS_POSITIONAL} of the {DECIDING['positional']}**" in text
+    assert f"**{PASS_UNTRUE} of the {MINIMUM}**" in text
+    assert f"{sum(SAMPLE.values())} real mistakes" in text
+    low, high = interval(PASS_POSITIONAL, DECIDING["positional"])
     assert f"from {low:.0%} to {high:.0%}" in text
 
 
 @pytest.mark.parametrize(
-    ("helpful", "untrue", "passed"), [(42, 2, True), (41, 0, False), (60, 3, False)]
+    ("helpful", "untrue", "passed"), [(21, 1, True), (20, 0, False), (30, 2, False)]
 )
 def test_the_result_follows_the_limits(
     items: list[Item], helpful: int, untrue: int, passed: bool
 ) -> None:
     answers = _answers(items)
-    positional = [found.id for found in items if found.group == "positional"]
-    material = [found.id for found in items if found.group == "material"]
+    deciding = items[:MINIMUM]
+    positional = [found.id for found in deciding if found.group == "positional"]
+    material = [found.id for found in deciding if found.group == "material"]
     for number in positional[helpful:]:
         answers[number] = answers[number].model_copy(update={"helps": "no"})
     for number, word in zip(material[:untrue], ["no", "can't tell", "no"], strict=False):
         answers[number] = answers[number].model_copy(update={"true": word})
+    # The result is the same without any extra lesson, and with every one of them wrong.
+    fewer = {found.id: answers[found.id] for found in deciding}
+    wrong = {found.id: answers[found.id].model_copy(update=BAD) for found in items[MINIMUM:]}
+    for told in (fewer, answers | wrong):
+        assert any(s.startswith("**Passed.**") for s in report(items, told)) is passed
     lines = report(items, answers)
     assert any(line.startswith("**Passed.**") for line in lines) is passed
 
@@ -109,7 +145,9 @@ def test_the_key_and_the_answers_belong_together(tmp_path: Path, items: list[Ite
 
     first = items[0].id
     for name, answers, problem in (
-        ("open", {k: v for k, v in good.items() if k != first}, "every lesson"),
+        ("open", {k: v for k, v in good.items() if k != first}, "first 60 lessons"),
+        ("few", dict(list(good.items())[: MINIMUM - 1]), "first 60 lessons"),
+        ("skipped", {k: v for k, v in good.items() if k != items[MINIMUM].id}, "in order"),
         ("word", good | {first: good[first] | {"true": "maybe"}}, "complete"),
         ("own", good | {first: good[first] | {"own": " "}}, "own"),
     ):
