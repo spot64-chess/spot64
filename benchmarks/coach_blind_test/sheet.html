@@ -84,7 +84,7 @@ function progress() {
   const open = needed(), bonus = answered() - SHEET.minimum;
   $('progress').textContent = open ? `${SHEET.minimum - open} of ${SHEET.minimum} answered` : bonus ? `All ${SHEET.minimum} and ${bonus} extra answered` : `All ${SHEET.minimum} answered`;
   $('enough').hidden = open > 0;
-  $('enough').textContent = bonus === extra ? "That was the last one. Thank you! Save your answers now." : "You have done every lesson that decides the result. Thank you! Save your answers now, or go on for as long as you like and save again. An extra lesson that you haven't finished is left out.";
+  $('enough').textContent = bonus === extra ? "That was the last one. Thank you! Save your answers now." : "You have done every lesson that decides the result. Thank you! Save your answers now, or go on for as long as you like and save again. If you have opened an extra lesson, please rate it first. Otherwise the file says that one was left unrated.";
   $('next').disabled = !mayGoOn();
 }
 function keep() {
@@ -152,8 +152,9 @@ $('open').onclick = openOne;
 $('save').onclick = () => {
   if (needed()) { openOne(); $('progress').textContent += '. The first open one is shown.'; return; }
   const saved = Object.fromEntries(SHEET.cards.filter(c => done(c.id)).map(c => { const { shown: _, ...rest } = answers[c.id]; return [c.id, rest]; }));
+  const unrated = SHEET.cards.filter(c => answers[c.id]?.shown && !done(c.id)).length;
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([JSON.stringify({ protocol: SHEET.protocol, sample: SHEET.sample, answers: saved }, null, 1)], { type: 'application/json' }));
+  link.href = URL.createObjectURL(new Blob([JSON.stringify({ protocol: SHEET.protocol, sample: SHEET.sample, answers: saved, unrated }, null, 1)], { type: 'application/json' }));
   link.download = 'coach-blind-test-answers.json'; link.click();
 };
 draw();

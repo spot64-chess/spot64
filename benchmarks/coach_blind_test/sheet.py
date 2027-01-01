@@ -34,7 +34,7 @@ from spot64.explanations.motifs.telling import Sentence, tell
 from spot64.providers.engine.config import EngineConfig
 from spot64.providers.stockfish.pool import EnginePool
 
-REVISION = "coach-blind-test-3"
+REVISION = "coach-blind-test-4"
 SAMPLE = {"positional": 60, "material": 60}
 DECIDING = {"positional": 30, "material": 30}  # come first, and only they decide
 MINIMUM = sum(DECIDING.values())  # the judge can stop after these; the rest are extra
@@ -235,9 +235,12 @@ class Answers(BaseModel):
     protocol: str
     sample: str
     answers: dict[str, Answer]
+    # Extra lessons that the judge opened and didn't rate. They come one after the other, so the
+    # next one is the only one that can be open.
+    unrated: Literal[0, 1]
 
 
-def read_answers(path: Path, items: Sequence[Item]) -> dict[str, Answer]:
+def read_answers(path: Path, items: Sequence[Item]) -> Answers:
     try:
         saved = Answers.model_validate_json(path.read_bytes())
     except ValidationError as error:
@@ -250,9 +253,11 @@ def read_answers(path: Path, items: Sequence[Item]) -> dict[str, Answer]:
         raise AnswerError(
             f"{path}: does not answer the first {MINIMUM} lessons, and then the extra ones in order"
         )
+    if answered + saved.unrated > len(items):
+        raise AnswerError(f"{path}: has an unrated lesson, but every lesson is answered")
     if any(not answer.own.strip() for answer in saved.answers.values()):
         raise AnswerError(f"{path}: a lesson has no reason of the judge's own")
-    return saved.answers
+    return saved
 
 
 def interval(count: int, total: int) -> tuple[float, float]:
@@ -293,8 +298,9 @@ def _table(items: Sequence[Item], answers: Mapping[str, Answer]) -> list[str]:
     return [*rows, "", untrue]
 
 
-def report(items: Sequence[Item], answers: Mapping[str, Answer]) -> list[str]:
+def report(items: Sequence[Item], saved: Answers) -> list[str]:
     """The result of the deciding lessons, and then the extra ones, which don't change it."""
+    answers = saved.answers
     deciding, extra = items[:MINIMUM], [i for i in items[MINIMUM:] if i.id in answers]
     good = sum(_all_three(answers[i.id]) for i in deciding if i.group == "positional")
     untrue = sum(answers[i.id].true != "yes" for i in deciding)
@@ -306,9 +312,14 @@ def report(items: Sequence[Item], answers: Mapping[str, Answer]) -> list[str]:
         f"of the {DECIDING['positional']} positional lessons, and at most {PASS_UNTRUE} of all "
         f"{MINIMUM} false or undecided.",
     ]
+    if extra or saved.unrated:
+        lines += [
+            "",
+            f"Extra lessons: {len(extra)}. They don't change the result. "
+            f"Opened and not rated: {saved.unrated}.",
+        ]
     if extra:
-        lines += ["", f"Extra lessons: {len(extra)}. They don't change the result.", ""]
-        lines += _table(extra, answers)
+        lines += ["", *_table(extra, answers)]
     return lines
 
 
