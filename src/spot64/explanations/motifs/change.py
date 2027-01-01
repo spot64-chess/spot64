@@ -27,6 +27,7 @@ VALUES = {
 }
 SLIDERS = (chess.QUEEN, chess.ROOK, chess.BISHOP)
 LATER = 6  # half-moves of a line in which a move counts as played later
+TEMPTING = 2  # pawns that a good move seems to lose
 OPENS = 3  # squares that a queen, rook or bishop gains when a line opens for it
 
 
@@ -103,15 +104,63 @@ def _capture(board: chess.Board, start: chess.Square, end: chess.Square) -> ches
 
 
 def forked(board: chess.Board, move: chess.Move) -> tuple[Standing, ...]:
-    """The two or more pieces that the moved piece attacks at once; a pawn doesn't count."""
+    """The two or more pieces that the moved piece attacks at once; a pawn doesn't count.
+
+    A piece that can be taken or traded there attacks nothing for long.
+    """
     if move.promotion:
         return ()
+    there = after(board, (move,))
+    if any(
+        static_exchange(there, capture) >= 0
+        for capture in there.generate_legal_captures(to_mask=chess.BB_SQUARES[move.to_square])
+    ):
+        return ()
     targets = [
-        piece
-        for piece in attacked(after(board, (move,)), move.to_square, king=True)
-        if piece[0] != chess.PAWN
+        piece for piece in attacked(there, move.to_square, king=True) if piece[0] != chess.PAWN
     ]
+    targets += _left_alone(there, move.to_square, targets)
     return tuple(targets[:3]) if len(targets) > 1 else ()
+
+
+def _left_alone(
+    board: chess.Board, square: chess.Square, targets: Sequence[Standing]
+) -> list[Standing]:
+    """Pieces that the one on `square` can take as soon as an attacked guard moves away."""
+    side = board.color_at(square)
+    assert side is not None
+    without = to_move(board, side)
+    for kind, start in targets:
+        if kind != chess.KING:
+            without.remove_piece_at(start)
+    return [
+        standing(board, target)
+        for target in board.attacks(square) & board.occupied_co[not side]
+        if board.piece_type_at(target) not in (chess.PAWN, chess.KING)
+        and standing(board, target) not in targets
+        and wins(without, _capture(without, square, target))
+    ]
+
+
+def free_squares(board: chess.Board, square: chess.Square) -> tuple[chess.Move, ...]:
+    """The moves that take the piece on `square` out of danger."""
+    side = board.color_at(square)
+    assert side is not None
+    return tuple(
+        move
+        for move in to_move(board, side).generate_legal_moves(chess.BB_SQUARES[square])
+        if static_exchange(board, move) >= 0
+    )
+
+
+def trapped(board: chess.Board, square: chess.Square) -> bool:
+    """Whether the piece can be taken with a gain and has no safe square to go to."""
+    side = board.color_at(square)
+    assert side is not None
+    foe = to_move(board, not side)
+    return any(
+        wins(foe, move) for move in foe.generate_legal_captures(to_mask=chess.BB_SQUARES[square])
+    ) and not free_squares(board, square)
 
 
 def still_works(
@@ -155,11 +204,13 @@ def lost_guard(
     good: Sequence[chess.Move],
     line: Sequence[chess.Move],
     threat: Threat | None,
+    replays: Sequence[Sequence[chess.Move]] = (),
 ) -> Undone | None:
     """A square that the moved piece guarded, on which the opponent now does something.
 
     `line` starts with the played move and ends where it shows what the move costs. The reply can
     use the square itself. What the opponent takes there later has to be all that the line loses.
+    `replays` are the lines after each good move and the same reply.
     """
     piece = standing(root, played.from_square)
     if piece[0] == chess.KING or len(line) < 2:
@@ -180,8 +231,13 @@ def lost_guard(
             continue
         if _guards(now, played.to_square, square) or wins(before, move):
             continue
-        if move == line[1] and _enters(root, now, move, played):
-            if all(_keeps(root, other, piece[1], move, board) for other in good):
+        if move == line[1] and not now.is_capture(move) and static_exchange(now, move) >= 0:
+            # The same reply after a good move runs into the piece that still guards the square.
+            hits = attacked(there, square)
+            useful = threat is not None or any(target[0] != chess.PAWN for target in hits)
+            if replays and all(
+                _catches(root, found, piece[1], square, useful=useful) for found in replays
+            ):
                 return Undone("guard", piece, square, shown)
             continue
         if not _guard_mattered(root, board, move, piece[1]):
@@ -201,17 +257,21 @@ def lost_guard(
     return None
 
 
-def _enters(root: chess.Board, now: chess.Board, move: chess.Move, played: chess.Move) -> bool:
-    """Whether a piece goes to a square that it can use only since the played move, and attacks
-    something from there."""
-    if now.is_capture(move):
-        return False
-    with_guard = to_move(_put_back(root, now, played.from_square), now.turn)
-    return (
-        static_exchange(now, move) >= 0
-        and with_guard.is_legal(move)
-        and static_exchange(with_guard, move) < 0
-        and any(piece[0] != chess.PAWN for piece in attacked(after(now, (move,)), move.to_square))
+def _catches(
+    root: chess.Board,
+    replay: Sequence[chess.Move],
+    start: chess.Square,
+    square: chess.Square,
+    *,
+    useful: bool,
+) -> bool:
+    """Whether the piece on `start` wins what the reply brings to `square`.
+
+    An even trade counts too, if the reply is `useful` otherwise and the line makes that trade.
+    """
+    there, capture = after(root, replay[:2]), chess.Move(start, square)
+    return wins(there, capture) or (
+        useful and replay[2:3] == (capture,) and there.is_capture(capture)
     )
 
 
@@ -233,7 +293,7 @@ def _guard_mattered(
     with_guard = _put_back(root, board, start)
     if not with_guard.is_legal(move):
         return True
-    return static_exchange(with_guard, move) < max(1, static_exchange(board, move))
+    return static_exchange(with_guard, move) < 1
 
 
 def _keeps(
@@ -454,3 +514,35 @@ def escapes(
     if any(move.to_square != square or static_exchange(root, move) < 0 for move in good):
         return None
     return standing(root, square)
+
+
+def looks_like_blunder(root: chess.Board, move: chess.Move) -> chess.Move | None:
+    """The capture with which the opponent seems to win more than the move took."""
+    taken = root.piece_type_at(move.to_square)
+    earned = VALUES[taken] if taken else 0
+    there = after(root, (move,))
+    captures = [(static_exchange(there, reply), reply) for reply in there.generate_legal_captures()]
+    if not captures:
+        return None
+    lost, reply = max(captures, key=lambda found: (found[0], found[1].uci()))
+    return reply if lost - earned >= TEMPTING else None
+
+
+def goes_back(line: Sequence[chess.Move]) -> bool:
+    """Whether the moved piece returns to where it came from with the player's next move."""
+    return line[2:3] == (chess.Move(line[0].to_square, line[0].from_square),)
+
+
+def detour(root: chess.Board, line: Sequence[chess.Move], best: chess.Move) -> int:
+    """How many moves the piece of the played move takes to the square that the best move reaches
+    with the same piece in one. Zero if it doesn't get there."""
+    if line[0].from_square != best.from_square or root.is_capture(best):
+        return 0
+    stands = best.from_square
+    moves = 0
+    for move in line[:LATER:2]:
+        if move.from_square == stands:
+            stands, moves = move.to_square, moves + 1
+            if stands == best.to_square:
+                return moves
+    return 0
