@@ -342,6 +342,11 @@ def test_a_better_move_that_looks_like_a_blunder_is_defended() -> None:
         )
         now = after(there, (capture,))
         assert f"Then you can {move_words(now, answer, lesson.root.turn)}." in asked.answer
+        if "has no safe square then" in asked.answer:
+            # It is attacked too. A piece that only can't move is in no danger.
+            then = after(now, (answer,))
+            then.turn = lesson.root.turn
+            assert _wins(then, capture.to_square), entry["site"]
         ahead = "you are better" in asked.answer or "you are winning" in asked.answer
         assert not ahead or line.win > 0.5, entry["site"]
     assert seen >= 5

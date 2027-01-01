@@ -440,7 +440,7 @@ class _Teller:
             "answer": move_words(now, answer, self.you),
         }
         if then.piece_at(capture.to_square) and then.color_at(capture.to_square) != self.you:
-            if not free_squares(then, capture.to_square):
+            if trapped(then, capture.to_square):
                 words["caught"] = at(capturer[0], capture.to_square)
         stands = _stands(line.win)
         if stands:
