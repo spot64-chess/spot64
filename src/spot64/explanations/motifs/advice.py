@@ -1,7 +1,8 @@
 """What a lesson adds to its reason, read from the board without an engine.
 
 - the idea behind the played move, so the player knows that the coach saw it;
-- what the better move does about the reason;
+- what the better move does about the reason. The opponent makes the same reply after it, and
+  whatever stops that reply from working is the better move's job;
 - the question a beginner asks next, and its answer;
 - one habit for the next game. A reason always has the same habit, because repeating it helps.
 """
@@ -17,20 +18,35 @@ from spot64.explanations.motifs.change import (
     VALUES,
     Standing,
     attacked,
+    detour,
+    forked,
+    free_squares,
+    reply_hits,
     standing,
     to_move,
+    trapped,
     wins,
 )
-from spot64.explanations.motifs.lesson import Lesson
-from spot64.explanations.motifs.lines import after
-from spot64.explanations.motifs.plain import at
+from spot64.explanations.motifs.lesson import MATES, Lesson, aimed_at, falls
+from spot64.explanations.motifs.lines import MATE, Line, after
+from spot64.explanations.motifs.plain import at, move_words
 
 MINORS = (chess.KNIGHT, chess.BISHOP)
 HOME = {chess.WHITE: chess.BB_RANK_1, chess.BLACK: chess.BB_RANK_8}
 
 
-# Reasons about something that the better move can stop.
-STOPS = ("left", "answer", "material", "piece")
+# Reasons about something that the opponent does, so the better move has to stop it.
+ALLOWS = (
+    "mate threat",
+    "left",
+    "exposed",
+    "check",
+    "undone",
+    "took",
+    "into",
+    "answer",
+    "trade",
+)
 
 
 @dataclass(frozen=True)
@@ -42,12 +58,30 @@ class Job:
     squares: tuple[chess.Square, ...] = ()
 
 
+def allows(lesson: Lesson) -> bool:
+    """Whether the reason is something that the played move lets the opponent do."""
+    if lesson.undone and lesson.why == "undone" and lesson.undone.what == "lines":
+        return False  # that is about the player's own lines
+    return (
+        lesson.why in ALLOWS
+        or (lesson.why == "material" and lesson.kind == "tactical")
+        or (lesson.why == "piece" and reply_hits(lesson.root, lesson.played_line))
+    )
+
+
 def idea(lesson: Lesson) -> tuple[str, Standing] | None:
-    """The piece that the played move attacked, itself or by opening a line for another piece."""
+    """What the played move threatened: mate, or a piece that it attacks itself or through a line
+    that it opens."""
     root, played = lesson.root, lesson.played
     if root.is_capture(played) or root.gives_check(played):
         return None
     now = after(root, (played,))
+    passed = to_move(now, root.turn)
+    if not now.is_check():
+        for move in passed.generate_legal_moves():
+            if after(passed, (move,)).is_checkmate():
+                if not (root.is_legal(move) and after(root, (move,)).is_checkmate()):
+                    return "mate", (chess.KING, move.to_square)
     for target in attacked(now, played.to_square):
         if target[0] != chess.PAWN and target[1] not in root.attacks(played.from_square):
             return "attacked", target
@@ -62,12 +96,45 @@ def idea(lesson: Lesson) -> tuple[str, Standing] | None:
 
 def job(lesson: Lesson, move: chess.Move) -> Job | None:
     """What a good move does about the reason, or else what it does for the player's pieces."""
-    root = lesson.root
-    if lesson.kind == "fine" or lesson.why == "mate":
-        return None  # next to a mate, nothing else counts
-    if root.is_castling(move):
-        return None if root.is_castling(lesson.played) else Job("castles", {})
-    return _keeps(lesson, move) or _stops(lesson, move) or _gains(lesson, move)
+    if lesson.kind == "fine":
+        return None
+    if lesson.why == "mate":
+        return _saves(lesson, move) if lesson.kind == "tactical" else None
+    if not allows(lesson):
+        return _hits(lesson, move) or _helps(lesson, move)
+    return (
+        _keeps(lesson, move)
+        or _stops(lesson, move)
+        or _makes_room(lesson, move)
+        or _punishes(lesson, move)
+        or _fewer(lesson, move)
+        or _direct(lesson, move)
+        or _hits(lesson, move)
+        or _stays_safe(lesson, move)
+        or (_helps(lesson, move) if _is_gone(lesson) else None)
+    )
+
+
+def _is_gone(lesson: Lesson) -> bool:
+    """Whether the reply takes the moved piece. Then any other move stops that, and what the better
+    move does is something else."""
+    return lesson.played_line[1].to_square == lesson.played.to_square
+
+
+def _saves(lesson: Lesson, move: chess.Move) -> Job:
+    """What stops a mate: two pieces attacked at once, or simply that there is none."""
+    if MATE + lesson.score_played > MATES and not lesson.root.gives_check(move):
+        there = after(lesson.root, (move,))
+        targets = [p for p in attacked(there, move.to_square) if p[0] != chess.PAWN]
+        if len(targets) > 1:
+            both = f"the {at(*targets[0])} and the {at(*targets[1])}"
+            return Job("attacks both", {"targets": both}, (targets[0][1], targets[1][1]))
+    return Job("no mate", {})
+
+
+def _replay(lesson: Lesson, move: chess.Move) -> tuple[chess.Move, ...]:
+    """The line after this move and the same reply, if the reply is still possible."""
+    return next((line for line in lesson.replays if line[0] == move), ())
 
 
 def _keeps(lesson: Lesson, move: chess.Move) -> Job | None:
@@ -79,71 +146,57 @@ def _keeps(lesson: Lesson, move: chess.Move) -> Job | None:
     if undone.what in ("line", "king"):
         return Job("still blocks", {"keeper": at(*undone.piece)})
     kind = lesson.root.piece_type_at(undone.about)
+    yours = kind is not None and lesson.root.color_at(undone.about) == lesson.root.turn
     square = chess.square_name(undone.about)
-    guarded = square if kind is None else f"your {at(kind, undone.about)}"
+    guarded = f"your {at(kind, undone.about)}" if kind and yours else square
     if move.from_square == start:
         return Job("guards", {"guarded": guarded})
     return Job("still guards", {"guarded": guarded, "keeper": at(*undone.piece)})
 
 
-def falls(lesson: Lesson) -> chess.Square | None:
-    """Where the first piece that the played line loses stands after the played move."""
-    board = after(lesson.root, (lesson.played,))
-    stood: dict[chess.Square, chess.Square] = {}
-    for move in lesson.lost[1:]:
-        if board.turn == lesson.root.turn:
-            stood[move.to_square] = stood.pop(move.from_square, move.from_square)
-        elif board.is_capture(move) and not board.is_en_passant(move):
-            return stood.get(move.to_square, move.to_square)
-        board.push(move)
-    return None
-
-
-def aimed_at(lesson: Lesson) -> chess.Square | None:
-    """The first piece that the played line loses, if the reply is what puts it in danger."""
-    first = falls(lesson)
-    if first is None or len(lesson.played_line) < 2:
-        return None
-    before, reply = after(lesson.root, lesson.played_line[:1]), lesson.played_line[1]
-    there = after(before, (reply,))
-    if first == reply.to_square:
-        return first
-    foe = to_move(there, not lesson.root.turn)
-    for start in there.attackers(not lesson.root.turn, first):
-        stood = reply.from_square if start == reply.to_square else start
-        if first not in before.attacks(stood) and wins(foe, chess.Move(start, first)):
-            return first
-    return None
-
-
-def _target(lesson: Lesson) -> Standing | None:
-    """The player's piece that the reason is about, if it stands there before the move too."""
+def target_of(lesson: Lesson) -> Standing | None:
+    """The player's piece that the reason is about, where it stands after the played move."""
+    if lesson.why in ("exposed", "check"):
+        return lesson.exposed if lesson.why == "exposed" else lesson.blocked
     threat = {"left": lesson.left, "answer": lesson.answer}.get(lesson.why or "")
-    target = threat.target if threat else None
-    if lesson.why == "material":
-        square = falls(lesson)
-        if square is not None and square != lesson.played.to_square:
-            target = standing(after(lesson.root, (lesson.played,)), square)
+    if threat:
+        return threat.target
+    if lesson.why == "material" and lesson.kind == "tactical":
+        square = aimed_at(lesson.root, lesson.lost)
+        if square is None:
+            square = falls(lesson.root, lesson.lost)
+        if square is not None:
+            return standing(after(lesson.root, (lesson.played,)), square)
+    return None
+
+
+def _before(lesson: Lesson, target: Standing | None) -> Standing | None:
+    """The same piece before the played move, if it stood there already."""
     if target is None or lesson.root.color_at(target[1]) != lesson.root.turn:
         return None
-    return target
+    return target if lesson.root.piece_type_at(target[1]) == target[0] else None
 
 
 def _stops(lesson: Lesson, move: chess.Move) -> Job | None:
     """The move takes away what the opponent wanted to do."""
-    if len(lesson.played_line) < 2 or lesson.why not in STOPS:
-        return None
-    if lesson.kind == "missed tactic" and lesson.why == "material":
+    if len(lesson.played_line) < 2:
         return None
     root, reply = lesson.root, lesson.played_line[1]
     there = after(root, (move,))
-    if lesson.why == "piece":
-        return _no_check(lesson, there, reply)
-    danger = lesson.left if lesson.why == "left" else None
-    if danger and move.to_square == danger.move.from_square:
-        gone = at(danger.piece, move.to_square)
-        return Job("removes", {"gone": gone})
-    target = _target(lesson)
+    attackers = [reply.from_square]
+    if lesson.left and lesson.why == "left":
+        attackers.append(lesson.left.move.from_square)
+    if lesson.answer and lesson.why in ("answer", "mate threat", "exposed"):
+        attackers.append(lesson.answer.move.from_square)
+    if move.to_square in attackers and root.is_capture(move):
+        return Job("removes", {"gone": at(*standing(root, move.to_square))})
+    if there.is_check() and not there.is_legal(reply) and not root.gives_check(lesson.played):
+        return Job("gives no time", {})
+    if lesson.why == "piece" and there.is_legal(reply) and not there.gives_check(reply):
+        if after(root, (lesson.played,)).gives_check(reply):
+            kind = standing(there, reply.from_square)[0]
+            return Job("no check", {"piece": at(kind, reply.to_square)})
+    target = _before(lesson, target_of(lesson))
     if target and move.from_square == target[1]:
         safe = not any(
             wins(there, capture)
@@ -152,12 +205,16 @@ def _stops(lesson: Lesson, move: chess.Move) -> Job | None:
         return Job("moves away", {}) if safe and not root.is_capture(move) else None
     if found := _blocks(lesson, move, reply, target):
         return found
-    line = _line_of(lesson, move)
+    line = line_of(lesson, move)
     if len(line) > 1 and line[1].to_square == move.to_square:
         return None  # it is taken at once, so it guards nothing
     if target and target[1] in there.attacks(move.to_square):
-        if target[1] not in root.attacks(move.from_square):
+        if target[1] not in root.attacks(move.from_square) and not _also_guards(lesson, target[1]):
             return Job("now guards", {"guarded": f"your {at(*target)}"})
+    if lost := _lost_next(lesson):
+        if lost[1] in there.attacks(move.to_square) and move.from_square != lost[1]:
+            if lost[1] not in root.attacks(move.from_square):
+                return Job("now guards", {"guarded": f"your {at(*lost)}"})
     if lesson.why != "left" and reply.to_square in there.attacks(move.to_square):
         foe = to_move(there, not root.turn)
         if foe.is_legal(reply) and static_exchange(foe, reply) < 0:
@@ -166,14 +223,19 @@ def _stops(lesson: Lesson, move: chess.Move) -> Job | None:
     return None
 
 
-def _no_check(lesson: Lesson, there: chess.Board, reply: chess.Move) -> Job | None:
-    """The same reply gave check after the played move and gives none now."""
-    if not after(lesson.root, (lesson.played,)).gives_check(reply):
+def _also_guards(lesson: Lesson, square: chess.Square) -> bool:
+    """Whether the played move guards this square too, so it can't be the difference."""
+    played = lesson.played
+    return square in after(lesson.root, (played,)).attacks(played.to_square)
+
+
+def _lost_next(lesson: Lesson) -> Standing | None:
+    """What the opponent takes after chasing a piece away."""
+    line = lesson.played_line
+    if lesson.why != "answer" or len(line) < 4 or not wins(after(lesson.root, line[:3]), line[3]):
         return None
-    if not there.is_legal(reply) or there.gives_check(reply):
-        return None
-    piece = at(standing(there, reply.from_square)[0], reply.to_square)
-    return Job("no check", {"piece": piece})
+    piece = standing(after(lesson.root, line[:3]), line[3].to_square)
+    return _before(lesson, piece)
 
 
 def _blocks(
@@ -182,13 +244,14 @@ def _blocks(
     """The moved piece stands in the way of the reply or of the capture that it prepares."""
     root = lesson.root
     paths = [reply]
-    if lesson.answer and lesson.why == "answer":
+    if lesson.answer and lesson.why in ("answer", "mate threat", "exposed"):
         paths.append(lesson.answer.move)
     if target:
+        now = after(root, lesson.played_line[:2])
         paths += (
             chess.Move(start, target[1])
-            for start in root.attackers(not root.turn, target[1])
-            if root.piece_type_at(start) in SLIDERS
+            for start in now.attackers(not root.turn, target[1])
+            if now.piece_type_at(start) in SLIDERS
         )
     for path in paths:
         between = chess.SquareSet(chess.between(path.from_square, path.to_square))
@@ -206,35 +269,136 @@ def _blocks(
     return None
 
 
-def _gains(lesson: Lesson, move: chess.Move) -> Job | None:
-    """What the move does for the player's own plans."""
-    root, line = lesson.root, _line_of(lesson, move)
+def _makes_room(lesson: Lesson, move: chess.Move) -> Job | None:
+    """After the same reply, the attacked piece has a safe square that it lacks otherwise."""
+    replay, target = _replay(lesson, move), _before(lesson, target_of(lesson))
+    if len(replay) < 3 or target is None or move.from_square == target[1]:
+        return None
+    if not trapped(after(lesson.root, lesson.played_line[:2]), target[1]):
+        return None
+    there = after(lesson.root, replay[:2])
+    if there.piece_type_at(target[1]) != target[0] or replay[2] not in free_squares(
+        there, target[1]
+    ):
+        return None
+    facts = {"piece": at(*target), "square": chess.square_name(replay[2].to_square)}
+    return Job("makes room", facts, (replay[2].to_square,))
+
+
+def _punishes(lesson: Lesson, move: chess.Move) -> Job | None:
+    """After the same reply the player wins something that the played move doesn't win."""
+    replay = _replay(lesson, move)
+    if len(replay) < 3:
+        return None
+    there, played = after(lesson.root, replay[:2]), after(lesson.root, lesson.played_line[:2])
+    capture = replay[2]
+    if not wins(there, capture) or wins(played, capture):
+        return None
+    return Job("punishes", {"capture": move_words(there, capture, lesson.root.turn)})
+
+
+def _fewer(lesson: Lesson, move: chess.Move) -> Job | None:
+    """The reply attacks two pieces after the played move, and one or none after this one."""
+    replay = _replay(lesson, move)
+    if not replay:
+        return None
+    square = replay[1].to_square
+    both = forked(after(lesson.root, lesson.played_line[:1]), replay[1])
+    there = after(lesson.root, replay[:2])
+    left = attacked(there, square, king=True)
+    if len(both) < 2 or len(left) > 1:
+        return None
+    piece = at(*standing(there, square))
+    if len(there.attacks(square) & there.occupied_co[lesson.root.turn]) != len(left):
+        return None  # it attacks something else there too
+    if not left:
+        return Job("attacks nothing", {"piece": piece})
+    name = "king" if left[0][0] == chess.KING else at(*left[0])
+    return Job("attacks only", {"piece": piece, "target": f"your {name}"})
+
+
+def _direct(lesson: Lesson, move: chess.Move) -> Job | None:
+    """The chased piece reaches the same square without the detour."""
+    moves = detour(lesson.root, lesson.played_line, move) if lesson.why == "answer" else 0
+    if moves < 2:
+        return None
+    piece = lesson.root.piece_type_at(move.from_square)
+    assert piece is not None
+    return Job("direct", {"piece": chess.piece_name(piece)})
+
+
+def _stays_safe(lesson: Lesson, move: chess.Move) -> Job | None:
+    """The reply attacks the piece on its new square, and doesn't where it stood."""
+    start = lesson.played.from_square
+    if lesson.why in ("into", "took"):
+        there = after(lesson.root, (move,))  # the reply was the capture of this piece
+    else:
+        replay, target = _replay(lesson, move), target_of(lesson)
+        if not replay or target is None or target[1] != lesson.played.to_square:
+            return None
+        there = after(lesson.root, replay[:2])
+    if move.from_square == start or there.color_at(start) != lesson.root.turn:
+        return None
+    foe = to_move(there, not lesson.root.turn)
+    if any(wins(foe, m) for m in foe.generate_legal_captures(to_mask=chess.BB_SQUARES[start])):
+        return None
+    return Job("stays safe", {"piece": at(*standing(lesson.root, start))})
+
+
+def _hits(lesson: Lesson, move: chess.Move) -> Job | None:
+    """What the move attacks or takes."""
+    root, line = lesson.root, line_of(lesson, move)
     there = after(root, (move,))
-    targets = attacked(there, move.to_square)
     taken = len(line) > 1 and line[1].to_square == move.to_square
-    if targets and targets[0][0] != chess.PAWN and not taken:
-        target = targets[0]
+    targets = [] if taken else [p for p in attacked(there, move.to_square) if p[0] != chess.PAWN]
+    if len(targets) > 1:
+        both = f"the {at(*targets[0])} and the {at(*targets[1])}"
+        return Job("attacks both", {"targets": both}, (targets[0][1], targets[1][1]))
+    if targets:
+        prey = targets[0]
         leaves = (
             len(line) > 1
-            and line[1].from_square == target[1]
+            and line[1].from_square == prey[1]
             and not there.is_capture(line[1])
             and not there.gives_check(line[1])
         )
         key = "attacks and gains time" if leaves else "attacks"
-        return Job(key, {"target": f"the {at(*target)}"}, (target[1],))
+        if key == "attacks" and lesson.why in ("left", "exposed"):
+            return None  # that doesn't help the piece in danger
+        return Job(key, {"target": f"the {at(*prey)}"}, (prey[1],))
     kind = root.piece_type_at(move.from_square)
-    if taken and root.is_capture(move) and not root.is_en_passant(move):
+    if root.is_capture(move) and not root.is_en_passant(move):
         assert kind is not None
         other = standing(root, move.to_square)
-        if VALUES[kind] == VALUES[other[0]]:
+        target = target_of(lesson) if allows(lesson) else None
+        enough = target is None or VALUES[other[0]] >= VALUES[target[0]]
+        if root.is_capture(lesson.played) and lesson.played.to_square == move.to_square:
+            return None  # the played move takes it too
+        if wins(root, move) and tempting(lesson, move) is None and enough:
+            return Job("wins it", {"prize": chess.piece_name(other[0])})
+        if allows(lesson) and not _is_gone(lesson):
+            return None
+        if taken and VALUES[kind] == VALUES[other[0]]:
             return Job("trades", {"yours": chess.piece_name(kind), "theirs": at(*other)})
-    home = chess.BB_SQUARES[move.from_square] & HOME[root.turn]
-    if lesson.why == "left":
+    return None
+
+
+def _helps(lesson: Lesson, move: chess.Move) -> Job | None:
+    """What the move does for the player's other pieces, and the played one doesn't."""
+    root = lesson.root
+    there, kind = after(root, (move,)), root.piece_type_at(move.from_square)
+    if root.is_castling(move):
+        return None if root.is_castling(lesson.played) else Job("castles", {})
+    if lesson.why in ("left", "exposed"):
         return None  # the piece in danger comes first
-    if kind in MINORS and home and not root.is_capture(move):
-        return Job("develops", {})
+    home = HOME[root.turn]
+    if lesson.why in ("took", "into") and kind in MINORS and not root.is_capture(move):
+        if chess.BB_SQUARES[move.from_square] & home and not (
+            chess.BB_SQUARES[lesson.played.from_square] & home
+        ):
+            return Job("develops", {})
     if kind == chess.PAWN:
-        for square in chess.SquareSet(root.occupied_co[root.turn] & HOME[root.turn]):
+        for square in chess.SquareSet(root.occupied_co[root.turn] & home):
             if root.piece_type_at(square) != chess.BISHOP:
                 continue
             if not root.attacks(square) & ~root.occupied_co[root.turn]:
@@ -243,17 +407,22 @@ def _gains(lesson: Lesson, move: chess.Move) -> Job | None:
     return None
 
 
-def _line_of(lesson: Lesson, move: chess.Move) -> tuple[chess.Move, ...]:
+def line_of(lesson: Lesson, move: chess.Move) -> tuple[chess.Move, ...]:
     lines = (lesson.best_line, *lesson.others)
     return next((line for line in lines if line[0] == move), (move,))
 
 
+def tempting(lesson: Lesson, move: chess.Move) -> Line | None:
+    """The line after the capture that makes this move look like a blunder."""
+    return next((line for line in lesson.tempting if line.moves[0] == move), None)
+
+
 def question(lesson: Lesson) -> tuple[str, dict[str, str]] | None:
-    """What a beginner asks next, if the board has the answer."""
-    if len(lesson.played_line) < 2 or lesson.why in (None, "threat", "motif", "mate", "piece"):
+    """What a beginner asks next about the opponent's reply, if the board has the answer."""
+    if len(lesson.played_line) < 2 or not (allows(lesson) or lesson.why == "escaped"):
         return None
     root, reply = lesson.root, lesson.played_line[1]
-    if lesson.kind == "missed tactic" or (lesson.undone and lesson.undone.what == "lines"):
+    if lesson.undone and lesson.why == "undone" and lesson.undone.what == "lines":
         return None
     now, there = after(root, (lesson.played,)), after(root, lesson.played_line[:2])
     tries = [
@@ -286,45 +455,74 @@ def question(lesson: Lesson) -> tuple[str, dict[str, str]] | None:
 
 def habit(lesson: Lesson) -> str | None:
     """The key of the habit that goes with the reason. Without a reason there is none."""
-    why = lesson.why
+    why, root = lesson.why, lesson.root
     if why is None or why == "motif":
         return None
-    root = lesson.root
     if why == "mate":
-        return "king" if lesson.kind == "tactical" else "checks"
+        if lesson.kind != "tactical":
+            return "checks"
+        found = job(lesson, lesson.best)
+        return "save" if found and found.key == "attacks both" else "king"
     if why == "undone" and lesson.undone:
+        if lesson.undone.what == "guard" and _shields(root, lesson.played.from_square):
+            return "king pawn"
         return {"guard": "guarding", "lines": "other piece"}.get(lesson.undone.what, "behind")
-    if why == "answer":
-        reply = lesson.played_line[1]
-        found = idea(lesson)
-        if found and found[1][1] == reply.from_square:
-            return "got away"
-        now = after(root, (lesson.played,))
-        if now.is_capture(reply):
-            if reply.to_square != lesson.played.to_square:
-                return "next attack"
-            return "trade" if root.is_capture(lesson.played) else "count"
-        return "pawn push" if now.piece_type_at(reply.from_square) == chess.PAWN else "next attack"
+    if why == "left":
+        return "take first" if root.is_capture(lesson.best) else "danger"
     if why == "escaped":
-        taken_back = lesson.played_line[1].to_square == lesson.played.to_square
-        return "trade" if taken_back else "captures"
+        if lesson.played_line[1].to_square == lesson.played.to_square:
+            return "trade"
+        return "take first" if lesson.danger else "captures"
+    if why in ("answer", "exposed") or (why == "material" and lesson.kind == "tactical"):
+        return _attack_habit(lesson)
     if why == "material":
-        if lesson.kind == "tactical":
-            return "next attack"
         if root.is_capture(lesson.best):
             return "captures"
         return "checks" if root.gives_check(lesson.best) else "reply"
     return HABITS[why]
 
 
+def _shields(root: chess.Board, square: chess.Square) -> bool:
+    """Whether a pawn on this square stands right in front of its king."""
+    king = root.king(root.turn)
+    return (
+        king is not None
+        and root.piece_type_at(square) == chess.PAWN
+        and chess.square_distance(king, square) == 1
+    )
+
+
+def _attack_habit(lesson: Lesson) -> str:
+    """The habit that would have shown the opponent's reply."""
+    root, reply = lesson.root, lesson.played_line[1]
+    now, there = after(root, (lesson.played,)), after(root, lesson.played_line[:2])
+    target = target_of(lesson)
+    if now.is_capture(reply):
+        if reply.to_square != lesson.played.to_square:
+            return "take first" if root.is_capture(lesson.best) else "danger"
+        return "trade" if root.is_capture(lesson.played) else "count"
+    if len(forked(now, reply)) > 1:
+        return "two pieces"
+    if target and reply.to_square not in there.attackers(not root.turn, target[1]):
+        return "uncovers"
+    if target and target[0] != chess.PAWN and trapped(there, target[1]):
+        return "safe square"
+    if now.piece_type_at(reply.from_square) == chess.PAWN:
+        return "pawn push"
+    wanted = idea(lesson)
+    if target and target[1] == lesson.played.to_square:
+        return "easy threat" if wanted else "new square"
+    return "got away" if wanted and wanted[1][1] == reply.from_square else "danger"
+
+
 HABITS = {
     "mate threat": "king",
-    "left": "danger",
     "check": "check",
     "early": "early",
     "took": "protected",
     "into": "count",
     "piece": "other piece",
+    "wrong piece": "two things",
     "only guard": "only guard",
     "trade": "trade",
     "threat": "reply",

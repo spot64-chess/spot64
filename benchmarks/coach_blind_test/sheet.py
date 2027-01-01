@@ -27,7 +27,8 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from benchmarks.coach_faults.record import games, mistake, provenance, rule
 from benchmarks.stored import refuse_stored
-from spot64.explanations.motifs.lesson import Lesson, explain_move
+from spot64.explanations.motifs.explain import explain_move
+from spot64.explanations.motifs.lesson import Lesson
 from spot64.explanations.motifs.search import NODES, lesson_lines
 from spot64.explanations.motifs.telling import Sentence, tell
 from spot64.providers.engine.config import EngineConfig

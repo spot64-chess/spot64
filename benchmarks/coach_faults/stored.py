@@ -41,26 +41,39 @@ def line_record(lines: Lines) -> dict[str, Any]:
         "offers": [_record(line, LINE_LENGTH) for line in lines.offers],
         "defences": [" ".join(move.uci() for move in line) for line in lines.defences],
         "escapes": [" ".join(move.uci() for move in line) for line in lines.escapes],
+        "skipped": _record(lines.skipped),
+        "replays": [_record(line) for line in lines.replays],
+        "tempting": [_record(line) for line in lines.tempting],
     }
 
 
 def lines_from(record: dict[str, Any]) -> Lines:
     best, reply = _line(record["best"]), _line(record["reply"])
     assert best is not None and reply is not None
+
+    def several(key: str) -> tuple[Line, ...]:
+        return tuple(line for found in record[key] if (line := _line(found)))
+
+    def moves(key: str) -> tuple[tuple[chess.Move, ...], ...]:
+        return tuple(
+            tuple(chess.Move.from_uci(uci) for uci in line.split()) for line in record[key]
+        )
+
     return Lines(
         best,
         reply,
-        _line(record["threat_best"]),
-        _line(record["threat_played"]),
-        _line(record["answer_best"]),
-        _line(record["answer_played"]),
-        _line(record["before"]),
-        tuple(line for choice in record["choices"] if (line := _line(choice))),
-        tuple(line for offer in record["offers"] if (line := _line(offer))),
-        *(
-            tuple(tuple(chess.Move.from_uci(uci) for uci in line.split()) for line in record[key])
-            for key in ("defences", "escapes")
-        ),
+        threat_best=_line(record["threat_best"]),
+        threat_played=_line(record["threat_played"]),
+        answer_best=_line(record["answer_best"]),
+        answer_played=_line(record["answer_played"]),
+        before=_line(record["before"]),
+        choices=several("choices"),
+        offers=several("offers"),
+        defences=moves("defences"),
+        escapes=moves("escapes"),
+        skipped=_line(record["skipped"]),
+        replays=several("replays"),
+        tempting=several("tempting"),
     )
 
 

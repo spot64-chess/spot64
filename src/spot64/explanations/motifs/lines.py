@@ -54,10 +54,11 @@ class Line:
 class Lines:
     """What the engine says about one played move.
 
-    `best` starts on the board before the move and `reply` on the board after it. The rest is
-    there only when a lesson can use it: `choices` for a mistake, `before` and `answer_played`
-    unless the player missed a mate, and the others for a mistake that neither mate nor lost
-    material explains.
+    `best` starts on the board before the move and `reply` on the board after it. The best move is
+    the one that a search of its own scores highest, because the played move is scored that way
+    too. The rest is there only when a lesson can use it: `choices` for a mistake, `before` and
+    `answer_played` unless the player missed a mate, and the others for a mistake that neither
+    mate nor lost material explains.
 
     The threat lines start on `threat_board` of a board: of the one after the best move and after
     the played one, in the `answer` lines after the opponent's reply to each, and `before` on that
@@ -78,6 +79,13 @@ class Lines:
     defences: tuple[tuple[chess.Move, ...], ...] = ()
     # The played line, and the ones after the player's other good answers to the reply.
     escapes: tuple[tuple[chess.Move, ...], ...] = ()
+    # The opponent's reply when the player passes instead of moving.
+    skipped: Line | None = None
+    # The same reply after the best move and after each of `offers`, where it is still legal. Each
+    # starts with the player's move, and its score is the player's.
+    replays: tuple[Line, ...] = ()
+    # The capture that makes one of those moves look like a blunder, in the same form.
+    tempting: tuple[Line, ...] = ()
 
 
 def after(root: chess.Board, moves: Sequence[chess.Move]) -> chess.Board:
@@ -97,14 +105,14 @@ def threat_board(board: chess.Board) -> chess.Board | None:
     return passed
 
 
-def _changes_a_mate(best: Line, reply: Line) -> bool:
+def changes_a_mate(best: Line, reply: Line) -> bool:
     """Whether the played move missed a mate or allowed one that the best move doesn't."""
     return best.score >= FORCED_MATE > -reply.score or -reply.score <= -FORCED_MATE < best.score
 
 
 def decided(best: Line, reply: Line) -> Literal["lost", "won"] | None:
     """Whether the game was over in all but name. A missed or allowed mate always counts."""
-    if _changes_a_mate(best, reply):
+    if changes_a_mate(best, reply):
         return None
     if best.win < OPEN[0]:
         return "lost"
@@ -115,4 +123,4 @@ def is_mistake(played: chess.Move, best: Line, reply: Line) -> bool:
     """Whether the played move lowered the chance to win enough, or missed or allowed a mate."""
     if best.moves[0] == played:
         return False
-    return _changes_a_mate(best, reply) or best.win - (1 - reply.win) >= MISTAKE
+    return changes_a_mate(best, reply) or best.win - (1 - reply.win) >= MISTAKE
