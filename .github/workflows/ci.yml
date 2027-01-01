@@ -202,9 +202,10 @@ jobs:
   ui-access:
     # The access checks (contrast, keyboard access, reduced motion) and the design
     # picture suite on every screen against a real server, beside the layout checks.
-    # One job per project, each with its own server, so the four run at once. The
-    # pictures are kept for review whatever the result, and the failing screens of
-    # each suite in their own folder.
+    # One job per project, each with its own server. A pull request runs one project,
+    # and main, a release branch and the run before a Preview build run all four at
+    # once. The pictures are kept for review whatever the result, and the failing
+    # screens of each suite in their own folder.
     name: UI access checks and pictures (${{ matrix.project }})
     needs: areas
     if: needs.areas.outputs.ui == 'true'
@@ -212,7 +213,8 @@ jobs:
       # Every project finishes and keeps its pictures when another one fails.
       fail-fast: false
       matrix:
-        project: [light-desktop, light-phone, dark-desktop, dark-phone]
+        # Dark desktop: every failure of these checks on a pull request so far failed there too.
+        project: ${{ fromJSON(github.event_name == 'pull_request' && '["dark-desktop"]' || '["light-desktop","light-phone","dark-desktop","dark-phone"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
