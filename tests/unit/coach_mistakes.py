@@ -6,7 +6,8 @@ from typing import Any
 import chess
 
 from benchmarks.coach_faults.stored import lines_from, read
-from spot64.explanations.motifs.lesson import Lesson, explain_move
+from spot64.explanations.motifs.explain import explain_move
+from spot64.explanations.motifs.lesson import Lesson
 
 ROOT = Path(__file__).resolve().parents[2]
 MISTAKES = read(ROOT / "benchmarks/coach_faults/tuning.json")

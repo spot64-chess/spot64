@@ -6,30 +6,32 @@ Fewer faults here doesn't prove that the reasons are right. It removes reasons t
 
 ## Where the reasons come from
 
-A lesson gives the first of these reasons that passes its tests ([changes](#changes)). Moves in a game that was already decided are no real mistakes here.
+A lesson gives the first of these reasons that passes its tests and that it can explain in full ([changes](#changes)). Moves in a game that was already decided are no real mistakes here.
 
 | | Tuning | Check |
 |---|---:|---:|
-| real mistakes in open games | 200 of 228 | 160 of 198 |
-| a mate | 0 of 200 | 0 of 160 |
-| a threat of mate | 1 of 200 | 0 of 160 |
-| a piece left under attack | 13 of 200 | 17 of 160 |
-| a check that helps the opponent | 1 of 200 | 0 of 160 |
-| what the moved piece did before | 13 of 200 | 7 of 160 |
-| the right idea in the wrong order | 3 of 200 | 0 of 160 |
-| a protected piece taken | 3 of 200 | 2 of 160 |
-| a piece moved to an unsafe square | 6 of 200 | 6 of 160 |
-| the wrong piece took | 1 of 200 | 6 of 160 |
-| the only guard left alone | 2 of 200 | 0 of 160 |
-| other material won or lost | 60 of 200 | 42 of 160 |
-| what the opponent's reply attacks | 15 of 200 | 9 of 160 |
-| a trade that helps the opponent | 0 of 200 | 1 of 160 |
-| a piece that got away | 1 of 200 | 0 of 160 |
-| what the better move attacks | 1 of 200 | 1 of 160 |
-| something else on the board | 1 of 200 | 4 of 160 |
-| no clear reason | 79 of 200 | 65 of 160 |
-| no clear reason when no material is lost | 78 of 102 | 60 of 84 |
-| changes at 1 million | 37 of 228 | 33 of 198 |
+| real mistakes in open games | 199 of 228 | 162 of 198 |
+| a mate | 0 of 199 | 0 of 162 |
+| a threat of mate | 0 of 199 | 0 of 162 |
+| a piece left under attack | 12 of 199 | 10 of 162 |
+| a piece in danger before the move | 18 of 199 | 7 of 162 |
+| a check that helps the opponent | 1 of 199 | 0 of 162 |
+| what the moved piece did before | 11 of 199 | 9 of 162 |
+| the right idea in the wrong order | 3 of 199 | 0 of 162 |
+| a protected piece taken | 3 of 199 | 2 of 162 |
+| a piece moved to an unsafe square | 6 of 199 | 6 of 162 |
+| the wrong piece took | 1 of 199 | 3 of 162 |
+| the wrong piece was taken | 1 of 199 | 0 of 162 |
+| the only guard left alone | 2 of 199 | 0 of 162 |
+| other material won or lost | 26 of 199 | 15 of 162 |
+| what the opponent's reply attacks | 8 of 199 | 8 of 162 |
+| a trade that helps the opponent | 0 of 199 | 1 of 162 |
+| a piece that got away | 0 of 199 | 2 of 162 |
+| what the better move attacks | 0 of 199 | 0 of 162 |
+| something else on the board | 0 of 199 | 0 of 162 |
+| no clear reason | 107 of 199 | 99 of 162 |
+| no clear reason when no material is lost | 81 of 101 | 67 of 87 |
+| changes at 1 million | 35 of 228 | 41 of 198 |
 
 Run `uv run python -m benchmarks.coach_faults.count tuning check` for these counts. It starts no engine. "Changes at 1 million" counts lessons with another kind or another reason when the engine searches 1 million positions instead of 300,000.
 
@@ -173,3 +175,16 @@ The 20 lessons and three earlier ones became [test cases](../../tests/unit/test_
 "What the opponent's reply attacks" and "other material" shrank most, because these questions explain the same moves better. The price is more silence: 79 of 200 in the tuning set and 65 of 160 in the check set, from 68 and 62. A lesson that says "take with the queen" gives no reason when nothing on the board shows why.
 
 All 43 checked lessons are test cases now, so they don't show how good this version is. An independent check of 645 recorded lessons on the board found untrue sentences in the first two versions, such as a piece that "got away" and was taken on the next move. They are fixed. The check set was counted after each round of corrections, four times in all, and never to choose between two versions. The sets were recorded once more, because a lesson reads two new kinds of lines. The mistakes are the same.
+
+**Only what the lines prove.** 20 more lessons were checked, by an AI with an engine, and not by a strong player. All the moves but one were real mistakes, but 4 lessons said something untrue, 6 gave the wrong reason and 12 didn't say what the better move has to do with it. So the coach now searches more and says less:
+
+- **The same search for every move.** The best move, the played move and up to two other good moves each get 300,000 positions of their own, and the best score decides. When the cost is within 3 points of the limit for a mistake, both moves are searched again three times as long.
+- **Danger that was there before.** The coach also searches the opponent's reply as if the player had made no move. If it wins or attacks the same piece then, the lesson says that the player left the piece in danger, and doesn't blame the move for an attack that came anyway.
+- **What the better move does** is read from the line after the better move and the same reply: the reply is stopped, a square stays guarded, the attacked piece has a safe square, or the player wins something back. If nothing of that is found, the reason isn't given.
+- **A free piece comes first.** When the better move takes a piece that is worth more than what the played move loses, the lesson is about the missed piece.
+- **An attack has to cost something.** Chasing a piece is a reason only if the piece has to go straight back or take a detour, or if something else falls.
+- **A better move that looks like a blunder** comes with its defence: what the opponent takes, what the player does then and who is ahead.
+- **Which good move?** When several are about as good, the lesson shows the one whose job is easiest to see.
+- **No habit, no reason.** A positional motif gives the player nothing to check next time, so it is no longer a reason.
+
+The price is silence again: 107 of 199 in the tuning set and 99 of 162 in the check set, from 79 and 65. The 20 lessons became test cases, and an AI judged further unseen lessons between the rounds of corrections, so there is still no independent check of this version. The sets were recorded once more, because a lesson reads new lines. The mistakes are the same.

@@ -91,7 +91,8 @@ def effect(threat: Threat, by: chess.Move, side: chess.Color, you: chess.Color) 
     if threat.mate:
         return f"It threatens checkmate{mate_words(threat.mate)}"
     mine, theirs = ("your", "the") if side == you else ("the", "your")
-    attacker = f"Then {mine} {at(threat.piece, threat.move.from_square)}"
+    first = "Then" if side == you else "If you don't stop it,"
+    attacker = f"{first} {mine} {at(threat.piece, threat.move.from_square)}"
     if threat.target is None and threat.promotes:
         return f"{attacker} can become a {chess.piece_name(threat.promotes)}"
     if threat.target is None:

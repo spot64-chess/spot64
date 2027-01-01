@@ -36,7 +36,7 @@ import zstandard
 from benchmarks.coach_faults.stored import DEPTHS, line_record, lines_from, read, write
 from benchmarks.factor_calibration.record_positions import config_sha256, engine_manifest
 from benchmarks.stored import refuse_stored
-from spot64.explanations.motifs.lesson import explain_move
+from spot64.explanations.motifs.explain import explain_move
 from spot64.explanations.motifs.lines import Lines
 from spot64.explanations.motifs.search import fresh_search, lesson_lines
 from spot64.providers.engine.config import EngineConfig

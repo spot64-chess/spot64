@@ -14,18 +14,34 @@ import chess
 
 from spot64.chess.analysis.models import EngineLine
 from spot64.chess.analysis.orchestration import stockfish_cp
-from spot64.explanations.motifs.lesson import PLIES, Lesson, explain_move, good_others, kind_of
-from spot64.explanations.motifs.lines import FORCED_MATE, Line, Lines, after, threat_board
+from spot64.explanations.motifs.change import looks_like_blunder
+from spot64.explanations.motifs.explain import explain_move
+from spot64.explanations.motifs.lesson import PLIES, Lesson, kind_of
+from spot64.explanations.motifs.lines import (
+    FORCED_MATE,
+    GOOD,
+    MISTAKE,
+    OPEN,
+    Line,
+    Lines,
+    after,
+    changes_a_mate,
+    decided,
+    threat_board,
+)
 from spot64.explanations.motifs.threats import read_threat
 from spot64.providers.engine.uci import AnalysisLineLimitError, SingleLineEngineError
 from spot64.providers.stockfish.pool import EnginePoolManager, PooledStockfishAdapter
 
 NODES = 300_000  # before and after the move; a threat gets a third of it
 LINE_LENGTH = 10  # half-moves
+CONTINUED = 3  # times fewer positions for a search that only completes a line
 CHOICES = 8  # first moves that one search compares
 CLOSE = 0.06  # of the best one, for a move to be scored by a search of its own
 SCORED = 5  # such moves, the best one included
-OFFERS = 2  # other good moves that a lesson offers
+RIVALS = 2  # other good moves, searched as long as the best one and the played one
+UNSURE = 0.03  # of the chance to win: this close to the limit, both moves are searched again
+LONGER = 3  # times as long
 DEFENDS = 0.05  # of the best answer, for another one to count as a defence
 DEFENCES = 2  # such answers
 # Wall deadline for one lesson. Reaching it is an error, never a shorter search.
@@ -52,7 +68,7 @@ async def _line(search: Search, board: chess.Board, nodes: int) -> Line:
     for move in line.moves:
         end.push(move)
     while not _complete(board, moves) and not end.is_game_over():
-        more = (await search(end, nodes)).moves
+        more = (await search(end, nodes // CONTINUED)).moves
         if not more:
             raise ValueError("The engine gave no move")
         for move in more:
@@ -74,11 +90,15 @@ def _complete(board: chess.Board, moves: Sequence[chess.Move]) -> bool:
 
 
 async def search_lines(
-    search: Search, several: Choices, board: chess.Board, played: chess.Move, nodes: int
+    search: Search,
+    several: Choices,
+    board: chess.Board,
+    played: chess.Move,
+    best: Line,
+    reply: Line,
+    nodes: int,
 ) -> Lines:
     """The lines for a lesson, and no search that can't change it."""
-    best = await _line(search, board, nodes)
-    reply = await _line(search, after(board, (played,)), nodes)
     kind = kind_of(board, played, best, reply)
     defences: tuple[tuple[chess.Move, ...], ...] = ()
     escapes: tuple[tuple[chess.Move, ...], ...] = ()
@@ -208,12 +228,21 @@ async def scored(
     return tuple(sorted(lines, key=lambda line: -line.score))
 
 
-async def _scored(search: Search, root: chess.Board, move: chess.Move, nodes: int) -> Line:
-    """The line of one move, scored for the player by a search of the board after it."""
+async def _scored(
+    search: Search, root: chess.Board, move: chess.Move, nodes: int, *, own: bool = True
+) -> Line:
+    """The line of one move, scored by a search of the board after it.
+
+    The score is for the side that makes the move, or for the other side when it isn't `own`.
+    """
     board = after(root, (move,))
     if board.is_game_over():
-        return Line((move,), mate=1) if board.is_checkmate() else Line((move,), cp=0)
+        if not board.is_checkmate():
+            return Line((move,), cp=0)
+        return Line((move,), mate=1 if own else 0)
     reply = await search(board, nodes)
+    if not own:
+        return replace(reply, moves=(move, *reply.moves))
     # Mated in 2 for the opponent is a mate in 3 with this move.
     mate = reply.mate and -reply.mate
     if reply.mate is not None and reply.mate <= 0:
@@ -226,20 +255,89 @@ async def lesson_lines(
 ) -> Lines:
     """Every line behind a lesson, searched as the app searches them."""
     search, several = fresh_search(engine), fresh_choices(engine)
-    lines = await search_lines(search, several, board, played, nodes)
-    if kind_of(board, played, lines.best, lines.reply) == "fine":
-        return lines
-    found = await several(board, nodes // 3)
-    lines = replace(lines, choices=await scored(search, board, found, nodes // 3))
-    others = [line[0] for line in good_others(lines, played)]
-    # Castling is the easiest good move to understand, so a lesson offers it first.
-    others.sort(key=lambda move: not board.is_castling(move))
 
     async def whole(at: chess.Board, positions: int) -> Line:
         return await _line(search, at, positions)
 
-    offers = [await _scored(whole, board, move, nodes) for move in others[:OFFERS]]
-    return replace(lines, offers=tuple(offers))
+    async def move(first: chess.Move, positions: int) -> Line:
+        return await _scored(whole, board, first, positions)
+
+    best = await whole(board, nodes)
+    reply = await whole(after(board, (played,)), nodes)
+    if best.moves[0] == played or not _may_be_mistake(best, reply) or _over(best, reply):
+        return Lines(best, reply)
+    choices = await scored(search, board, await several(board, nodes // 3), nodes // 3)
+    top = max((line.win for line in choices), default=0.0)
+    rivals = [
+        line.moves[0]
+        for line in choices
+        if line.moves[0] not in (played, best.moves[0]) and top - line.win <= GOOD
+    ][:RIVALS]
+    compared = [await move(first, nodes) for first in (best.moves[0], *rivals)]
+    compared.sort(key=lambda line: -line.score)
+    best = compared[0]
+    if abs(best.win - (1 - reply.win) - MISTAKE) < UNSURE:
+        best = await move(best.moves[0], nodes * LONGER)
+        reply = await whole(after(board, (played,)), nodes * LONGER)
+    lines = await search_lines(search, several, board, played, best, reply, nodes)
+    lines = replace(lines, choices=choices, offers=tuple(compared[1:]))
+    if kind_of(board, played, best, reply) == "fine" or not reply.moves:
+        return lines
+    good = [best, *(line for line in lines.offers if best.win - line.win <= GOOD)]
+    return replace(
+        lines,
+        skipped=await _skipped(search, board, reply.moves[0], nodes // 3),
+        replays=await _replays(search, board, good, reply.moves[0], nodes // 3),
+        tempting=await _tempting(search, board, good, nodes // 3),
+    )
+
+
+def _over(best: Line, reply: Line) -> bool:
+    """Whether the game was decided, also if a rival scores a little better than the best move."""
+    found = decided(best, reply)
+    return found == "won" or (found == "lost" and best.win < OPEN[0] - UNSURE)
+
+
+def _may_be_mistake(best: Line, reply: Line) -> bool:
+    return best.win - (1 - reply.win) > MISTAKE - UNSURE or changes_a_mate(best, reply)
+
+
+async def _skipped(
+    search: Search, board: chess.Board, reply: chess.Move, nodes: int
+) -> Line | None:
+    """The player's line after passing, and after the same reply of the opponent."""
+    passed = threat_board(board)
+    if passed is None or not passed.is_legal(reply):
+        return None
+    return await _scored(search, passed, reply, nodes, own=False)
+
+
+async def _replays(
+    search: Search, board: chess.Board, good: Sequence[Line], reply: chess.Move, nodes: int
+) -> tuple[Line, ...]:
+    found = []
+    for line in good:
+        there = after(board, line.moves[:1])
+        # A reply that takes another piece, or moves another one, isn't the same any more.
+        if there.is_legal(reply) and there.piece_at(reply.from_square) == board.piece_at(
+            reply.from_square
+        ):
+            told = await _scored(search, there, reply, nodes, own=False)
+            found.append(replace(told, moves=(line.moves[0], *told.moves)))
+    return tuple(found)
+
+
+async def _tempting(
+    search: Search, board: chess.Board, good: Sequence[Line], nodes: int
+) -> tuple[Line, ...]:
+    found = []
+    for line in good:
+        capture = looks_like_blunder(board, line.moves[0])
+        if capture:
+            there = after(board, line.moves[:1])
+            told = await _scored(search, there, capture, nodes, own=False)
+            found.append(replace(told, moves=(line.moves[0], *told.moves)))
+    return tuple(found)
 
 
 async def coach_lesson(manager: EnginePoolManager, fen: str, played: chess.Move) -> Lesson:

@@ -142,7 +142,11 @@ def won(root: chess.Board, end: chess.Board, player: chess.Color) -> str:
     if min(gained.values()) >= 0:
         return say(1)
     if sum(abs(n) for n in gained.values()) > MOST_TRADED:
-        return "the better side of a trade"
+        most = next(kind for kind in sorted(gained, key=lambda kind: -VALUE[kind]) if gained[kind])
+        given = -sum(VALUE[kind] * n for kind, n in gained.items() if n < 0)
+        if gained[most] < 1 or VALUE[most] <= given:
+            return "the better side of a trade"
+        return f"{'the queen' if most == chess.QUEEN else 'a ' + names[most]} for less"
     return f"{say(1)} for {say(-1)}"
 
 

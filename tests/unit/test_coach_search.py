@@ -1,15 +1,26 @@
 """The searches behind a coach lesson."""
 
 from dataclasses import replace
+from typing import cast
 
 import chess
 import pytest
 
 from benchmarks.coach_faults.stored import lines_from
 from spot64.chess.analysis.models import EngineLine
-from spot64.explanations.motifs.lesson import explain_move
-from spot64.explanations.motifs.lines import Line, after, threat_board
-from spot64.explanations.motifs.search import LINE_LENGTH, _read, scored, search_lines
+from spot64.explanations.motifs import search as searches
+from spot64.explanations.motifs.explain import explain_move
+from spot64.explanations.motifs.lines import Line, Lines, after, threat_board
+from spot64.explanations.motifs.search import (
+    LINE_LENGTH,
+    LONGER,
+    _line,
+    _read,
+    lesson_lines,
+    scored,
+    search_lines,
+)
+from spot64.providers.stockfish.pool import PooledStockfishAdapter
 from tests.unit.coach_mistakes import entry_of, explain
 
 pytestmark = pytest.mark.anyio
@@ -34,47 +45,32 @@ class _Engine:
         return Line(tuple(moves), cp=300 + len(self.searches))
 
 
-async def _no_choices(board: chess.Board, nodes: int) -> tuple[Line, ...]:
-    return ()
-
-
 async def test_short_lines_are_searched_on_from_their_end() -> None:
-    engine = _Engine()
-    board = chess.Board(FEN)
-    lines = await search_lines(engine, _no_choices, board, chess.Move.from_uci("f3e5"), 300)
-    # Each line needs four searches of three half-moves to reach ten. The moves before and after
-    # get all the positions, and what one side threatens a third of them.
+    engine, board = _Engine(), chess.Board(FEN)
+    line = await _line(engine, board, 300)
+    # Four searches of three half-moves reach ten. Only the first one decides the score.
     assert LINE_LENGTH == 10
-    nodes = [nodes for _, nodes in engine.searches]
-    assert nodes[:8] == [300] * 8 and len(nodes) % 4 == 0
-    assert set(nodes[8:]) == {100}
-    played = after(board, (chess.Move.from_uci("f3e5"),))
-    starts = [fen for fen, _ in engine.searches[::4]]
-    assert starts[:2] == [board.fen(), played.fen()]
-    # The score is the one of the search from the start of the line.
-    assert (lines.best.cp, lines.reply.cp) == (301, 305)
-    assert len(lines.best.moves) == len(lines.reply.moves) == 12
+    assert [nodes for _, nodes in engine.searches] == [300, 100, 100, 100]
+    assert line.cp == 301 and len(line.moves) == 12
     assert board.fen() == FEN
 
 
 async def test_a_long_line_is_searched_once() -> None:
     engine = _Engine(length=LINE_LENGTH)
-    await search_lines(engine, _no_choices, chess.Board(FEN), chess.Move.from_uci("f3e5"), 300)
-    starts = [fen for fen, _ in engine.searches]
-    assert len(set(starts)) == len(starts)
+    await _line(engine, chess.Board(FEN), 300)
+    assert len(engine.searches) == 1
 
 
 @pytest.mark.parametrize(
     ("game", "searches"),
     [
-        ("4gx4mkad", 2),  # the best move
         # A lost bishop: what was threatened before the move and after the reply, and the lines
         # after two other answers.
-        ("scss3c5n", 6),
-        ("r5urywfn", 8),  # a missed win: the lines after two other defences, and the threats
-        ("evvfluof", 6),  # the best move threatens something; does the played one?
-        ("xrzn2h4d", 6),  # the reply threatens something; does the reply to the best move?
-        ("4op0p4eh", 5),  # neither
+        ("scss3c5n", 4),
+        ("r5urywfn", 6),  # a missed win: the lines after two other defences, and the threats
+        ("evvfluof", 4),  # the best move threatens something; does the played one?
+        ("xrzn2h4d", 4),  # the reply threatens something; does the reply to the best move?
+        ("4op0p4eh", 3),  # neither
     ],
 )
 async def test_a_lesson_searches_only_what_it_can_use(game: str, searches: int) -> None:
@@ -82,7 +78,7 @@ async def test_a_lesson_searches_only_what_it_can_use(game: str, searches: int) 
     recorded = lines_from(entry["300000"])
     board, played = chess.Board(entry["fen"]), chess.Move.from_uci(entry["move"])
     good, bad = recorded.best.moves, (played, *recorded.reply.moves)
-    known = {board.fen(): recorded.best, after(board, bad[:1]).fen(): recorded.reply}
+    known = dict[str, Line]()
     for moves, line in (
         (good[:1], recorded.threat_best),
         (bad[:1], recorded.threat_played),
@@ -94,11 +90,11 @@ async def test_a_lesson_searches_only_what_it_can_use(game: str, searches: int) 
         if passed is not None and line is not None:
             known[passed.fen()] = line
     others = recorded.defences[1:]
-    for line in others:
-        known[after(board, line[:2]).fen()] = Line(line[2:], cp=0)
+    for moves in others:
+        known[after(board, moves[:2]).fen()] = Line(moves[2:], cp=0)
     escapes = recorded.escapes[1:]
-    for line in escapes:
-        known[after(board, line[:3]).fen()] = Line(line[3:], cp=0)
+    for moves in escapes:
+        known[after(board, moves[:3]).fen()] = Line(moves[3:], cp=0)
     searched = []
 
     async def search(at: chess.Board, nodes: int) -> Line:
@@ -111,22 +107,95 @@ async def test_a_lesson_searches_only_what_it_can_use(game: str, searches: int) 
         assert at.fen() == after(board, good[:1]).fen()
         return tuple(Line(line[1:], cp=0) for line in (good, *others))
 
-    lines = await search_lines(search, several, board, played, 300)
+    lines = await search_lines(search, several, board, played, recorded.best, recorded.reply, 300)
     assert len(searched) == searches
-    told = replace(lines, choices=recorded.choices, offers=recorded.offers)
+    told = replace(
+        lines,
+        **{
+            name: getattr(recorded, name)
+            for name in ("choices", "offers", "skipped", "replays", "tempting")
+        },
+    )
     assert explain_move(board, played, told) == explain(entry)
 
 
-async def test_a_good_move_needs_only_its_own_lines() -> None:
-    board = chess.Board(FEN)
-    engine = _Engine(length=LINE_LENGTH)
-    best = min(board.legal_moves, key=chess.Move.uci)
-    lines = await search_lines(engine, _no_choices, board, best, 300)
-    assert len(engine.searches) == 2
-    assert explain_move(board, best, lines).kind == "fine"
+class _Scores:
+    """Scores the board after each first move for the side that made it, and remembers the order."""
+
+    def __init__(
+        self, monkeypatch: pytest.MonkeyPatch, root: chess.Board, best: str, scores: dict[str, int]
+    ) -> None:
+        self.root, self.best, self.scores = root, chess.Move.from_uci(best), scores
+        self.searches: list[tuple[str, int]] = []
+        monkeypatch.setattr(searches, "fresh_search", lambda engine: self.search)
+        monkeypatch.setattr(searches, "fresh_choices", lambda engine: self.several)
+
+    async def search(self, board: chess.Board, nodes: int) -> Line:
+        quiet, at = list[chess.Move](), board.copy()
+        while len(quiet) < LINE_LENGTH and not at.is_game_over():
+            quiet.append(min(at.legal_moves, key=chess.Move.uci))
+            at.push(quiet[-1])
+        if board == self.root:
+            self.searches.append(("", nodes))
+            rest = await self.search(after(board, (self.best,)), 0)
+            return Line((self.best, *rest.moves), cp=self.scores[self.best.uci()])
+        first = board.move_stack[len(self.root.move_stack)].uci() if board.move_stack else ""
+        if nodes and len(board.move_stack) == 1:
+            self.searches.append((first, nodes))
+        sign = 1 if board.turn == self.root.turn else -1
+        return Line(tuple(quiet), cp=sign * self.scores.get(first, 0))
+
+    async def several(self, board: chess.Board, nodes: int) -> tuple[Line, ...]:
+        return tuple(Line((chess.Move.from_uci(uci),), cp=0) for uci in self.scores)
 
 
-async def test_a_move_that_ends_the_game_is_not_searched() -> None:
+async def _lines(played: str) -> Lines:
+    engine = cast(PooledStockfishAdapter, None)
+    return await lesson_lines(engine, chess.Board(), chess.Move.from_uci(played), 300)
+
+
+async def test_the_best_move_is_the_one_that_scores_highest_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first search prefers e4. Searched like the played move, d4 is better."""
+    engine = _Scores(
+        monkeypatch, chess.Board(), "e2e4", {"e2e4": 30, "d2d4": 50, "c2c4": 40, "g2g4": -200}
+    )
+    lines = await _lines("g2g4")
+    assert lines.best.moves[0].uci() == "d2d4" and lines.best.cp == 50
+    assert [line.moves[0].uci() for line in lines.offers] == ["c2c4", "e2e4"]
+    alone = [(move, nodes) for move, nodes in engine.searches if move and nodes == 300]
+    assert alone == [("g2g4", 300), ("e2e4", 300), ("d2d4", 300), ("c2c4", 300)]
+
+
+async def test_a_loss_close_to_the_limit_is_searched_longer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine = _Scores(monkeypatch, chess.Board(), "e2e4", {"e2e4": 30, "a2a3": -30})
+    await _lines("a2a3")
+    longer = [move for move, nodes in engine.searches if nodes == 300 * LONGER]
+    assert longer == ["e2e4", "a2a3"]
+
+
+async def test_a_good_move_needs_only_its_own_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    for played in ("e2e4", "d2d4"):  # the best move, and one that is hardly worse
+        engine = _Scores(monkeypatch, chess.Board(), "e2e4", {"e2e4": 30, "d2d4": 25})
+        lines = await _lines(played)
+        assert engine.searches == [("", 300), (played, 300)]
+        assert explain_move(chess.Board(), chess.Move.from_uci(played), lines).kind == "fine"
+
+
+@pytest.mark.parametrize(("best", "played"), [(-500, -900), (900, 650)])
+async def test_a_move_in_a_decided_game_needs_only_its_own_lines(
+    monkeypatch: pytest.MonkeyPatch, best: int, played: int
+) -> None:
+    engine = _Scores(monkeypatch, chess.Board(), "e2e4", {"e2e4": best, "a2a3": played})
+    lines = await _lines("a2a3")
+    assert engine.searches == [("", 300), ("a2a3", 300)]
+    assert explain_move(chess.Board(), chess.Move.from_uci("a2a3"), lines).kind == "fine"
+
+
+async def test_a_move_that_ends_the_game_is_not_searched(monkeypatch: pytest.MonkeyPatch) -> None:
     """1.f3 e5 2.g4 Qh4#: the mate is the engine's best move too, and nothing follows it."""
     board = chess.Board("rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2")
     mate = chess.Move.from_uci("d8h4")
@@ -136,7 +205,8 @@ async def test_a_move_that_ends_the_game_is_not_searched() -> None:
         searched.append(at.fen())
         return Line((mate,), mate=1)
 
-    lines = await search_lines(search, _no_choices, board, mate, 300)
+    monkeypatch.setattr(searches, "fresh_search", lambda engine: search)
+    lines = await lesson_lines(cast(PooledStockfishAdapter, None), board, mate, 300)
     assert searched == [board.fen()]
     assert explain_move(board, mate, lines).kind == "fine"
 
@@ -181,4 +251,25 @@ async def test_an_engine_without_a_move_is_an_error() -> None:
         return Line((), cp=0)
 
     with pytest.raises(ValueError, match="no move"):
-        await search_lines(search, _no_choices, chess.Board(FEN), chess.Move.from_uci("f3e5"), 300)
+        await _line(search, chess.Board(FEN), 300)
+
+
+@pytest.mark.parametrize("game", ["5wg6toqo", "12xd9lzs"])
+def test_a_better_move_that_looks_like_a_blunder_comes_with_its_line(game: str) -> None:
+    """Nxd4 gives up the queen and cxd5 a rook. The recorded line starts with that capture."""
+    entry = entry_of(game)
+    lines = lines_from(entry["300000"])
+    board = after(chess.Board(entry["fen"]), lines.best.moves[:1])
+    (tempting,) = (line for line in lines.tempting if line.moves[0] == lines.best.moves[0])
+    assert board.is_capture(tempting.moves[1])
+    assert board.piece_type_at(tempting.moves[1].to_square) in (chess.QUEEN, chess.ROOK)
+
+
+@pytest.mark.parametrize("game", ["u48irgpe", "vjmdkoxr"])
+def test_the_reply_is_played_again_after_the_better_move(game: str) -> None:
+    entry = entry_of(game)
+    lines = lines_from(entry["300000"])
+    assert lines.replays
+    for replay in lines.replays:
+        assert replay.moves[1] == lines.reply.moves[0]
+        assert after(chess.Board(entry["fen"]), replay.moves[:1]).is_legal(replay.moves[1])

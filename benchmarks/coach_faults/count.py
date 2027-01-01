@@ -14,7 +14,8 @@ from typing import Any
 import chess
 
 from benchmarks.coach_faults.stored import DEPTHS, lines_from, read
-from spot64.explanations.motifs.lesson import Lesson, Why, explain_move
+from spot64.explanations.motifs.explain import explain_move
+from spot64.explanations.motifs.lesson import Lesson, Why
 
 FOLDER = Path(__file__).parent
 
@@ -22,12 +23,14 @@ REASONS: dict[Why | None, str] = {
     "mate": "a mate",
     "mate threat": "a threat of mate",
     "left": "a piece left under attack",
+    "exposed": "a piece in danger before the move",
     "check": "a check that helps the opponent",
     "undone": "what the moved piece did before",
     "early": "the right idea in the wrong order",
     "took": "a protected piece taken",
     "into": "a piece moved to an unsafe square",
     "piece": "the wrong piece took",
+    "wrong piece": "the wrong piece was taken",
     "only guard": "the only guard left alone",
     "material": "other material won or lost",
     "answer": "what the opponent's reply attacks",

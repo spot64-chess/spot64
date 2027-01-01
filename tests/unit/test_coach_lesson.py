@@ -10,9 +10,10 @@ import pytest
 
 from benchmarks.coach_faults.count import FOLDER
 from benchmarks.coach_faults.stored import lines_from, read
+from spot64.explanations.motifs.explain import explain_move
 from spot64.explanations.motifs.lesson import (
     Lesson,
-    explain_move,
+    find_reasons,
     good_others,
 )
 from spot64.explanations.motifs.lines import FORCED_MATE, GOOD, Line, Lines, after
@@ -70,10 +71,11 @@ def test_a_threat_counts_the_trades_until_they_stop() -> None:
 
 
 def test_the_reply_can_attack_a_piece_with_a_free_move() -> None:
-    """After Ba5 a pawn attacks the bishop. After Bd6 nothing is attacked."""
-    lesson = lesson_of("xrzn2h4d")
-    assert _threatened(lesson.answer) == (chess.BISHOP, "a5", "a bishop")
-    assert lesson.reasons == ()
+    """After Bg4 a pawn attacks the bishop, which goes straight back. After O-O nothing is
+    attacked."""
+    lesson = lesson_of("jblgpsx2")
+    assert lesson.why == "answer"
+    assert _threatened(lesson.answer) == (chess.BISHOP, "g4", "a bishop")
 
 
 def test_a_theme_is_the_reason_only_if_nothing_concrete_is() -> None:
@@ -81,10 +83,15 @@ def test_a_theme_is_the_reason_only_if_nothing_concrete_is() -> None:
     other one, and every other good move changes it too."""
     themes = 0
     for entry in (*MISTAKES, *read(FOLDER / "check.json")):
-        lesson = explain(entry)
+        lesson = find_reasons(
+            chess.Board(entry["fen"]),
+            chess.Move.from_uci(entry["move"]),
+            lines_from(entry["300000"]),
+        )
         if not lesson.reasons:
             continue
         themes += 1
+        assert explain(entry).why is None  # a lesson doesn't give it: it has no habit
         assert lesson.kind == "positional" and not lesson.threat and not lesson.answer
         choices = lines_from(entry["300000"]).choices
         good = [
