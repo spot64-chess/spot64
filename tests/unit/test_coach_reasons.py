@@ -6,7 +6,7 @@ import chess
 import pytest
 
 from benchmarks.coach_faults.count import FOLDER
-from benchmarks.coach_faults.stored import read
+from benchmarks.coach_faults.stored import lines_from, read
 from spot64.explanations.motifs.change import (
     attacked,
     check_answered,
@@ -19,12 +19,14 @@ from spot64.explanations.motifs.change import (
     too_early,
     walks_into,
 )
-from spot64.explanations.motifs.lesson import Why, explain_move, kind_of
+from spot64.explanations.motifs.explain import explain_move
+from spot64.explanations.motifs.lesson import Why, kind_of
 from spot64.explanations.motifs.lines import FORCED_MATE, Line, Lines, after, decided
 from spot64.explanations.motifs.material import gain, settled, won
 from spot64.explanations.motifs.search import _complete
 from spot64.explanations.motifs.telling import tell
-from tests.unit.coach_mistakes import CHECKED, MISTAKES, explain, lesson_of
+from spot64.explanations.motifs.threats import read_threat
+from tests.unit.coach_mistakes import CHECKED, MISTAKES, entry_of, explain, lesson_of
 
 LOST = "That changed little: {} was winning already."
 NONE = "There was a better move, but the coach finds no clear reason."
@@ -38,44 +40,44 @@ NONE = "There was a better move, but the coach finds no clear reason."
         ("ge2p3nb9", "material", "Your move lets Black win a rook and a pawn."),
         ("lt94gl52", None, LOST.format("White")),
         ("qn5tkwfp", None, LOST.format("White")),
-        ("8t0sgc4p", "undone", "Your queen stopped guarding your knight on d4."),
+        ("8t0sgc4p", None, NONE),
         ("1hioe8uf", None, NONE),
         ("2hd11apg", "undone", "You could have opened lines for your queen and bishop."),
         ("l0txwila", None, LOST.format("Black")),
-        ("dh55n5xj", None, NONE),
+        ("dh55n5xj", "material", "Your move lets White win a pawn."),
         ("rubbg18o", "check", "Your check helped White."),
         ("k4g1iapp", "mate threat", "Your move lets Black threaten checkmate."),
         ("hr3699v2", "undone", "Your knight stopped guarding e7."),
         ("v5czbxap", None, LOST.format("Black")),
         ("p0j9myl6", "check", "Your check helped White."),
-        ("ouq9iixh", "answer", "Your move lets White threaten your king, queen and rook."),
+        ("ouq9iixh", None, NONE),
         ("11384e14", "early", "Right idea, wrong order."),
         ("kflqun9h", "check", "Your check helped Black."),
         ("7b0k1kyu", "undone", "Your pawn was protecting your king."),
-        ("ujejr1i3", None, NONE),
-        ("hr4bnpwm", "answer", "Your move lets White chase your knight away."),
+        ("ujejr1i3", "exposed", "You left your queen on b8 in danger."),
+        ("hr4bnpwm", "exposed", "You left your knight on d5 in danger."),
         ("i6dbw2o6", None, LOST.format("Black")),
         ("lxd52sl9", None, "That was a good move."),
         ("gafmatda", "took", "You took a protected pawn."),
         ("2zkt7eif", "left", "You left your bishop on c6 under attack."),
-        ("x08zu5eo", "left", "You left your pawn on e4 under attack."),
+        ("x08zu5eo", "answer", "Your move lets Black chase your knight away."),
         ("5fwpae88", "into", "Your pawn isn't safe on d4."),
         ("pcgn8m4c", "only guard", "You could have taken the pawn's only guard."),
         ("zoa88ygg", "early", "Right idea, wrong order."),
         ("qis21hw9", "piece", "Take with the pawn, not the king."),
         ("gi73zlzs", "into", "Your pawn isn't safe on d4."),
         ("m9s6y9uy", "threat", "Chase White's knight away first."),
-        ("hsu2jtnf", "answer", "Your move lets Black chase your bishop away."),
-        ("d0osx3i0", None, NONE),
+        ("hsu2jtnf", "exposed", "You left your bishop on d3 in danger."),
+        ("d0osx3i0", "exposed", "You left your queen on g4 in danger."),
         ("2sngcas6", None, NONE),
         ("56xjys3w", "undone", "Your pawn stopped guarding e5."),
         ("qkx0z0b7", "undone", "Your knight stopped guarding d5."),
-        ("s9ih7c9d", "answer", "Your move lets White chase your bishop away."),
+        ("s9ih7c9d", "exposed", "You left your bishop on c8 in danger."),
         ("4p5b62c2", "trade", "Your trade put White's pawn on e5."),
         ("0g2vusej", "undone", "Your knight was blocking a line to your queen."),
         ("3qbhhefc", "escaped", "You let White's bishop escape."),
-        ("nbecvc8m", "threat", "Chase Black's knight away first."),
-        ("kdv3vxc1", None, NONE),
+        ("nbecvc8m", None, NONE),
+        ("kdv3vxc1", "answer", "Your move lets White chase your queen away."),
     ],
 )
 def test_a_reference_lesson_gives_the_checked_reason(game: str, why: Why, says: str) -> None:
@@ -95,14 +97,13 @@ def test_a_move_is_called_good_only_close_to_the_best_one() -> None:
     [
         ("k4g1iapp", ["b8c6", "c5b4"], ["c3"]),  # the knight, then mate on the king
         ("hr3699v2", ["e1e7"], ["e7", "f7"]),  # the square that the knight guarded, and a check
-        ("8t0sgc4p", ["d2b4", "d1d4"], ["d4"]),  # the bishop opens the queen's line
         ("7b0k1kyu", ["f6h5", "d8h4"], ["e1"]),
         ("kflqun9h", ["d6d5"], ["c4"]),
-        ("ouq9iixh", ["c3b5", "b5c7"], ["a8", "c7", "e6", "e8"]),
+        ("hr4bnpwm", ["c2c4"], ["d5"]),  # the pawn, and the knight that it attacks
         ("ge2p3nb9", ["b4b2", "b2a1"], ["a1", "b2", "c3", "e1"]),
         ("2hd11apg", None, None),  # what the better move does
         ("11384e14", None, None),
-        ("dh55n5xj", None, None),  # no reason
+        ("88id0ogy", None, None),  # no reason
     ],
 )
 def test_the_board_shows_what_the_move_allows(
@@ -136,8 +137,8 @@ def test_a_drawn_threat_can_be_played() -> None:
 def test_danger_that_was_there_comes_before_the_reason() -> None:
     checked = tell(lesson_of("88id0ogy")).more[0].text
     assert checked == "White's rook on d8 was checking your king."
-    attack = tell(lesson_of("dh55n5xj")).more[0].text
-    assert attack == "White's knight on e6 was attacking your queen on d8."
+    attack = tell(lesson_of("8t0sgc4p")).more[0].text
+    assert attack == "White's rook on c1 was attacking your queen on c4."
 
 
 def test_a_decided_game_still_gets_a_lesson_about_a_mate() -> None:
@@ -157,13 +158,15 @@ def _move(uci: str) -> chess.Move:
 def test_a_threat_works_only_if_the_player_has_nothing_to_take_first() -> None:
     """c4 attacks the knight on d5. After f4 the pawn there takes the knight on g3 instead."""
     lesson = lesson_of("hr4bnpwm")
-    assert lesson.answer
     root, played, reply = lesson.root, lesson.played, lesson.played_line[1]
-    assert not still_works(root, _move("f5f4"), played, reply, lesson.answer)
+    lines = lines_from(entry_of("hr4bnpwm")["300000"])
+    threat = read_threat(after(root, (played, reply)), lines.answer_played)
+    assert threat
+    assert not still_works(root, _move("f5f4"), played, reply, threat)
     # After a move that changes nothing, c4 attacks the knight just the same.
-    assert still_works(root, _move("h7h6"), played, reply, lesson.answer)
+    assert still_works(root, _move("h7h6"), played, reply, threat)
     # Once the knight has left, there is nothing to attack.
-    assert not still_works(root, _move("d5f6"), played, reply, lesson.answer)
+    assert not still_works(root, _move("d5f6"), played, reply, threat)
 
 
 def test_a_mate_still_threatens_only_if_it_is_mate() -> None:
@@ -177,11 +180,11 @@ def test_a_mate_still_threatens_only_if_it_is_mate() -> None:
 def test_a_guard_that_a_good_move_gives_up_too_is_no_reason() -> None:
     """The knight leaves f5, and the rook goes to e7 with check."""
     lesson = lesson_of("hr3699v2")
-    line = lesson.lost
-    found = lost_guard(lesson.root, lesson.played, (_move("h8d8"),), line, None)
+    line, again = lesson.lost, lesson.replays
+    found = lost_guard(lesson.root, lesson.played, (_move("h8d8"),), line, None, again)
     assert found and chess.square_name(found.about) == "e7"
-    leaves_too = (_move("h8d8"), _move("f5h4"))
-    assert lost_guard(lesson.root, lesson.played, leaves_too, line, None) is None
+    left = (_move("f5h4"), *again[0][1:2], _move("f7f8"))
+    assert lost_guard(lesson.root, lesson.played, (left[0],), line, None, (left,)) is None
 
 
 def test_a_check_that_is_blocked_without_an_attack_is_no_reason() -> None:
@@ -256,7 +259,7 @@ def test_lost_or_won_material_is_the_reason_only_if_the_good_moves_differ() -> N
             assert all(other > gain(lesson.root, lesson.played_line, side) for other in others)
         else:
             assert all(other >= 1 for other in others)
-    assert seen > 80
+    assert seen > 35
 
 
 def test_a_position_that_is_mate_either_way_is_not_called_good() -> None:

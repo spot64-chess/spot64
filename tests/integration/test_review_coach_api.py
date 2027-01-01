@@ -21,7 +21,7 @@ from spot64.api.models import Player, PlayerCredential, issue_player_token
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.games.models import Game
 from spot64.explanations.motifs import search
-from spot64.explanations.motifs.lesson import explain_move
+from spot64.explanations.motifs.explain import explain_move
 from spot64.explanations.motifs.lines import Line, Lines
 from spot64.providers.stockfish.adapter import StockfishConfig
 from spot64.providers.stockfish.pool import PooledStockfishAdapter
@@ -85,7 +85,8 @@ def test_the_same_mistake_gets_the_same_lesson_and_nothing_is_saved(
     # The tone changes the words and not the moves.
     dramatic = client.post(endpoint, headers=headers, json={**EXPERIMENTAL, "tone": "drama"})
     told = dramatic.json()["lesson"]
-    assert told["headline"]["text"] != lesson["headline"]["text"]
+    words = [[line["text"] for line in told_as["text"]] for told_as in (told, lesson)]
+    assert words[0] != words[1]
     assert told["headline"]["moves"] == lesson["headline"]["moves"]
     assert (told["habit"], told["chance"]) == (lesson["habit"], lesson["chance"])
     # The plain description of both lines comes with it.
