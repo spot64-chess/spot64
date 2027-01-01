@@ -116,6 +116,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- For contributors, the answer file of the coach's blind test says when the judge opened an extra lesson and didn't rate it, and the rules say how much easier the limit on untrue lessons became ([blind test](docs/evaluation/coach-blind-test.md#what-it-cant-show)).
 - For contributors, the blind test of the experimental coach asks less of its judge. The first 60 lessons decide the result, and up to 60 more are extra and don't change it ([blind test](docs/evaluation/coach-blind-test.md#the-result)).
 - For contributors, the local UI command in [rule 35](CONTRIBUTING.md#pull-request-flow) also covers dark mode on a phone, so it runs every project that a pull request leaves out.
 - For contributors, a pull request runs the UI access checks and pictures once, in dark mode on a desktop, instead of four times. `main` still runs all four, and a Preview build waits for them.
