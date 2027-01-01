@@ -137,7 +137,8 @@ class _Scores:
             at.push(quiet[-1])
         if board == self.root:
             self.searches.append(("", nodes))
-            return Line((self.best, *(await self.search(after(board, (self.best,)), 0)).moves), 0)
+            rest = await self.search(after(board, (self.best,)), 0)
+            return Line((self.best, *rest.moves), cp=self.scores[self.best.uci()])
         first = board.move_stack[len(self.root.move_stack)].uci() if board.move_stack else ""
         if nodes and len(board.move_stack) == 1:
             self.searches.append((first, nodes))
@@ -182,6 +183,16 @@ async def test_a_good_move_needs_only_its_own_lines(monkeypatch: pytest.MonkeyPa
         lines = await _lines(played)
         assert engine.searches == [("", 300), (played, 300)]
         assert explain_move(chess.Board(), chess.Move.from_uci(played), lines).kind == "fine"
+
+
+@pytest.mark.parametrize(("best", "played"), [(-500, -900), (900, 650)])
+async def test_a_move_in_a_decided_game_needs_only_its_own_lines(
+    monkeypatch: pytest.MonkeyPatch, best: int, played: int
+) -> None:
+    engine = _Scores(monkeypatch, chess.Board(), "e2e4", {"e2e4": best, "a2a3": played})
+    lines = await _lines("a2a3")
+    assert engine.searches == [("", 300), ("a2a3", 300)]
+    assert explain_move(chess.Board(), chess.Move.from_uci("a2a3"), lines).kind == "fine"
 
 
 async def test_a_move_that_ends_the_game_is_not_searched(monkeypatch: pytest.MonkeyPatch) -> None:
