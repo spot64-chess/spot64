@@ -146,7 +146,7 @@ A finished test keeps its boards and results even if the positions in the file c
 
 ## Limits
 
-- **The rules are mechanical.** They can't tell whether a position is instructive. A strong player looks through all of them before a player gets the test.
+- **The rules are mechanical.** They can't tell whether a position is instructive. So a strong player looks through at least 64 of them before a player gets the test: eight rounds of eight, each with one position for every mistake and two safe ones, in an order that a hash fixes beforehand. Every further round is welcome. A position that they reject is replaced. If they reject three or more of the first 64, the rules above are corrected before anything ships. If they reject none, up to 9 of the 240 can still be unclear or dull (95% confidence).
 - **Safe positions have no rating of their own.** They are matched by how they look, so their result will be shown apart.
 - **Direct threats come mostly from endgames.** Those positions have 13 pieces on average, the others 18 to 22.
 - **One range of difficulty.** Very weak and very strong players will get nearly all wrong or nearly all right.
