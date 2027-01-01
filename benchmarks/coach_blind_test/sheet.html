@@ -31,6 +31,7 @@ fieldset { border: 0; padding: 0; margin: 12px 0; display: flex; flex-wrap: wrap
 legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 fieldset label { border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; background: var(--card); cursor: pointer; }
 .muted { color: var(--muted); }
+.enough { border-inline-start: 3px solid var(--accent); padding-inline-start: 10px; }
 code { overflow-wrap: anywhere; }
 </style>
 </head>
@@ -39,7 +40,9 @@ code { overflow-wrap: anywhere; }
 <main>
 <h1>Chess lessons to judge</h1>
 <p>Each position is from a real game, and the move that was played is a mistake. First write why it is a mistake, in a few words. Then the lesson shows, and you judge it. You can't change your own reason after that.</p>
+<p id="plan"></p>
 <div class="top"><button id="back">Back</button><button id="next">Next</button><button id="open">Next open one</button><button id="save">Save answers</button><span id="progress" class="muted" aria-live="polite"></span></div>
+<p id="enough" class="enough" role="status" hidden></p>
 <div class="lesson">
   <div><div id="board"></div><p class="muted" id="where" style="margin-top: 8px"></p><p class="muted"><code id="fen"></code></p></div>
   <div>
@@ -71,9 +74,22 @@ let shown = null; // a step of a line, or null for the position
 const card = () => SHEET.cards[at];
 const answer = () => answers[card().id] ??= { own: '', shown: false, true: '', reason: '', helps: '', note: '' };
 const done = id => { const a = answers[id]; return Boolean(a?.shown && a.true && a.reason && a.helps); };
+const answered = () => SHEET.cards.filter(c => done(c.id)).length;
+const needed = () => SHEET.cards.slice(0, SHEET.minimum).filter(c => !done(c.id)).length;
+const extra = SHEET.cards.length - SHEET.minimum;
+$('plan').textContent = `The first ${SHEET.minimum} lessons decide the result. After them you can stop at any time. Up to ${extra} more are a bonus: every one helps, and none of them changes the result.`;
+/** The extra lessons come one after the other, so nobody picks which ones to answer. */
+const mayGoOn = () => at < SHEET.cards.length - 1 && (at < SHEET.minimum - 1 || (!needed() && done(card().id)));
+function progress() {
+  const open = needed(), bonus = answered() - SHEET.minimum;
+  $('progress').textContent = open ? `${SHEET.minimum - open} of ${SHEET.minimum} answered` : bonus ? `All ${SHEET.minimum} and ${bonus} extra answered` : `All ${SHEET.minimum} answered`;
+  $('enough').hidden = open > 0;
+  $('enough').textContent = bonus === extra ? "That was the last one. Thank you! Save your answers now." : "You have done every lesson that decides the result. Thank you! Save your answers now, or go on for as long as you like and save again. An extra lesson that you haven't finished is left out.";
+  $('next').disabled = !mayGoOn();
+}
 function keep() {
-  try { localStorage.setItem(STORE, JSON.stringify(answers)); } catch { $('progress').textContent = "This browser can't keep your answers. Save them before you close the page."; return; }
-  $('progress').textContent = `${SHEET.cards.filter(c => done(c.id)).length} of ${SHEET.cards.length} answered`;
+  try { localStorage.setItem(STORE, JSON.stringify(answers)); } catch { progress(); $('progress').textContent = "This browser can't keep your answers. Save them before you close the page."; return; }
+  progress();
 }
 function drawBoard() {
   const { white, after, uci } = card();
@@ -117,7 +133,7 @@ function draw() {
   $('own').value = a.own; $('own').readOnly = a.shown; $('note').value = a.note;
   $('show').hidden = a.shown; $('show').disabled = !a.own.trim(); $('told').hidden = !a.shown;
   for (const field of document.querySelectorAll('fieldset')) for (const input of field.querySelectorAll('input')) input.checked = a[field.dataset.key] === input.value;
-  $('back').disabled = at === 0; $('next').disabled = at === SHEET.cards.length - 1;
+  $('back').disabled = at === 0;
   keep();
 }
 for (const field of document.querySelectorAll('fieldset')) for (const value of CHOICES[field.dataset.key]) {
@@ -134,8 +150,8 @@ $('next').onclick = () => { at++; draw(); };
 const openOne = () => { const i = SHEET.cards.findIndex(c => !done(c.id)); if (i >= 0) { at = i; draw(); } return i; };
 $('open').onclick = openOne;
 $('save').onclick = () => {
-  if (openOne() >= 0) { $('progress').textContent += '. The first open one is shown.'; return; }
-  const saved = Object.fromEntries(SHEET.cards.map(c => { const { shown: _, ...rest } = answers[c.id]; return [c.id, rest]; }));
+  if (needed()) { openOne(); $('progress').textContent += '. The first open one is shown.'; return; }
+  const saved = Object.fromEntries(SHEET.cards.filter(c => done(c.id)).map(c => { const { shown: _, ...rest } = answers[c.id]; return [c.id, rest]; }));
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify({ protocol: SHEET.protocol, sample: SHEET.sample, answers: saved }, null, 1)], { type: 'application/json' }));
   link.download = 'coach-blind-test-answers.json'; link.click();

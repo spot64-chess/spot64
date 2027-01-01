@@ -15,7 +15,7 @@ import hashlib
 import json
 import math
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from itertools import islice
 from pathlib import Path
 from typing import Any, Literal
@@ -34,10 +34,12 @@ from spot64.explanations.motifs.telling import Sentence, tell
 from spot64.providers.engine.config import EngineConfig
 from spot64.providers.stockfish.pool import EnginePool
 
-REVISION = "coach-blind-test-2"
+REVISION = "coach-blind-test-3"
 SAMPLE = {"positional": 60, "material": 60}
-PASS_POSITIONAL = 42  # of the 60: the right reason, true, and it would help
-PASS_UNTRUE = 2  # of all 120, at most: false, or the judge can't tell
+DECIDING = {"positional": 30, "material": 30}  # come first, and only they decide
+MINIMUM = sum(DECIDING.values())  # the judge can stop after these; the rest are extra
+PASS_POSITIONAL = 21  # of the 30: the right reason, true, and it would help
+PASS_UNTRUE = 1  # of the 60, at most: false, or the judge can't tell
 
 
 class AnswerError(ValueError):
@@ -104,6 +106,7 @@ async def draw(
 ) -> tuple[list[Item], int]:
     """The first mistakes in file order that fill each half of the sample, one from each game.
 
+    The deciding ones come first.
     Also how many positional mistakes were left out until then because the coach gave no reason.
     """
 
@@ -131,8 +134,20 @@ async def draw(
             else:
                 silent += 1
         print(f"still to find: {left}", flush=True)
-    # The order says nothing about the group.
-    return sorted(chosen, key=lambda found: found.id), silent
+    return in_order(chosen), silent
+
+
+def in_order(drawn: Sequence[Item]) -> list[Item]:
+    """The first ones drawn of each half, which decide, and then the extra ones.
+
+    Inside each part the order says nothing about the half.
+    """
+    left, parts = dict(DECIDING), (list[Item](), list[Item]())
+    for found in drawn:
+        decides = left[found.group] > 0
+        left[found.group] -= decides
+        parts[not decides].append(found)
+    return [found for part in parts for found in sorted(part, key=lambda found: found.id)]
 
 
 def digest(items: Sequence[Item]) -> str:
@@ -168,7 +183,7 @@ def page(items: Sequence[Item]) -> str:
                 "lesson": found.lesson,
             }
         )
-    sheet = {"protocol": REVISION, "sample": digest(items), "cards": cards}
+    sheet = {"protocol": REVISION, "sample": digest(items), "minimum": MINIMUM, "cards": cards}
     data = json.dumps(sheet, ensure_ascii=False).replace("</", "<\\/")
     template = Path(__file__).with_name("sheet.html").read_text(encoding="utf-8")
     return template.replace("<!--PIECES-->", _piece_symbols()).replace("/*SHEET*/", data)
@@ -229,8 +244,12 @@ def read_answers(path: Path, items: Sequence[Item]) -> dict[str, Answer]:
         raise AnswerError(f"{path}: not a complete answer file. {error}") from error
     if (saved.protocol, saved.sample) != (REVISION, digest(items)):
         raise AnswerError(f"{path}: answers another sheet")
-    if saved.answers.keys() != {found.id for found in items}:
-        raise AnswerError(f"{path}: does not answer every lesson exactly once")
+    order = [found.id for found in items]
+    answered = len(saved.answers)
+    if answered < MINIMUM or saved.answers.keys() != set(order[:answered]):
+        raise AnswerError(
+            f"{path}: does not answer the first {MINIMUM} lessons, and then the extra ones in order"
+        )
     if any(not answer.own.strip() for answer in saved.answers.values()):
         raise AnswerError(f"{path}: a lesson has no reason of the judge's own")
     return saved.answers
@@ -244,35 +263,53 @@ def interval(count: int, total: int) -> tuple[float, float]:
     return (middle - spread) / (1 + z * z / total), (middle + spread) / (1 + z * z / total)
 
 
-def report(items: Sequence[Item], answers: Mapping[str, Answer]) -> list[str]:
-    def share(count: int, total: int) -> str:
-        low, high = interval(count, total)
-        return f"{count} of {total} ({count / total:.0%}, 95% interval {low:.0%} to {high:.0%})"
+def _share(count: int, total: int) -> str:
+    if not total:
+        return "none"
+    low, high = interval(count, total)
+    return f"{count} of {total} ({count / total:.0%}, 95% interval {low:.0%} to {high:.0%})"
 
-    rows = ["| | Positional | Mate or material |", "|---|---|---|"]
+
+def _all_three(answer: Answer) -> bool:
+    return (answer.true, answer.reason, answer.helps) == ("yes",) * 3
+
+
+def _table(items: Sequence[Item], answers: Mapping[str, Answer]) -> list[str]:
+    """The share of "yes" for each question, both halves apart."""
     halves = [[answers[i.id] for i in items if i.group == group] for group in SAMPLE]
-    tests = {
+    tests: dict[str, Callable[[Answer], bool]] = {
         "Everything it says is true": lambda a: a.true == "yes",
         "It gives the reason, or one of the main reasons": lambda a: a.reason == "yes",
         "It would help": lambda a: a.helps == "yes",
-        "All three": lambda a: (a.true, a.reason, a.helps) == ("yes",) * 3,
+        "All three": _all_three,
     }
+    rows = ["| | Positional | Mate or material |", "|---|---|---|"]
     for name, test in tests.items():
-        cells = [share(sum(map(test, half)), len(half)) for half in halves]
+        cells = [_share(sum(map(test, half)), len(half)) for half in halves]
         rows.append(f"| {name} | {' | '.join(cells)} |")
-    good = sum(map(tests["All three"], halves[0]))
-    false = sum(answer.true == "no" for answer in answers.values())
-    undecided = sum(answer.true == "can't tell" for answer in answers.values())
-    passed = good >= PASS_POSITIONAL and false + undecided <= PASS_UNTRUE
-    return [
-        *rows,
-        "",
-        f"False: {false} of {len(items)}. The judge can't tell: {undecided}.",
+    false = sum(answers[i.id].true == "no" for i in items)
+    undecided = sum(answers[i.id].true == "can't tell" for i in items)
+    untrue = f"False: {false} of {len(items)}. The judge can't tell: {undecided}."
+    return [*rows, "", untrue]
+
+
+def report(items: Sequence[Item], answers: Mapping[str, Answer]) -> list[str]:
+    """The result of the deciding lessons, and then the extra ones, which don't change it."""
+    deciding, extra = items[:MINIMUM], [i for i in items[MINIMUM:] if i.id in answers]
+    good = sum(_all_three(answers[i.id]) for i in deciding if i.group == "positional")
+    untrue = sum(answers[i.id].true != "yes" for i in deciding)
+    passed = good >= PASS_POSITIONAL and untrue <= PASS_UNTRUE
+    lines = [
+        *_table(deciding, answers),
         "",
         f"**{'Passed' if passed else 'Failed'}.** Needed: all three for at least {PASS_POSITIONAL} "
-        f"of the {SAMPLE['positional']} positional lessons, and at most {PASS_UNTRUE} of all "
-        f"{sum(SAMPLE.values())} false or undecided.",
+        f"of the {DECIDING['positional']} positional lessons, and at most {PASS_UNTRUE} of all "
+        f"{MINIMUM} false or undecided.",
     ]
+    if extra:
+        lines += ["", f"Extra lessons: {len(extra)}. They don't change the result.", ""]
+        lines += _table(extra, answers)
+    return lines
 
 
 async def prepare(folder: Path, archive: Path, engine: str, jobs: int) -> None:
@@ -280,7 +317,7 @@ async def prepare(folder: Path, archive: Path, engine: str, jobs: int) -> None:
     try:
         async with pool.acquire() as adapter:
             identity = await adapter.analysis_identity()
-        chosen = rule(0, None) | {"nodes": [NODES]} | SAMPLE
+        chosen = rule(0, None) | {"nodes": [NODES], "deciding": DECIDING} | SAMPLE
         header = provenance(archive, identity, chosen, Path(__file__))
         items, silent = await draw(pool, games(archive), jobs)
         write(folder, items, {**header, "left_out_without_reason": silent})
