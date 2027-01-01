@@ -116,6 +116,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- For contributors, the local UI command in [rule 35](CONTRIBUTING.md#pull-request-flow) also covers dark mode on a phone, so it runs every project that a pull request leaves out.
 - For contributors, a pull request runs the UI access checks and pictures once, in dark mode on a desktop, instead of four times. `main` still runs all four, and a Preview build waits for them.
 - The [roadmap](docs/ROADMAP.md) is now version 7. The mastery map is done. A new coach will explain why a move was a mistake and offer a choice of lesson tone. It will stay off by default until it passes a blind test. Faster checks and a smaller download come later.
 - The [roadmap](docs/ROADMAP.md) is now version 6. It adds the work that brings you to the board in fewer steps, with fifteen of its sixteen features done; a final check of every screen is left. The diagnosis benchmark, the mastery map and blind transfer tests stay next in line, and more tactical patterns come later.
