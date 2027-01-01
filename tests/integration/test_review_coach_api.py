@@ -33,20 +33,27 @@ FEN = "r1bqkbnr/pppp1ppp/8/4p3/2BnP3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
 EXPERIMENTAL = {"coach": "experimental"}
 
 
-@pytest.fixture
-def review(client: TestClient, db_session: Session) -> tuple[str, dict[str, str]]:
-    """A reviewed mistake, 4.Nxe5, and its owner's headers."""
+def _reviewed(
+    db_session: Session, fen: str, move: str, best: list[str], reply: list[str]
+) -> tuple[str, dict[str, str]]:
+    """The endpoint for a reviewed mistake of White, and its owner's headers."""
     token, hashed = issue_player_token()
     db_session.add(Player(id=PLAYER))
     db_session.add(PlayerCredential(player_id=PLAYER, token_hash=hashed))
     db_session.commit()
     game = Game(
-        pgn="", headers={"FEN": FEN}, moves=["f3e5"], owner_color="white", owner_player_id=PLAYER
+        pgn="", headers={"FEN": fen}, moves=[move], owner_color="white", owner_player_id=PLAYER
     )
-    before = EngineAnalysis(raw_result=[{"score_cp": 130, "pv": ["f3d4", "e5d4"]}])
-    after = EngineAnalysis(raw_result=[{"score_cp": 40, "pv": ["d8g5"]}])
+    before = EngineAnalysis(raw_result=[{"score_cp": 130, "pv": best}])
+    after = EngineAnalysis(raw_result=[{"score_cp": 40, "pv": reply}])
     _stage(db_session, game, [before, after])
     return f"/v1/games/{game.id}/review/1/explanation", {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def review(client: TestClient, db_session: Session) -> tuple[str, dict[str, str]]:
+    """A reviewed mistake, 4.Nxe5, and its owner's headers."""
+    return _reviewed(db_session, FEN, "f3e5", ["f3d4", "e5d4"], ["d8g5"])
 
 
 def test_only_a_request_for_it_gets_the_experimental_coach(
@@ -93,6 +100,27 @@ def test_the_same_mistake_gets_the_same_lesson_and_nothing_is_saved(
     assert "takes the pawn on e5" in first.json()["played"]["explanation"]
     assert "takes the knight on d4" in first.json()["preferred"]["explanation"]
     assert db_session.exec(select(func.count()).select_from(EngineAnalysis)).one() == saved
+
+
+def test_a_lesson_with_a_reason_says_how_it_works_and_what_helps(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.O-O leaves the bishop where the pawn takes it."""
+    fen = "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4"
+    endpoint, headers = _reviewed(db_session, fen, "e1g1", ["b5a4"], ["a6b5"])
+    monkeypatch.setattr(search, "NODES", 30_000)
+    serious, drama = (
+        client.post(endpoint, headers=headers, json={**EXPERIMENTAL, "tone": tone}).json()["lesson"]
+        for tone in ("serious", "drama")
+    )
+    assert serious["headline"]["text"] == "You left your bishop on b5 under attack."
+    text = " ".join(sentence["text"] for sentence in serious["text"])
+    assert "Black can use the pawn on a6 to take your bishop on b5" in text
+    assert "Better: " in text
+    assert serious["habit"]
+    assert [move for move in serious["threat"]["moves"]] == ["a6b5"]
+    assert drama["headline"]["text"] != serious["headline"]["text"]
+    assert drama["headline"]["moves"] == serious["headline"]["moves"]
 
 
 @pytest.mark.parametrize(
