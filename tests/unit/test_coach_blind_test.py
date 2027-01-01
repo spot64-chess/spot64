@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -15,6 +15,7 @@ from benchmarks.coach_blind_test.sheet import (
     SAMPLE,
     Answer,
     AnswerError,
+    Answers,
     Item,
     digest,
     gives_a_reason,
@@ -62,18 +63,26 @@ def test_the_first_lessons_drawn_of_each_half_decide(items: list[Item]) -> None:
     assert len(shown) == sum(SAMPLE.values())
 
 
-def test_the_judge_can_stop_after_the_deciding_lessons(tmp_path: Path, items: list[Item]) -> None:
-    for answered in (MINIMUM, MINIMUM + 7, len(items)):
-        some = _answers(items[:answered])
-        saved = {number: answer.model_dump() for number, answer in some.items()}
-        read = read_answers(_file(tmp_path / f"{answered}.json", items, saved), items)
-        assert read == some
-        extra = [s for s in report(items, read) if s.startswith("Extra lessons")]
-        assert extra == (
-            []
-            if answered == MINIMUM
-            else [f"Extra lessons: {answered - MINIMUM}. They don't change the result."]
-        )
+@pytest.mark.parametrize("answered", [MINIMUM, MINIMUM + 7, sum(SAMPLE.values())])
+@pytest.mark.parametrize("unrated", [0, 1])
+def test_the_judge_can_stop_after_the_deciding_lessons(
+    tmp_path: Path, items: list[Item], answered: int, unrated: int
+) -> None:
+    some = _answers(items[:answered])
+    saved = {number: answer.model_dump() for number, answer in some.items()}
+    path = _file(tmp_path / "some.json", items, saved, unrated)
+    if answered + unrated > len(items):
+        with pytest.raises(AnswerError, match="every lesson is answered"):
+            read_answers(path, items)
+        return
+    read = read_answers(path, items)
+    assert (read.answers, read.unrated) == (some, unrated)
+    extra = [s for s in report(items, read) if s.startswith("Extra lessons")]
+    told = (
+        f"Extra lessons: {answered - MINIMUM}. They don't change the result. "
+        f"Opened and not rated: {unrated}."
+    )
+    assert extra == ([told] if answered > MINIMUM or unrated else [])
 
 
 def _answers(items: list[Item], **changes: str) -> dict[str, Answer]:
@@ -81,8 +90,17 @@ def _answers(items: list[Item], **changes: str) -> dict[str, Answer]:
     return {found.id: Answer(**(good | changes)) for found in items}  # type: ignore[arg-type]
 
 
-def _file(path: Path, items: list[Item], answers: dict[str, Any]) -> Path:
-    saved = {"protocol": REVISION, "sample": digest(items), "answers": answers}
+def _saved(items: list[Item], answers: dict[str, Answer], unrated: Literal[0, 1] = 0) -> Answers:
+    return Answers(protocol=REVISION, sample=digest(items), answers=answers, unrated=unrated)
+
+
+def _file(path: Path, items: list[Item], answers: dict[str, Any], unrated: int = 0) -> Path:
+    saved = {
+        "protocol": REVISION,
+        "sample": digest(items),
+        "answers": answers,
+        "unrated": unrated,
+    }
     path.write_text(json.dumps(saved), encoding="utf-8")
     return path
 
@@ -126,13 +144,17 @@ def test_the_result_follows_the_limits(
         answers[number] = answers[number].model_copy(update={"helps": "no"})
     for number, word in zip(material[:untrue], ["no", "can't tell", "no"], strict=False):
         answers[number] = answers[number].model_copy(update={"true": word})
-    # The result is the same without any extra lesson, and with every one of them wrong.
+    # The result is the same without any extra lesson, with one that the judge opened and left, and
+    # with every one of them wrong.
     fewer = {found.id: answers[found.id] for found in deciding}
     wrong = {found.id: answers[found.id].model_copy(update=BAD) for found in items[MINIMUM:]}
-    for told in (fewer, answers | wrong):
+    for told in (
+        _saved(items, fewer),
+        _saved(items, fewer, 1),
+        _saved(items, answers),
+        _saved(items, answers | wrong),
+    ):
         assert any(s.startswith("**Passed.**") for s in report(items, told)) is passed
-    lines = report(items, answers)
-    assert any(line.startswith("**Passed.**") for line in lines) is passed
 
 
 def test_the_key_and_the_answers_belong_together(tmp_path: Path, items: list[Item]) -> None:
@@ -141,7 +163,9 @@ def test_the_key_and_the_answers_belong_together(tmp_path: Path, items: list[Ite
     with pytest.raises(SystemExit, match="drawn once"):
         write(tmp_path / "test", items, {})
     good = {number: answer.model_dump() for number, answer in _answers(items).items()}
-    assert read_answers(_file(tmp_path / "good.json", items, good), items) == _answers(items)
+    assert read_answers(_file(tmp_path / "good.json", items, good), items).answers == _answers(
+        items
+    )
 
     first = items[0].id
     for name, answers, problem in (

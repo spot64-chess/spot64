@@ -41,7 +41,7 @@ The sheet is one web page that works offline. For each mistake:
 
 The deciding lessons come first. Inside each part the order is fixed by a hash and says nothing about the halves, and the page doesn't say which half a mistake belongs to.
 
-**When the judge can stop.** After the 60 deciding lessons the page says that the result is complete. From then on the judge can stop at any time. The extra lessons come in the fixed order, one after the other, so nobody picks which ones to answer.
+**When the judge can stop.** After the 60 deciding lessons the page says that the result is complete. From then on the judge can stop at any time. The extra lessons come in the fixed order, one after the other, so nobody picks which ones to answer. A judge can still open one, read it and stop without rating it, which would make the extra numbers look a little too good. The file says when that happened, and the score prints it.
 
 ## The result
 
@@ -60,7 +60,7 @@ After a fail, the faults are fixed and there is one more test, with new games an
 
 - One judge. Another strong player would answer some of them differently, and there is no second one to compare with.
 - 21 of 30 is 70%, and its 95% interval runs from 52% to 83%.
-- A small sample leaves more to luck. A coach whose positional lessons are good 60% of the time still reaches 21 of 30 in 18 of 100 tests, and one at 80% misses it in 6 of 100. With 42 of 60, the first version of these rules, it was 7 and 2.
+- A small sample leaves more to luck. A coach whose positional lessons are good 60% of the time still reaches 21 of 30 in 18 of 100 tests, and one at 80% misses it in 6 of 100. With 42 of 60, the first version of these rules, it was 7 and 2. The limit on untrue lessons got easier too: a coach that is untrue 3% of the time stays within 1 of 60 in 46 of 100 tests, and it stayed within 2 of 120 in 30.
 - The page shows a lesson only after the judge has written a reason, but it holds all lessons from the start. A judge who looks into the page's source can read them first. The test trusts the judge not to.
 - The players are rated 600 to 1600. It says nothing about stronger players.
 
@@ -76,10 +76,11 @@ writes `sheet.html` for the judge and `key.json`, which stays with whoever runs 
 uv run python -m benchmarks.coach_blind_test.sheet score FOLDER ANSWERS.json
 ```
 
-prints the result from the key and the answers alone, so a later change to the coach can't change it. It refuses a changed key, answers that belong to another sheet, and answers without all 60 deciding lessons. Extra answers may stop anywhere.
+prints the result from the key and the answers alone, so a later change to the coach can't change it. It refuses a changed key, answers that belong to another sheet, and answers without all 60 deciding lessons. Extra answers may stop anywhere, and the result says whether the last one was opened and not rated.
 
 ## Changes to these rules
 
 Every change was made before anyone had seen a position.
 
 - **Fewer lessons decide.** Until January 2027 all 120 lessons decided, with the limits 42 of 60 and 2 of 120. That is a lot to ask of someone who helps in their free time. Now 60 decide, with the same shares (70% and 1 in 60), and the rest are extra.
+- **An extra lesson that the judge opens and doesn't rate is counted.** Before, the file left it out without saying so.
