@@ -21,10 +21,12 @@ from spot64.explanations.motifs.lines import (
     FORCED_MATE,
     GOOD,
     MISTAKE,
+    OPEN,
     Line,
     Lines,
     after,
     changes_a_mate,
+    decided,
     threat_board,
 )
 from spot64.explanations.motifs.threats import read_threat
@@ -262,7 +264,7 @@ async def lesson_lines(
 
     best = await whole(board, nodes)
     reply = await whole(after(board, (played,)), nodes)
-    if best.moves[0] == played or not _may_be_mistake(best, reply):
+    if best.moves[0] == played or not _may_be_mistake(best, reply) or _over(best, reply):
         return Lines(best, reply)
     choices = await scored(search, board, await several(board, nodes // 3), nodes // 3)
     top = max((line.win for line in choices), default=0.0)
@@ -288,6 +290,12 @@ async def lesson_lines(
         replays=await _replays(search, board, good, reply.moves[0], nodes // 3),
         tempting=await _tempting(search, board, good, nodes // 3),
     )
+
+
+def _over(best: Line, reply: Line) -> bool:
+    """Whether the game was decided, also if a rival scores a little better than the best move."""
+    found = decided(best, reply)
+    return found == "won" or (found == "lost" and best.win < OPEN[0] - UNSURE)
 
 
 def _may_be_mistake(best: Line, reply: Line) -> bool:
