@@ -399,7 +399,8 @@ def test_what_the_better_move_does_is_true_on_the_board() -> None:
                 case "removes":
                     assert root.is_capture(move) and move.to_square == named[0]
                 case "wins it":
-                    assert static_exchange(root, move) >= 1, entry["site"]
+                    prize = VALUE[root.piece_type_at(move.to_square) or 0]
+                    assert static_exchange(root, move) >= prize, entry["site"]
                 case "gives no time":
                     assert there.is_check() and not there.is_legal(reply), entry["site"]
                 case "no check":
